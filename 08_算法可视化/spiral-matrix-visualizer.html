@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>螺旋矩阵（边界收缩）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#fbbf24; --path:#34d399; --bound:#f472b6; --done:#a78bfa; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .matrixbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;display:flex;justify-content:center;overflow-x:auto}
+  .matrix{display:grid;gap:3px}
+  .cell{width:42px;height:42px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:700;transition:background .18s,box-shadow .18s;position:relative}
+  .c-pending{background:#13203a;border:1px solid #22334f;color:#9fb6d4}
+  .c-path{background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .c-cur{background:#fbbf24;color:#402700;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .c-done{background:#1c1530;border:1px solid #4c3a7a;color:#c4b6ff}
+  .cell .ord{position:absolute;top:1px;left:3px;font-size:7px;color:rgba(255,255,255,.4)}
+  .boundbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .brow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .bp{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#2a1119;border:1px solid #6a2f38;color:#ff9dab}
+  .outbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .olabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .olist{display:flex;flex-wrap:wrap;gap:6px}
+  .oitem{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-traverse{border-left-color:var(--cur)}
+  .desc.t-bound{border-left-color:var(--bound)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cc{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cb{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cp{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>螺旋矩阵（边界收缩）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 54 · <b>边界收缩</b> · 用 top/bottom/left/right 四个边界，逐层<b>顺时针</b>剥出螺旋顺序<br>
+      配套笔记：<a href="../07_算法专题笔记/15_图的遍历.md"><code>07_算法专题笔记/15_图的遍历.md</code></a>（遍历思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">矩阵</span>
+    <select id="matSel">
+      <option value="0" selected>3 × 3</option>
+      <option value="1">3 × 4</option>
+      <option value="2">4 × 4</option>
+      <option value="3">4 × 5</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">SPIRAL(matrix) <span>← 边界收缩</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>top = 0, bottom = m−1</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>left = 0, right = n−1</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>while top ≤ bottom and left ≤ right</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    从左到右遍历 top 行</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    从上到下遍历 right 列</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    从右到左遍历 bottom 行</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    从下到上遍历 left 列</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    收缩边界：top++, bottom-- 等</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return 螺旋序列</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：维护四个边界 <span class="hl">top / bottom / left / right</span>，把矩阵看作一层层「环」。
+        每轮按<b>顺时针</b>依次遍历最外环的上边、右边、下边、左边，收集元素后把四个边界向内收缩，进入下一环，直到边界交叉。
+      </div>
+      <div class="code-note">
+        <b>注意</b>：遍历下边（从右到左）和左边（从下到上）时，要判断是否还有剩余行/列，
+        避免在单行或单列时重复遍历。本页逐步展示每一环的四个方向与边界收缩。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个元素恰好访问一次，时间 <span class="hl">O(mn)</span>，空间 <span class="hl2">O(1)</span>（不计输出）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="matrixbox">
+        <div class="matrix" id="matrix"></div>
+      </div>
+
+      <div class="boundbox">
+        <div class="brow" id="brow"></div>
+      </div>
+
+      <div class="outbox">
+        <div class="olabel">螺旋输出顺序</div>
+        <div class="olist" id="olist"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前访问的格子</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>当前环路径</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>边界</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>已输出</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前环 · 边界 · 已输出数</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var mat = [];
+var m = 0, n = 0;
+var top = 0, bottom = -1, left = 0, right = -1;
+var order = [];
+var output = {};   /* "r,c" -> 输出序号 */
+var curRC = null;
+var curDir = '';
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    top: o.top === undefined ? null : o.top,
+    bottom: o.bottom === undefined ? null : o.bottom,
+    left: o.left === undefined ? null : o.left,
+    right: o.right === undefined ? null : o.right,
+    cur: o.cur === undefined ? null : o.cur,
+    dir: o.dir === undefined ? null : o.dir,
+    output: o.output === undefined ? null : o.output,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function spiral(){
+  m = mat.length;
+  n = mat[0].length;
+  top = 0; bottom = m - 1;
+  left = 0; right = n - 1;
+  order = [];
+  output = {};
+  curRC = null;
+  snap({top:0, bottom:m-1, left:0, right:n-1, cur:null, dir:null, output:{}, line:'a1', tag:'init',
+    desc:'初始化边界：top = 0，bottom = ' + (m-1) + '，left = 0，right = ' + (n-1) + '。矩阵为 ' + m + ' 行 ' + n + ' 列。'});
+  snap({top:0, bottom:m-1, left:0, right:n-1, cur:null, dir:null, output:{}, line:'a2', tag:'init',
+    desc:'开始按顺时针逐环遍历：上边（左→右）、右边（上→下）、下边（右→左）、左边（下→上），每环结束后收缩边界。'});
+
+  var guard = 0;
+  while (top <= bottom && left <= right && guard < 100){
+    guard++;
+    snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:'top', output:Object.assign({}, output), line:'a3', tag:'bound',
+      desc:'当前环：top = ' + top + '，bottom = ' + bottom + '，left = ' + left + '，right = ' + right + '。先遍历<b>上边</b>（第 ' + top + ' 行，从左到右）。'});
+    for (var c = left; c <= right; c++){
+      curRC = [top, c];
+      snap({top:top, bottom:bottom, left:left, right:right, cur:[top,c], dir:'top', output:Object.assign({}, output), line:'a4', tag:'traverse',
+        desc:'上边遍历：访问 (' + top + ', ' + c + ') = <b>' + mat[top][c] + '</b>，加入螺旋序列。'});
+      order.push(mat[top][c]);
+      output[top + ',' + c] = order.length;
+    }
+    top++;
+    snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:'right', output:Object.assign({}, output), line:'a5', tag:'bound',
+      desc:'上边遍历完，<b>top++ = ' + top + '</b>（上边界下移）。接着遍历<b>右边</b>（第 ' + right + ' 列，从上到下）。'});
+
+    for (var r = top; r <= bottom; r++){
+      curRC = [r, right];
+      snap({top:top, bottom:bottom, left:left, right:right, cur:[r,right], dir:'right', output:Object.assign({}, output), line:'a5', tag:'traverse',
+        desc:'右边遍历：访问 (' + r + ', ' + right + ') = <b>' + mat[r][right] + '</b>，加入螺旋序列。'});
+      order.push(mat[r][right]);
+      output[r + ',' + right] = order.length;
+    }
+    right--;
+    snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:'bottom', output:Object.assign({}, output), line:'a6', tag:'bound',
+      desc:'右边遍历完，<b>right-- = ' + right + '</b>（右边界左移）。接着遍历<b>下边</b>（第 ' + bottom + ' 行，从右到左）。'});
+
+    if (top <= bottom){
+      for (var c2 = right; c2 >= left; c2--){
+        curRC = [bottom, c2];
+        snap({top:top, bottom:bottom, left:left, right:right, cur:[bottom,c2], dir:'bottom', output:Object.assign({}, output), line:'a6', tag:'traverse',
+          desc:'下边遍历：访问 (' + bottom + ', ' + c2 + ') = <b>' + mat[bottom][c2] + '</b>，加入螺旋序列。'});
+        order.push(mat[bottom][c2]);
+        output[bottom + ',' + c2] = order.length;
+      }
+      bottom--;
+      snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:'left', output:Object.assign({}, output), line:'a7', tag:'bound',
+        desc:'下边遍历完，<b>bottom-- = ' + bottom + '</b>（下边界上移）。接着遍历<b>左边</b>（第 ' + left + ' 列，从下到上）。'});
+    }
+
+    if (left <= right){
+      for (var r2 = bottom; r2 >= top; r2--){
+        curRC = [r2, left];
+        snap({top:top, bottom:bottom, left:left, right:right, cur:[r2,left], dir:'left', output:Object.assign({}, output), line:'a7', tag:'traverse',
+          desc:'左边遍历：访问 (' + r2 + ', ' + left + ') = <b>' + mat[r2][left] + '</b>，加入螺旋序列。'});
+        order.push(mat[r2][left]);
+        output[r2 + ',' + left] = order.length;
+      }
+      left++;
+      snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:null, output:Object.assign({}, output), line:'a8', tag:'bound',
+        desc:'左边遍历完，<b>left++ = ' + left + '</b>。当前环结束，边界收缩完毕，进入下一环。'});
+    }
+  }
+
+  snap({top:top, bottom:bottom, left:left, right:right, cur:null, dir:null, output:Object.assign({}, output), line:'a9', tag:'done', done:true,
+    desc:'所有环遍历完成。螺旋序列 = [' + order.join(', ') + ']，共 ' + order.length + ' 个元素。'});
+}
+
+function buildSteps(matrix){
+  steps = [];
+  mat = matrix.map(function(row){ return row.slice(); });
+  spiral();
+}
+
+function renderMatrix(st){
+  var box = $('matrix');
+  box.style.gridTemplateColumns = 'repeat(' + n + ', 42px)';
+  var html = '';
+  for (var r = 0; r < m; r++){
+    for (var c = 0; c < n; c++){
+      var k = r + ',' + c;
+      var cls = 'cell';
+      if (st.output && st.output[k] !== undefined) cls += ' c-done';
+      else if (st.cur && st.cur[0]===r && st.cur[1]===c) cls += ' c-cur';
+      else cls += ' c-pending';
+      var ord = (st.output && st.output[k] !== undefined) ? st.output[k] : '';
+      html += '<div class="' + cls + '">' + mat[r][c] + '<span class="ord">' + ord + '</span></div>';
+    }
+  }
+  box.innerHTML = html;
+}
+
+function renderBounds(st){
+  var box = $('brow');
+  var html = '<span class="bp">top = ' + (st.top===null?'—':st.top) + '</span>';
+  html += '<span class="bp">bottom = ' + (st.bottom===null?'—':st.bottom) + '</span>';
+  html += '<span class="bp">left = ' + (st.left===null?'—':st.left) + '</span>';
+  html += '<span class="bp">right = ' + (st.right===null?'—':st.right) + '</span>';
+  if (st.dir) html += '<span class="bp" style="background:#0e2b28;border-color:#1d5f57;color:#8ef0cd">方向：' + st.dir + '</span>';
+  box.innerHTML = html;
+}
+
+function renderOut(st){
+  var box = $('olist');
+  var out = st.output || {};
+  var html = '';
+  var count = Object.keys(out).length;
+  /* 按输出顺序展示已输出的元素 */
+  var shown = 0;
+  for (var ord = 1; ord <= count; ord++){
+    for (var k in out){ if (out.hasOwnProperty(k) && out[k] === ord){
+      var parts = k.split(',');
+      html += '<span class="oitem">' + mat[parseInt(parts[0],10)][parseInt(parts[1],10)] + '</span>';
+      break;
+    }}
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（暂无输出）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cb">top = <b>' + (st.top===null?'—':st.top) + '</b></span>');
+  chips.push('<span class="chip cb">bottom = <b>' + (st.bottom===null?'—':st.bottom) + '</b></span>');
+  chips.push('<span class="chip cb">left = <b>' + (st.left===null?'—':st.left) + '</b></span>');
+  chips.push('<span class="chip cb">right = <b>' + (st.right===null?'—':st.right) + '</b></span>');
+  if (st.cur) chips.push('<span class="chip cc">当前 (' + st.cur[0] + ',' + st.cur[1] + ')</span>');
+  var cnt = st.output ? Object.keys(st.output).length : 0;
+  chips.push('<span class="chip cp">已输出 = <b>' + cnt + '</b></span>');
+  if (st.done) chips.push('<span class="chip cp">完成 · ' + cnt + ' 个</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '边界：top = <b>' + (st.top===null?'—':st.top) + '</b>，bottom = <b>' + (st.bottom===null?'—':st.bottom) +
+    '</b>，left = <b>' + (st.left===null?'—':st.left) + '</b>，right = <b>' + (st.right===null?'—':st.right) + '</b>。' +
+    '每环顺时针遍历后收缩边界，O(mn)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderMatrix(st);
+  renderBounds(st);
+  renderOut(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function makeMat(sel){
+  var rows, cols;
+  if (sel === '0'){ rows = 3; cols = 3; }
+  else if (sel === '1'){ rows = 3; cols = 4; }
+  else if (sel === '2'){ rows = 4; cols = 4; }
+  else { rows = 4; cols = 5; }
+  var g = [];
+  var val = 1;
+  for (var r = 0; r < rows; r++){
+    var row = [];
+    for (var c = 0; c < cols; c++){ row.push(val++); }
+    g.push(row);
+  }
+  return g;
+}
+
+function regen(){
+  var sel = $('matSel').value;
+  buildSteps(makeMat(sel));
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('matSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
