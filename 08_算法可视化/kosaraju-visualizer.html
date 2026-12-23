@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kosaraju 强连通分量 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#fbbf24; --done:#34d399; --rev:#a78bfa; --pending:#42556f;
+    --c0:#38bdf8; --c1:#fbbf24; --c2:#fb7185; --c3:#34d399; --c4:#a78bfa; --c5:#f472b6; --c6:#2dd4bf;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .graphbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:8px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:440px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-pass1{border-left-color:var(--cur)}
+  .desc.t-finish{border-left-color:#8aa3c2}
+  .desc.t-pass2{border-left-color:var(--rev)}
+  .desc.t-scc{border-left-color:var(--done)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cs{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .chip.cd{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .scclist{display:flex;flex-wrap:wrap;gap:6px}
+  .scc{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#cfe0f7}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Kosaraju 强连通分量 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 22 章 §22.5 · <b>强连通分量 SCC</b> · 第一趟 DFS 定完成序，反转图后第二趟 DFS 划分分量<br>
+      配套笔记：<a href="../07_算法专题笔记/15_图的遍历.md"><code>07_算法专题笔记/15_图的遍历.md</code></a>（图的遍历）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">规模</span>
+    <select id="sizeSel">
+      <option value="5">5 顶点</option>
+      <option value="6" selected>6 顶点</option>
+      <option value="7">7 顶点</option>
+      <option value="8">8 顶点</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">KOSARAJU(G) <span>← 两趟 DFS</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>对原图 G 做 DFS，记录各点完成时间</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>把完成时间<b>从大到小</b>排成栈 L</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>构造反图 Gᵀ（所有边反向）</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>按 L 的顺序对 Gᵀ 做 DFS</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>每趟 DFS 触达的点集 = 一个 SCC</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return 所有 SCC</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：强连通分量（SCC）是「任意两点互相可达」的最大点集。Kosaraju 用<b>两趟 DFS</b>：
+        第一趟在原图上跑，记录每个点的<b>完成时间</b>；第二趟在<b>反图</b>上，按完成时间<b>从晚到早</b>依次启动 DFS。
+        每趟 DFS 触达的点就是一个 SCC。
+      </div>
+      <div class="code-note">
+        <b>为什么第二趟要用反图</b>：原图中「从晚完成点能到达早完成点」，反图中则相反。
+        按完成时间降序在反图上 DFS，能保证每个 SCC 的点被<b>同一趟</b>收拢，不会把不同 SCC 混在一起。
+        这是与 Tarjan（单趟 DFS + low 值）不同的经典路线。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：两趟 DFS 各遍历所有边一次，建反图 O(E)，共 <span class="hl">O(V + E)</span>。
+        本页逐步展示第一趟的探索与完成、反图构建、第二趟的分量划分。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graphbox">
+        <svg id="svg" viewBox="0 0 460 300" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前 DFS 访问的点</span>
+        <span class="lg"><i class="dot" style="background:#8aa3c2"></i>已完成（第一趟）</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>第二趟 DFS 树</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>已归属的 SCC</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">SCC 划分结果</span>
+          <span class="ph-s">每个 SCC 是一个强连通分量</span>
+        </div>
+        <div class="scclist" id="sccList"></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nodes = [];
+var edges = [];      /* 原图边 [u,v] */
+var pos = {};
+var N = 0;
+
+/* 第一趟 DFS 状态 */
+var visited1 = {};
+var finishOrder = [];   /* 完成顺序（下标），从晚到早即栈 L */
+/* 第二趟状态 */
+var visited2 = {};
+var sccId = {};        /* 点 -> SCC 编号 */
+var sccCount = 0;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    phase: o.phase === undefined ? null : o.phase,   /* pass1 / finish / rev / pass2 / scc */
+    cur: o.cur === undefined ? null : o.cur,         /* 当前访问点 */
+    done1: o.done1 === undefined ? null : o.done1,   /* 已完成点集合 */
+    exploring: o.exploring === undefined ? null : o.exploring, /* 正在探索的边 [u,v] */
+    stack: o.stack === undefined ? null : o.stack,   /* 完成序栈 */
+    tree: o.tree === undefined ? null : o.tree,      /* 第二趟 DFS 树边 */
+    sccs: o.sccs === undefined ? null : o.sccs,      /* 已分出的 SCC 列表 */
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function layout(){
+  pos = {};
+  var cx = 230, cy = 150, R = Math.min(110, 250 / Math.max(N, 2));
+  for (var i = 0; i < N; i++){
+    var ang = (2 * Math.PI * i / Math.max(N, 1)) - Math.PI/2;
+    pos[i] = { x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) };
+  }
+}
+
+/* 第一趟 DFS（原图），记录完成时间 */
+function dfs1(u){
+  visited1[u] = true;
+  var nbrs = [];
+  for (var i = 0; i < edges.length; i++){ if (edges[i][0] === u) nbrs.push(edges[i][1]); }
+  for (var k = 0; k < nbrs.length; k++){
+    var v = nbrs[k];
+    snap({phase:'pass1', cur:u, done1:Object.keys(visited1), exploring:[u, v], line:'a1', tag:'pass1',
+      desc:'第一趟 DFS：从 <b>' + nodes[u] + '</b> 出发，考察出边 (' + nodes[u] + ' → ' + nodes[v] + ')。若 ' + nodes[v] + ' 未访问则递归。'});
+    if (!visited1[v]){
+      dfs1(v);
+    }
+  }
+  finishOrder.push(u);
+  var done = Object.keys(visited1).slice();
+  snap({phase:'finish', cur:u, done1:done, line:'a1', tag:'finish',
+    desc:'点 <b>' + nodes[u] + '</b> 的所有后继都已处理完毕，<b>完成</b>。把它压入完成序栈 L（栈顶为最晚完成）。'});
+}
+
+/* 第二趟 DFS（反图） */
+function dfs2(u, sccNo){
+  visited2[u] = true;
+  sccId[u] = sccNo;
+  var nbrs = [];
+  for (var i = 0; i < edges.length; i++){ if (edges[i][1] === u) nbrs.push(edges[i][0]); }  /* 反图：入边变出边 */
+  for (var k = 0; k < nbrs.length; k++){
+    var v = nbrs[k];
+    snap({phase:'pass2', cur:u, tree:[u, v], sccs:currentSCCs(), line:'a4', tag:'pass2',
+      desc:'第二趟 DFS（反图）：从 <b>' + nodes[u] + '</b> 出发，考察反图出边 (' + nodes[u] + ' → ' + nodes[v] + ')（原图中是 ' + nodes[v] + ' → ' + nodes[u] + '）。'});
+    if (!visited2[v]){
+      dfs2(v, sccNo);
+    }
+  }
+}
+
+var currentSCCMap = {};  /* sccNo -> [节点] */
+function currentSCCs(){
+  var out = [];
+  for (var k in currentSCCMap){ if (currentSCCMap.hasOwnProperty(k)) out.push([k, currentSCCMap[k].slice()]); }
+  return out;
+}
+
+function kosaraju(){
+  /* 第一趟 */
+  for (var i = 0; i < N; i++){ visited1[i] = false; }
+  finishOrder = [];
+  snap({phase:'pass1', cur:null, done1:[], line:'a1', tag:'init',
+    desc:'开始第一趟 DFS：在<b>原图</b>上从每个未访问点出发做深度优先遍历，记录各点的完成时间。'});
+  for (var i2 = 0; i2 < N; i2++){
+    if (!visited1[i2]){
+      snap({phase:'pass1', cur:i2, done1:Object.keys(visited1), line:'a1', tag:'pass1',
+        desc:'从未访问的 <b>' + nodes[i2] + '</b> 启动一次新的 DFS（原图）。'});
+      dfs1(i2);
+    }
+  }
+
+  /* 完成序栈 L（从晚到早） */
+  var L = finishOrder.slice().reverse();
+  snap({phase:'finish', cur:null, done1:Object.keys(visited1), stack:L, line:'a2', tag:'finish',
+    desc:'第一趟完成。按完成时间从大到小排列得到栈 L：' + L.map(function(x){return nodes[x];}).join(' → ') + '。栈顶是最晚完成的点。'});
+
+  /* 反图说明 */
+  snap({phase:'rev', cur:null, done1:Object.keys(visited1), stack:L, line:'a3', tag:'finish',
+    desc:'构造反图 Gᵀ：把原图每条边方向反转。第二趟将在 Gᵀ 上，按 L 的顺序（从栈顶最晚完成的点开始）做 DFS。'});
+
+  /* 第二趟 */
+  for (var i3 = 0; i3 < N; i3++){ visited2[i3] = false; sccId[i3] = -1; }
+  currentSCCMap = {};
+  sccCount = 0;
+  snap({phase:'pass2', cur:null, tree:null, sccs:[], line:'a4', tag:'pass2',
+    desc:'开始第二趟 DFS：按 L 的顺序，在反图 Gᵀ 上依次从每个未访问点启动 DFS。每趟触达的点集就是一个 SCC。'});
+
+  for (var idx = 0; idx < L.length; idx++){
+    var start = L[idx];
+    if (visited2[start]) continue;
+    sccCount++;
+    currentSCCMap[sccCount] = [];
+    snap({phase:'pass2', cur:start, tree:null, sccs:currentSCCs(), line:'a4', tag:'pass2',
+      desc:'按 L 取点 <b>' + nodes[start] + '</b>，它尚未在第二趟访问过。启动一次新 DFS，它触达的点将构成第 <b>' + sccCount + '</b> 个 SCC。'});
+    dfs2(start, sccCount);
+    currentSCCMap[sccCount] = currentSCCMap[sccCount] || [];
+    /* 确保记录了所有点 */
+    for (var kk in sccId){ if (sccId.hasOwnProperty(kk) && sccId[kk] === sccCount && currentSCCMap[sccCount].indexOf(parseInt(kk,10)) < 0){ currentSCCMap[sccCount].push(parseInt(kk,10)); } }
+    snap({phase:'scc', cur:start, tree:null, sccs:currentSCCs(), line:'a5', tag:'scc',
+      desc:'这趟 DFS 结束，触达的点集 = <b>SCC #' + sccCount + '</b>：' + currentSCCMap[sccCount].map(function(x){return nodes[x];}).join(', ') + '。这些点两两互相可达。'});
+  }
+
+  snap({phase:'scc', cur:null, tree:null, sccs:currentSCCs(), line:'a6', tag:'done', done:true,
+    desc:'Kosaraju 完成，共找到 <b>' + sccCount + '</b> 个强连通分量。缩点后原图变成 DAG（分量间无环）。'});
+}
+
+function buildSteps(nn){
+  steps = [];
+  N = nn;
+  nodes = [];
+  for (var i = 0; i < nn; i++) nodes.push(String.fromCharCode(65 + i));
+  edges = [];
+  /* 生成带环的图，保证有 SCC */
+  for (var i = 1; i < nn; i++){ edges.push([i, Math.floor(Math.random()*i)]); }   /* 生成树，保证弱连通 */
+  var extra = Math.floor(nn * 1.5);
+  for (var k = 0; k < extra; k++){
+    var a = Math.floor(Math.random()*nn), b = Math.floor(Math.random()*nn);
+    if (a === b) continue;
+    var dup = false;
+    for (var e = 0; e < edges.length; e++){ if ((edges[e][0]===a&&edges[e][1]===b)){ dup = true; break; } }
+    if (!dup) edges.push([a, b]);
+  }
+  layout();
+  kosaraju();
+}
+
+/* ---- 渲染 SVG ---- */
+var SCC_COLORS = ['#38bdf8','#fbbf24','#fb7185','#34d399','#a78bfa','#f472b6','#2dd4bf','#fb923c'];
+function renderSVG(st){
+  var svg = $('svg');
+  var html = '';
+  /* 边 */
+  for (var i = 0; i < edges.length; i++){
+    var u = edges[i][0], v = edges[i][1];
+    var pu = pos[u], pv = pos[v];
+    var cls = 'edge-live';
+    if (st.exploring && st.exploring[0] === u && st.exploring[1] === v) cls = 'edge-exp';
+    if (st.tree && ((st.tree[0]===u&&st.tree[1]===v)||(st.tree[0]===v&&st.tree[1]===u))) cls = 'edge-tree';
+    html += '<line class="' + cls + '" x1="' + pu.x + '" y1="' + pu.y + '" x2="' + pv.x + '" y2="' + pv.y + '"/>';
+    /* 箭头 */
+    var dx = pv.x - pu.x, dy = pv.y - pu.y, len = Math.sqrt(dx*dx+dy*dy);
+    var ux = dx/len, uy = dy/len;
+    var ax = pv.x - ux*9, ay = pv.y - uy*9;
+    html += '<polygon class="arrow ' + cls.replace('edge-','arrow-') + '" points="' +
+      (pv.x + ',' + pv.y) + ' ' + (ax - uy*4) + ',' + (ay + ux*4) + ' ' + (ax + uy*4) + ',' + (ay - ux*4) + '"/>';
+  }
+  /* 节点 */
+  for (var i2 = 0; i2 < N; i2++){
+    var p = pos[i2];
+    var cls = 'node';
+    var scc = st.sccs ? findSCC(st.sccs, i2) : -1;
+    if (scc >= 0){
+      cls += ' node-scc';
+      /* 用内联填充色 */
+      var col = SCC_COLORS[scc % SCC_COLORS.length];
+      html += '<circle class="node" cx="' + p.x + '" cy="' + p.y + '" r="17" style="fill:' + col + '22;stroke:' + col + '"/>';
+      html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + nodes[i2] + '</text>';
+      continue;
+    }
+    if (st.done1 && st.done1.indexOf(String(i2)) >= 0){ cls += ' node-done'; }
+    if (st.cur === i2){ cls += ' node-cur'; }
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + nodes[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function findSCC(sccs, nodeIdx){
+  if (!sccs) return -1;
+  for (var i = 0; i < sccs.length; i++){
+    var arr = sccs[i][1];
+    for (var k = 0; k < arr.length; k++){ if (arr[k] === nodeIdx) return i; }
+  }
+  return -1;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.cur !== null && st.cur !== undefined) chips.push('<span class="chip cs">当前 ' + nodes[st.cur] + '</span>');
+  if (st.stack) chips.push('<span class="chip cs">L = ' + st.stack.map(function(x){return nodes[x];}).join(' → ') + '</span>');
+  if (st.sccs && st.sccs.length) chips.push('<span class="chip cd">SCC 数 = <b>' + st.sccs.length + '</b></span>');
+  if (st.done) chips.push('<span class="chip cd">完成 · ' + sccCount + ' 个 SCC</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderSCCs(st){
+  var list = $('sccList');
+  var sccs = st.sccs || [];
+  var html = '';
+  for (var i = 0; i < sccs.length; i++){
+    var arr = sccs[i][1];
+    html += '<span class="scc">SCC #' + sccs[i][0] + '：' + arr.map(function(x){return nodes[x];}).join(', ') + '</span>';
+  }
+  if (!html) html = '<span class="scc" style="color:#5f7799">（尚未划分）</span>';
+  list.innerHTML = html;
+}
+
+function renderHnote(st){
+  var sccs = st.sccs || [];
+  $('hnote').innerHTML = '共 <b>' + sccs.length + '</b> 个强连通分量（当前已分出）。' +
+    '缩点后，每个 SCC 缩成一个点，分量之间的边构成<b>有向无环图 DAG</b>。复杂度 O(V + E)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderSCCs(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var nn = parseInt($('sizeSel').value, 10);
+  buildSteps(nn);
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge-live{stroke:#42556f;stroke-width:1.6}\
+    .edge-exp{stroke:#fbbf24;stroke-width:2.6;stroke-dasharray:5 4}\
+    .edge-tree{stroke:#a78bfa;stroke-width:2.4}\
+    .arrow-live{fill:#42556f}\
+    .arrow-exp{fill:#fbbf24}\
+    .arrow-tree{fill:#a78bfa}\
+    .node{fill:#0d2b3a;stroke:#2dd4bf;stroke-width:2}\
+    .node-done{fill:#152033;stroke:#8aa3c2}\
+    .node-cur{fill:#2a2008;stroke:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.25)}\
+    .nodelabel{fill:#cfe0f7;font-size:13px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
