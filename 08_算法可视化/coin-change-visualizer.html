@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>零钱兑换（DP）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#fbbf24; --coin:#34d399; --best:#a78bfa; --inf:#fb7185; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .coinbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px}
+  .clabel{font-size:11px;color:#6b82a3;margin-bottom:8px}
+  .crow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .coin{font-family:ui-monospace,monospace;font-size:14px;font-weight:700;padding:6px 12px;border-radius:8px;background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .coin.cur{background:#2a2008;border-color:#6b5113;color:#ffd76a;box-shadow:0 0 0 2px rgba(251,191,36,.3)}
+  .dpbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .dlabel{font-size:11px;color:#6b82a3;margin-bottom:8px}
+  .drow{display:flex;gap:5px;flex-wrap:wrap}
+  .dp{font-family:ui-monospace,monospace;font-size:11.5px;padding:5px 9px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4;min-width:44px;text-align:center}
+  .dp.cur{background:#2a2008;border-color:#6b5113;color:#ffd76a;font-weight:700}
+  .dp.best{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .dp.inf{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-dp{border-left-color:var(--cur)}
+  .desc.t-coin{border-left-color:var(--coin)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cc{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.ci{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>零钱兑换（DP）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 322 · <b>完全背包 DP</b> · dp[amount] = 凑出该金额的<b>最少硬币数</b>，递推取各硬币的最小值<br>
+      配套笔记：<a href="../07_算法专题笔记/13_动态规划.md"><code>07_算法专题笔记/13_动态规划.md</code></a>（动态规划 / 背包）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">硬币</span>
+    <select id="coinSel">
+      <option value="0" selected>[1, 2, 5]</option>
+      <option value="1">[1, 3, 4]</option>
+      <option value="2">[2, 5]</option>
+    </select>
+    <span class="lbl">金额</span>
+    <input class="txtinput" id="amtInp" value="11" style="width:80px">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">COIN-CHANGE(coins, amount) <span>← DP</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>dp[0] = 0，其余初始化为 ∞</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>for i = 1 to amount</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    for 每个硬币 c ∈ coins</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>        if i ≥ c 且 dp[i−c] ≠ ∞</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>            dp[i] = min(dp[i], dp[i−c] + 1)</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return dp[amount]（∞ 表示无法凑出）</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：定义 <span class="hl">dp[i]</span> = 凑出金额 i 所需的<b>最少硬币数</b>。
+        凑出金额 i，可以<b>最后用一枚硬币 c</b>（前提是 i ≥ c），则之前需凑出 i−c，用 dp[i−c] 枚，再加这一枚。
+        对所有可选硬币取<b>最小值</b>：<span class="hl2">dp[i] = min(dp[i−c] + 1)</span>。
+      </div>
+      <div class="code-note">
+        <b>初始化</b>：dp[0] = 0（金额 0 用 0 枚硬币），其余设为 ∞（表示暂不可达）。
+        这是<b>完全背包</b>的最小值变体——每种硬币可用无限次。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：金额 × 硬币数，时间 <span class="hl">O(amount × |coins|)</span>，空间 <span class="hl2">O(amount)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="coinbox">
+        <div class="clabel">可用硬币面值</div>
+        <div class="crow" id="crow"></div>
+      </div>
+
+      <div class="dpbox">
+        <div class="dlabel">DP 表 dp[i]（凑出金额 i 的最少硬币数，∞ 表示不可达）</div>
+        <div class="drow" id="drow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前金额 i / 正在考虑的硬币</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>已确定的最优值</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>不可达（∞）</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前金额 · 考虑的硬币 · dp[amount]</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var coins = [];
+var amount = 11;
+var dp = [];
+var INF = 99999;
+var curI = -1;
+var curCoin = null;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    i: o.i === undefined ? null : o.i,
+    coin: o.coin === undefined ? null : o.coin,
+    dp: o.dp === undefined ? null : o.dp,
+    val: o.val === undefined ? null : o.val,
+    cand: o.cand === undefined ? null : o.cand,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function coinChange(){
+  dp = new Array(amount + 1);
+  for (var k = 0; k <= amount; k++) dp[k] = INF;
+  dp[0] = 0;
+  curI = -1;
+  curCoin = null;
+  snap({i:null, coin:null, dp:dp.slice(), val:null, cand:null, line:'a1', tag:'init',
+    desc:'初始化：dp[0] = 0（金额 0 用 0 枚硬币），其余 dp[i] 设为 ∞（暂不可达）。硬币面值：' + coins.join(', ') + '。'});
+
+  for (var i = 1; i <= amount; i++){
+    curI = i;
+    snap({i:i, coin:null, dp:dp.slice(), val:null, cand:null, line:'a2', tag:'dp',
+      desc:'计算 dp[' + i + ']：凑出金额 ' + i + ' 的最少硬币数。遍历每种硬币，看能否从 dp[i − 硬币] 转移过来。'});
+    for (var ci = 0; ci < coins.length; ci++){
+      var c = coins[ci];
+      curCoin = c;
+      if (i >= c && dp[i - c] !== INF){
+        var cand = dp[i - c] + 1;
+        snap({i:i, coin:c, dp:dp.slice(), val:dp[i], cand:cand, line:'a4', tag:'coin',
+          desc:'考虑硬币 ' + c + '：i = ' + i + ' ≥ ' + c + '，且 dp[' + (i-c) + '] = ' + dp[i-c] + ' 可达。候选值 = dp[' + (i-c) + '] + 1 = <b>' + cand + '</b>。'});
+        if (cand < dp[i]){
+          dp[i] = cand;
+          snap({i:i, coin:c, dp:dp.slice(), val:cand, cand:cand, line:'a5', tag:'coin',
+            desc:'候选 ' + cand + ' 优于当前 dp[' + i + '] = ' + (dp[i]) + '，<b>更新 dp[' + i + '] = ' + dp[i] + '</b>。'});
+        } else {
+          snap({i:i, coin:c, dp:dp.slice(), val:dp[i], cand:cand, line:'a5', tag:'coin',
+            desc:'候选 ' + cand + ' 未优于当前 dp[' + i + '] = ' + dp[i] + '，保持。'});
+        }
+      } else {
+        snap({i:i, coin:c, dp:dp.slice(), val:dp[i], cand:null, line:'a4', tag:'coin',
+          desc:'考虑硬币 ' + c + '：i = ' + i + (i < c ? ' &lt; ' + c + '（金额不够）' : '，但 dp[' + (i-c) + '] = ∞（不可达）') + '，无法用该硬币转移，跳过。'});
+      }
+    }
+    curCoin = null;
+    if (dp[i] === INF){
+      snap({i:i, coin:null, dp:dp.slice(), val:INF, cand:null, line:'a5', tag:'coin',
+        desc:'所有硬币都无法凑出金额 ' + i + '，dp[' + i + '] 保持 <b>∞（不可达）</b>。'});
+    }
+  }
+
+  var result = dp[amount];
+  snap({i:null, coin:null, dp:dp.slice(), val:result, cand:null, line:'a6', tag:'done', done:true,
+    desc:result === INF ? '完成，金额 ' + amount + ' <b>无法</b>用给定硬币凑出（返回 −1）。' :
+      '完成，凑出金额 ' + amount + ' 最少需要 <b>' + result + '</b> 枚硬币。'});
+}
+
+function buildSteps(cs, amt){
+  steps = [];
+  coins = cs.slice();
+  amount = amt;
+  coinChange();
+}
+
+function renderCoins(st){
+  var box = $('crow');
+  var html = '<span style="font-size:11px;color:#6b82a3">目标金额 = </span>';
+  for (var i = 0; i < coins.length; i++){
+    var cls = 'coin' + (st.coin === coins[i] ? ' cur' : '');
+    html += '<span class="' + cls + '">' + coins[i] + '</span>';
+  }
+  html += '<span style="font-family:ui-monospace,monospace;font-size:14px;font-weight:700;color:#ffd76a;padding:6px 12px;border-radius:8px;background:#2a2008;border:1px solid #6b5113">' + amount + '</span>';
+  box.innerHTML = html;
+}
+
+function renderDP(st){
+  var box = $('drow');
+  var html = '';
+  for (var i = 0; i <= amount; i++){
+    var cls = 'dp';
+    if (st.i === i) cls += ' cur';
+    else if (st.dp && st.dp[i] !== undefined && st.dp[i] !== INF) cls += ' best';
+    else if (st.dp && st.dp[i] === INF) cls += ' inf';
+    var v = (st.dp && st.dp[i] !== undefined) ? (st.dp[i] === INF ? '∞' : st.dp[i]) : '—';
+    html += '<span class="' + cls + '">' + i + ':' + v + '</span>';
+  }
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.i !== null) chips.push('<span class="chip cc">i = <b>' + st.i + '</b></span>');
+  if (st.coin !== null) chips.push('<span class="chip cc">硬币 = <b>' + st.coin + '</b></span>');
+  if (st.cand !== null) chips.push('<span class="chip">候选 = <b>' + st.cand + '</b></span>');
+  if (st.i !== null && st.val !== null) chips.push('<span class="chip cr">dp[' + st.i + '] = <b>' + (st.val===INF?'∞':st.val) + '</b></span>');
+  if (st.done) chips.push(st.val===INF ? '<span class="chip ci">无法凑出</span>' : '<span class="chip cr">完成 · 最少 <b>' + st.val + '</b> 枚</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '当前计算 dp[' + (st.i===null?'—':st.i) + ']，递推 dp[i] = min(dp[i−c] + 1)。' +
+    '完全背包最小值，时间 O(amount × |coins|)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderCoins(st);
+  renderDP(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var cs;
+  if ($('coinSel').value === '0') cs = [1,2,5];
+  else if ($('coinSel').value === '1') cs = [1,3,4];
+  else cs = [2,5];
+  var amt = parseInt($('amtInp').value, 10);
+  if (isNaN(amt) || amt < 1) amt = 11;
+  if (amt > 20) amt = 20;
+  buildSteps(cs, amt);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('coinSel').onchange = regen;
+$('amtInp').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
