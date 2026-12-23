@@ -90,7 +90,7 @@ footer strong { color:var(--ink); }
       <div class="stat"><b>23</b><span>份课堂逐字稿</span></div>
       <div class="stat"><b>9</b><span>套作业 + 答案</span></div>
       <div class="stat"><b>11</b><span>份测验/考试</span></div>
-      <div class="stat"><b>79</b><span>个算法可视化器</span></div>
+      <div class="stat"><b>119</b><span>个算法可视化器</span></div>
       <div class="stat"><b>218</b><span>个文件 · 39 MB</span></div>
     </div>
     <div class="quick">
@@ -490,7 +490,7 @@ footer strong { color:var(--ink); }
 
 <section class="module" data-module="m7">
   <div class="module-head">
-    <div><h2>算法可视化工具 <span class="range">79 个单文件 HTML</span></h2><p>每个算法一个独立页面：伪代码与画面逐步对应，可单步、可回退、可拖进度条、可自动播放；键盘 <code>←</code> <code>→</code> <code>空格</code>。零外部依赖，双击即可离线打开。</p></div>
+    <div><h2>算法可视化工具 <span class="range">119 个单文件 HTML</span></h2><p>每个算法一个独立页面：伪代码与画面逐步对应，可单步、可回退、可拖进度条、可自动播放；键盘 <code>←</code> <code>→</code> <code>空格</code>。零外部依赖，双击即可离线打开。</p></div>
     <div class="sub">点击后在新标签打开的是<b>深色</b>界面页面；每个可视化器右上角均有「← 返回课程目录」回链，笔记链接可直接跳到对应专题笔记。</div>
   </div>
   <div class="grid">
@@ -1520,6 +1520,526 @@ footer strong { color:var(--ink); }
   <div class="tags"><span>MST</span><span>三角不等式</span><span>2-近似</span></div>
   <div class="meta"><span class="label">VIS</span><code>08_算法可视化/tsp-approximation-visualizer.html</code></div>
   <div class="links"><a class="pill go" href="08_算法可视化/tsp-approximation-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/50_近似算法.md">配套笔记 50</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二叉树层序遍历 层序 BFS 队列 level order binary tree 用队列逐层访问，同层节点从左到右输出 BFS 队列 层序 binary-tree-level-order">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>二叉树层序遍历（BFS）</h3>
+      <p class="en">Binary Tree Level-Order Traversal</p>
+    </div>
+  </div>
+  <p class="sum">队列逐层访问，同层节点从左到右输出</p>
+  <div class="tags"><span>BFS</span><span>队列</span><span>层序</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/binary-tree-level-order-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/binary-tree-level-order-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二叉树DFS遍历 前序 中序 后序 DFS 深度优先 binary tree dfs 前序/中序/后序三种顺序切换，递归深入再回溯 DFS 前序 中序 后序 binary-tree-dfs">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>二叉树 DFS 遍历</h3>
+      <p class="en">Binary Tree DFS (Pre / In / Post)</p>
+    </div>
+  </div>
+  <p class="sum">前序 / 中序 / 后序三种顺序切换，递归深入再回溯</p>
+  <div class="tags"><span>DFS</span><span>前序</span><span>中序</span><span>后序</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/binary-tree-dfs-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/binary-tree-dfs-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="验证二叉搜索树 验证BST validate bst 区间法 合法区间 递归验证二叉搜索树，区间法检查每个节点的合法值区间 BST 区间 验证 validate-bst">
+  <div class="card-head">
+    <div class="lec">L17</div>
+    <div class="titles">
+      <h3>验证二叉搜索树</h3>
+      <p class="en">Validate Binary Search Tree</p>
+    </div>
+  </div>
+  <p class="sum">区间法递归检查每个节点的合法值区间</p>
+  <div class="tags"><span>BST</span><span>区间</span><span>递归</span><span>验证</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/validate-bst-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/validate-bst-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/17_AVL树.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二叉树最大深度 深度 max depth 后序 递归 树形DP 后序递归 max(左,右)+1 求树深度 深度 后序 max-depth-binary-tree">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>二叉树最大深度</h3>
+      <p class="en">Maximum Depth of Binary Tree</p>
+    </div>
+  </div>
+  <p class="sum">后序递归 max(左子深度, 右子深度) + 1</p>
+  <div class="tags"><span>深度</span><span>后序</span><span>递归</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/max-depth-binary-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/max-depth-binary-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二叉树最近公共祖先 LCA lowest common ancestor 递归 递归定位 p、q，左右各找到一个即为 LCA LCA 递归 binary-tree-lca">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>二叉树最近公共祖先</h3>
+      <p class="en">Lowest Common Ancestor</p>
+    </div>
+  </div>
+  <p class="sum">递归定位 p、q，左右子树各找到一个即为 LCA</p>
+  <div class="tags"><span>LCA</span><span>递归</span><span>树</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/binary-tree-lca-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/binary-tree-lca-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二叉树路径总和 路径和 path sum 剩余目标 递归 剩余目标值随递归下传，叶子处检查是否为 0 路径 递归 path-sum-binary-tree">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>二叉树路径总和</h3>
+      <p class="en">Path Sum</p>
+    </div>
+  </div>
+  <p class="sum">剩余目标值随递归下传，叶子处检查是否恰好为 0</p>
+  <div class="tags"><span>路径</span><span>递归</span><span>DFS</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/path-sum-binary-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/path-sum-binary-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="平衡二叉树判定 平衡 balanced 高度 递归 AVL 后序递归求（是否平衡,高度），检查高度差 ≤ 1 平衡 高度 AVL balanced-binary-tree">
+  <div class="card-head">
+    <div class="lec">L17</div>
+    <div class="titles">
+      <h3>平衡二叉树判定</h3>
+      <p class="en">Balanced Binary Tree</p>
+    </div>
+  </div>
+  <p class="sum">后序递归求（是否平衡, 高度），检查左右子树高度差 ≤ 1</p>
+  <div class="tags"><span>平衡</span><span>高度</span><span>递归</span><span>AVL</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/balanced-binary-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/balanced-binary-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/17_AVL树.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="合并两个有序链表 合并链表 merge sorted list 哑节点 双指针 哑节点 + 双指针，每次取较小头节点接入结果 链表 归并 merge-two-sorted-lists">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>合并两个有序链表</h3>
+      <p class="en">Merge Two Sorted Lists</p>
+    </div>
+  </div>
+  <p class="sum">哑节点 + 双指针，每次取较小头节点接入结果</p>
+  <div class="tags"><span>链表</span><span>归并</span><span>哑节点</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/merge-two-sorted-lists-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/merge-two-sorted-lists-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="反转链表 反转 reverse linked list 三指针 prev cur next 三指针 prev/cur/next 逐个反转节点的 next 指向 链表 三指针 reverse-linked-list">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>反转链表</h3>
+      <p class="en">Reverse Linked List</p>
+    </div>
+  </div>
+  <p class="sum">三指针 prev / cur / next 逐个反转节点的 next 指向</p>
+  <div class="tags"><span>链表</span><span>三指针</span><span>迭代</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/reverse-linked-list-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/reverse-linked-list-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="链表环检测 环检测 cycle floyd 快慢指针 slow fast 快慢指针，slow 一步 fast 两步，相遇即有环 链表 快慢指针 linked-list-cycle">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>链表环检测</h3>
+      <p class="en">Linked List Cycle (Floyd)</p>
+    </div>
+  </div>
+  <p class="sum">Floyd 快慢指针，slow 一步、fast 两步，相遇即有环</p>
+  <div class="tags"><span>链表</span><span>快慢指针</span><span>Floyd</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/linked-list-cycle-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/linked-list-cycle-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="删除链表倒数第N个节点 删除倒数N remove nth from end 快慢指针 哑节点 快慢指针，fast 先走 N 步再同步，哑节点统一删除 链表 快慢指针 remove-nth-from-end">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>删除链表倒数第 N 个节点</h3>
+      <p class="en">Remove Nth Node From End</p>
+    </div>
+  </div>
+  <p class="sum">快慢指针，fast 先走 N 步再同步，哑节点统一删除</p>
+  <div class="tags"><span>链表</span><span>快慢指针</span><span>哑节点</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/remove-nth-from-end-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/remove-nth-from-end-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最长无重复字符子串 无重复子串 longest substring no repeat 滑动窗口 双指针 滑动窗口，last 记录字符最近下标，遇重复收缩左边界 滑动窗口 去重 longest-substring-no-repeat">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最长无重复字符子串</h3>
+      <p class="en">Longest Substring Without Repeating Chars</p>
+    </div>
+  </div>
+  <p class="sum">滑动窗口，last 记录字符最近下标，遇重复收缩左边界</p>
+  <div class="tags"><span>滑动窗口</span><span>双指针</span><span>去重</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/longest-substring-no-repeat-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/longest-substring-no-repeat-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最小覆盖子串 最小窗口 minimum window substring 滑动窗口 频次 滑动窗口 + 频次统计，覆盖 t 时收缩求最短覆盖 滑动窗口 频次 minimum-window-substring">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最小覆盖子串</h3>
+      <p class="en">Minimum Window Substring</p>
+    </div>
+  </div>
+  <p class="sum">滑动窗口 + 频次统计，覆盖 t 时收缩求最短覆盖</p>
+  <div class="tags"><span>滑动窗口</span><span>频次</span><span>覆盖</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/minimum-window-substring-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/minimum-window-substring-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最长回文子串 回文 longest palindromic substring 中心扩展 奇偶 中心扩展，奇偶两种中心，向两边扩展取最长 回文 中心扩展 longest-palindromic-substring">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最长回文子串</h3>
+      <p class="en">Longest Palindromic Substring</p>
+    </div>
+  </div>
+  <p class="sum">中心扩展，奇偶两种中心，向两边扩展取最长</p>
+  <div class="tags"><span>回文</span><span>中心扩展</span><span>字符串</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/longest-palindromic-substring-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/longest-palindromic-substring-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="有效括号匹配 有效括号 valid parentheses 栈 左括号入栈，右括号检查栈顶配对，栈空则有效 栈 括号 valid-parentheses">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>有效括号匹配</h3>
+      <p class="en">Valid Parentheses</p>
+    </div>
+  </div>
+  <p class="sum">栈存左括号，右括号检查栈顶配对，栈空则有效</p>
+  <div class="tags"><span>栈</span><span>括号</span><span>匹配</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/valid-parentheses-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/valid-parentheses-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="搜索旋转排序数组 旋转数组 搜索 search rotated sorted array 变体二分 判断左/右哪段有序，再据目标位置收缩 二分 旋转 search-rotated-sorted-array">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>搜索旋转排序数组</h3>
+      <p class="en">Search in Rotated Sorted Array</p>
+    </div>
+  </div>
+  <p class="sum">变体二分，判断左 / 右哪段有序，再据目标位置收缩</p>
+  <div class="tags"><span>二分</span><span>旋转数组</span><span>变体</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/search-rotated-sorted-array-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/search-rotated-sorted-array-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/03_二分查找.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="寻找峰值 峰值 find peak element 二分 比较 mid 与 mid+1，上升往右、下降往左 二分 峰值 find-peak-element">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>寻找峰值</h3>
+      <p class="en">Find Peak Element</p>
+    </div>
+  </div>
+  <p class="sum">比较 mid 与 mid+1，上升往右、下降往左找峰值</p>
+  <div class="tags"><span>二分</span><span>峰值</span><span>变体</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/find-peak-element-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/find-peak-element-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/03_二分查找.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="柱状图最大矩形 矩形 largest rectangle histogram 单调栈 单调递增栈，弹出时结算面积，宽度×高度取最大 单调栈 矩形 柱状图 largest-rectangle-histogram">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>柱状图最大矩形</h3>
+      <p class="en">Largest Rectangle in Histogram</p>
+    </div>
+  </div>
+  <p class="sum">单调递增栈，弹出时结算面积，宽度 × 高度取最大</p>
+  <div class="tags"><span>单调栈</span><span>矩形</span><span>柱状图</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/largest-rectangle-histogram-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/largest-rectangle-histogram-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="接雨水 雨水 trapping rain water 双指针 左右最高 双指针向中间收拢，水量 = min(左最高, 右最高) − 自身 双指针 接水 trapping-rain-water">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>接雨水</h3>
+      <p class="en">Trapping Rain Water</p>
+    </div>
+  </div>
+  <p class="sum">双指针向中间收拢，水量 = min(左最高, 右最高) − 自身高度</p>
+  <div class="tags"><span>双指针</span><span>接水</span><span>左右最高</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/trapping-rain-water-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/trapping-rain-water-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="盛最多水的容器 容器 container most water 双指针 面积 = min(左,右)×宽，移动较矮边 双指针 容器 面积 container-with-most-water">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>盛最多水的容器</h3>
+      <p class="en">Container With Most Water</p>
+    </div>
+  </div>
+  <p class="sum">双指针，面积 = min(左高, 右高) × 宽度，移动较矮边</p>
+  <div class="tags"><span>双指针</span><span>容器</span><span>面积</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/container-with-most-water-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/container-with-most-water-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="三数之和 three sum 排序 双指针 去重 排序后固定一数，双指针在剩余部分找两数之和 排序 双指针 three-sum">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>三数之和</h3>
+      <p class="en">3Sum</p>
+    </div>
+  </div>
+  <p class="sum">排序后固定一数，双指针在剩余部分找两数之和</p>
+  <div class="tags"><span>排序</span><span>双指针</span><span>去重</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/three-sum-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/three-sum-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最长有效括号 有效括号 longest valid parentheses 栈 栈存左括号下标，i−栈顶计算有效长度，基准哨兵 栈 括号 长度 longest-valid-parentheses">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最长有效括号</h3>
+      <p class="en">Longest Valid Parentheses</p>
+    </div>
+  </div>
+  <p class="sum">栈存左括号下标，i − 栈顶 计算有效长度，基准哨兵</p>
+  <div class="tags"><span>栈</span><span>括号</span><span>长度</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/longest-valid-parentheses-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/longest-valid-parentheses-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="下一个更大元素 下一个更大 next greater element 单调栈 递减 从右往左单调递减栈，队顶即右侧第一个更大 单调栈 递减 next-greater-element">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>下一个更大元素</h3>
+      <p class="en">Next Greater Element</p>
+    </div>
+  </div>
+  <p class="sum">从右往左单调递减栈，队顶即右侧第一个更大元素</p>
+  <div class="tags"><span>单调栈</span><span>下一个更大</span><span>递减</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/next-greater-element-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/next-greater-element-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="岛屿数量 岛屿 number of islands DFS 连通分量 DFS 标记连通陆地，每个连通区域计一个岛屿 DFS 连通 网格 number-of-islands">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>岛屿数量</h3>
+      <p class="en">Number of Islands</p>
+    </div>
+  </div>
+  <p class="sum">DFS 标记连通陆地，每个连通区域计一个岛屿</p>
+  <div class="tags"><span>DFS</span><span>连通分量</span><span>网格</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/number-of-islands-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/number-of-islands-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="螺旋矩阵 螺旋 spiral matrix 边界收缩 四边界收缩，逐环顺时针遍历上右下左 边界 螺旋 spiral-matrix">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>螺旋矩阵</h3>
+      <p class="en">Spiral Matrix</p>
+    </div>
+  </div>
+  <p class="sum">四边界收缩，逐环顺时针遍历上、右、下、左</p>
+  <div class="tags"><span>边界收缩</span><span>螺旋</span><span>遍历</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/spiral-matrix-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/spiral-matrix-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="爬楼梯 楼梯 climbing stairs DP 斐波那契 dp[i]=dp[i−1]+dp[i−2]，斐波那契递推 DP 斐波那契 climbing-stairs">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>爬楼梯</h3>
+      <p class="en">Climbing Stairs</p>
+    </div>
+  </div>
+  <p class="sum">dp[i] = dp[i−1] + dp[i−2]，斐波那契递推</p>
+  <div class="tags"><span>DP</span><span>斐波那契</span><span>递推</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/climbing-stairs-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/climbing-stairs-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="打家劫舍 打家劫舍 house robber DP 最优子结构 dp[i]=max(不偷dp[i−1], 偷dp[i−2]+金额) DP 打家劫舍 house-robber">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>打家劫舍</h3>
+      <p class="en">House Robber</p>
+    </div>
+  </div>
+  <p class="sum">dp[i] = max(不偷 dp[i−1], 偷 dp[i−2] + 金额)</p>
+  <div class="tags"><span>DP</span><span>打家劫舍</span><span>最优子结构</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/house-robber-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/house-robber-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="零钱兑换 零钱 coin change DP 完全背包 最小值 完全背包最小值，dp[i]=min(dp[i−c]+1) DP 完全背包 coin-change">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>零钱兑换</h3>
+      <p class="en">Coin Change</p>
+    </div>
+  </div>
+  <p class="sum">完全背包最小值，dp[i] = min(dp[i−c] + 1)</p>
+  <div class="tags"><span>DP</span><span>完全背包</span><span>最小值</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/coin-change-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/coin-change-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="单词拆分 拆分 word break DP 前缀 前缀 DP，dp[i] 看切分点 j 与字典单词 DP 前缀 拆分 word-break">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>单词拆分</h3>
+      <p class="en">Word Break</p>
+    </div>
+  </div>
+  <p class="sum">前缀 DP，dp[i] 枚举切分点 j 与字典单词</p>
+  <div class="tags"><span>DP</span><span>前缀</span><span>拆分</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/word-break-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/word-break-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="滑动窗口最大值 窗口最大 sliding window maximum 单调队列 递减 单调递减双端队列，队首即窗口最大值，均摊 O(1) 单调队列 滑动窗口 sliding-window-maximum">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>滑动窗口最大值</h3>
+      <p class="en">Sliding Window Maximum</p>
+    </div>
+  </div>
+  <p class="sum">单调递减双端队列，队首即窗口最大值，均摊 O(1)</p>
+  <div class="tags"><span>单调队列</span><span>滑动窗口</span><span>最大值</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/sliding-window-maximum-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/sliding-window-maximum-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="Boyer-Moore 字符串匹配 boyer moore 坏字符 好后缀 跳跃 坏字符 + 好后缀双规则，从右往左比较大跨度跳跃 字符串匹配 坏字符 好后缀 boyer-moore">
+  <div class="card-head">
+    <div class="lec">L25</div>
+    <div class="titles">
+      <h3>Boyer-Moore 字符串匹配</h3>
+      <p class="en">Boyer–Moore String Matching</p>
+    </div>
+  </div>
+  <p class="sum">坏字符 + 好后缀双规则，从右往左比较大跨度跳跃</p>
+  <div class="tags"><span>字符串匹配</span><span>坏字符</span><span>好后缀</span><span>跳跃</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/boyer-moore-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/boyer-moore-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/25_Z函数与扩展KMP.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="二分图最大匹配 二分图匹配 bipartite matching 匈牙利 增广路 匈牙利增广路，DFS 翻转匹配边使匹配数 +1 二分图 匹配 增广路 bipartite-matching">
+  <div class="card-head">
+    <div class="lec">L26</div>
+    <div class="titles">
+      <h3>二分图最大匹配</h3>
+      <p class="en">Bipartite Maximum Matching</p>
+    </div>
+  </div>
+  <p class="sum">匈牙利增广路，DFS 翻转匹配边使匹配数 + 1</p>
+  <div class="tags"><span>二分图</span><span>匹配</span><span>增广路</span><span>匈牙利</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/bipartite-matching-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/bipartite-matching-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最大子数组和 Kadane 子数组 maximum subarray 分治 DP 维护以当前元素结尾的最大和，一遍扫描 O(n) DP 分治 Kadane 子数组 kadane">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>最大子数组和（Kadane）</h3>
+      <p class="en">Maximum Subarray (Kadane)</p>
+    </div>
+  </div>
+  <p class="sum">维护以当前元素结尾的最大和，一遍扫描 O(n)</p>
+  <div class="tags"><span>DP</span><span>分治</span><span>Kadane</span><span>子数组</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/kadane-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/kadane-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="Karger 随机最小割 最小割 karger min cut 随机化 收缩 反复收缩随机边直到剩两顶点，剩余边即割 随机化 最小割 收缩 karger-mincut">
+  <div class="card-head">
+    <div class="lec">L26</div>
+    <div class="titles">
+      <h3>Karger 随机最小割</h3>
+      <p class="en">Karger Randomized Min-Cut</p>
+    </div>
+  </div>
+  <p class="sum">反复收缩随机边直到剩两顶点，剩余边即一个割</p>
+  <div class="tags"><span>随机化</span><span>最小割</span><span>收缩</span><span>蒙特卡洛</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/karger-mincut-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/karger-mincut-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/16_负权最短路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="最小费用流 费用流 min cost flow SSP 连续最短路 每轮找费用最短路增广，沿路推送流量 费用流 SSP 残量 min-cost-flow">
+  <div class="card-head">
+    <div class="lec">L26</div>
+    <div class="titles">
+      <h3>最小费用流</h3>
+      <p class="en">Min-Cost Flow (SSP)</p>
+    </div>
+  </div>
+  <p class="sum">连续最短路 SSP，每轮找费用最短路增广</p>
+  <div class="tags"><span>费用流</span><span>SSP</span><span>残量</span><span>SPFA</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/min-cost-flow-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/min-cost-flow-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/16_负权最短路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="词换行 文本对齐 word wrap DP badness 区间 DP，badness 度量留白，最小化总劣化度 DP 词换行 badness word-wrap">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>词换行 / 文本对齐</h3>
+      <p class="en">Word Wrap</p>
+    </div>
+  </div>
+  <p class="sum">区间 DP，badness 度量留白，最小化总劣化度</p>
+  <div class="tags"><span>DP</span><span>词换行</span><span>badness</span><span>文本对齐</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/word-wrap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/word-wrap-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="Kosaraju 强连通分量 SCC kosaraju 反图 两趟DFS 两趟 DFS，反图按完成序划分分量 SCC Kosaraju 反图 kosaraju">
+  <div class="card-head">
+    <div class="lec">L22</div>
+    <div class="titles">
+      <h3>Kosaraju 强连通分量</h3>
+      <p class="en">Kosaraju SCC</p>
+    </div>
+  </div>
+  <p class="sum">两趟 DFS，反图按完成序划分分量</p>
+  <div class="tags"><span>SCC</span><span>Kosaraju</span><span>反图</span><span>两趟DFS</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/kosaraju-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/kosaraju-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="Edmonds-Karp 最大流 最大流 edmonds karp BFS 增广路 BFS 找最短路增广路，反复增广至无法增广 最大流 BFS 增广路 edmonds-karp">
+  <div class="card-head">
+    <div class="lec">L26</div>
+    <div class="titles">
+      <h3>Edmonds-Karp 最大流</h3>
+      <p class="en">Edmonds–Karp Max-Flow</p>
+    </div>
+  </div>
+  <p class="sum">BFS 找最短路增广路，反复增广至无法增广</p>
+  <div class="tags"><span>最大流</span><span>BFS</span><span>增广路</span><span>Edmonds-Karp</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/edmonds-karp-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/edmonds-karp-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="A* 搜索 A星 启发式 a star 最佳优先 f=g+h 启发式，优先队列扩展，可切换 h=0 退化 Dijkstra A* 启发式 最佳优先 astar">
+  <div class="card-head">
+    <div class="lec">L20</div>
+    <div class="titles">
+      <h3>A* 搜索</h3>
+      <p class="en">A* Search</p>
+    </div>
+  </div>
+  <p class="sum">f = g + h 启发式，优先队列扩展，可切换 h=0 退化 Dijkstra</p>
+  <div class="tags"><span>A*</span><span>启发式</span><span>最佳优先</span><span>搜索</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/astar-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/astar-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="耐心排序 最长递增子序列 LIS 二分 牌堆 牌堆构建，堆数 = LIS 长度，二分优化 O(n log n) LIS 耐心排序 二分 patience-sorting">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>耐心排序 / 最长递增子序列</h3>
+      <p class="en">Patience Sorting / LIS</p>
+    </div>
+  </div>
+  <p class="sum">牌堆构建，堆数 = LIS 长度，二分优化 O(n log n)</p>
+  <div class="tags"><span>LIS</span><span>耐心排序</span><span>二分</span><span>牌堆</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/patience-sorting-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/patience-sorting-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
 </article>
   </div>
 </section>
