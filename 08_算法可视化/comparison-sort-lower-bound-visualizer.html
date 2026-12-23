@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>比较排序下界 · 决策树与斯特林公式 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:170px;max-width:100%}
+  .txtinput::placeholder{color:#5a6f8f}
+  .txtinput.off,select.off,.lbl.off{opacity:.34;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.chk .fn{color:#a78bfa}
+  .blk.walk .fn{color:#34d399}
+  .blk.stir .fn{color:#fbbf24}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 14px 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d6}
+
+  /* ---------- 传输控件 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-compare{border-left-color:var(--pivot)}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cg{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+
+  /* ---------- 决策树 ---------- */
+  .tree-stage{
+    position:relative;margin-top:4px;padding:4px 0;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;overflow-y:hidden;max-width:100%;
+  }
+  #treeCanvas{position:relative;margin:0 auto}
+  .tedge{
+    position:absolute;height:2px;background:#2d4162;border-radius:2px;
+    transform-origin:0 50%;z-index:1;pointer-events:none;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .tedge.path-edge{height:3px;background:var(--accent);box-shadow:0 0 10px rgba(56,189,248,.6);z-index:2}
+  .elabel{
+    position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    padding:1px 4px;border-radius:4px;background:#0b2231;border:1px solid #1e6a86;color:#b7ecff;
+  }
+  .dnode{
+    position:absolute;transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,SFMono-Regular,monospace;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .dnode.cmp{width:34px;height:34px;border-radius:50%;font-size:11.5px}
+  .dnode.leaf{
+    min-width:36px;height:24px;padding:0 6px;border-radius:8px;font-size:10px;
+    white-space:nowrap;background:#0f2a24;border-color:#1d5f57;color:#63dcc2;
+  }
+  .dnode.path{background:#0b2231;border-color:#1e6a86;color:#b7ecff}
+  .dnode.leaf.path{background:#0e2b28;border-color:#2b8a7a;color:#8ff2dc}
+  .dnode.cur{
+    border-color:var(--accent);background:#103040;color:#c8f0ff;
+    box-shadow:0 0 0 2px rgba(56,189,248,.75),0 0 16px rgba(56,189,248,.35);
+  }
+  .dnode.leaf.cur{
+    border-color:#fbbf24;background:#2a2008;color:#ffd76a;
+    box-shadow:0 0 0 2px rgba(251,191,36,.75),0 0 16px rgba(251,191,36,.35);
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .dot.circle{border-radius:50%}
+
+  /* ---------- 斯特林面板 ---------- */
+  .stir-panel{margin-top:12px;border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:10px 12px}
+  .formula{
+    font-family:ui-monospace,SFMono-Regular,monospace;font-size:12.5px;line-height:1.9;
+    color:#c9dcf5;overflow-x:auto;white-space:nowrap;padding-bottom:2px;
+  }
+  .formula .hl{color:var(--pivot)}
+  .formula .en{color:#63dcc2}
+  .stwrap{overflow-x:auto;margin-top:8px;border:1px solid #17243c;border-radius:10px;background:#0b1524}
+  .stbl{border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11.5px;min-width:100%}
+  .stbl th,.stbl td{padding:4px 8px;text-align:right;border:1px solid #1b2942;white-space:nowrap}
+  .stbl th:first-child,.stbl td:first-child{text-align:center}
+  .stbl thead th{color:var(--dim);font-weight:600;background:#0e1727}
+  .stbl td{color:#b9ccea}
+  .stbl tr.row-cur th,.stbl tr.row-cur td{background:rgba(56,189,248,.17);color:#eaf6ff;font-weight:700}
+  .stnote{margin-top:6px;font-size:11px;line-height:1.7;color:#6b82a3}
+  .stnote b{color:#9fb8d6}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>比较排序下界 · <em>决策树与斯特林公式</em></h1>
+    <p class="sub">《算法导论》第 8 章 §8.1 <b>Lower bounds for sorting</b> · 定理 8.1：任何只靠比较的排序最坏需 Ω(n lg n) 次比较；决策树至少有 n! 个叶子、高度 h 满足 2<sup>h</sup> ≥ n! ⇒ h ≥ ⌈lg(n!)⌉，再用 Stirling 公式得 lg(n!) = n lg n − (log₂e)n + Θ(lg n)<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/08_比较排序.md"><code>07_算法专题笔记/08_比较排序.md</code></a> · <a class="notelink" href="../07_算法专题笔记/10_斯特林公式.md"><code>07_算法专题笔记/10_斯特林公式.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="custom">自定义</option>
+      <option value="p2">n=2 · 输入 [2, 1]</option>
+      <option value="p3a" selected>n=3 · 输入 [2, 3, 1]（默认）</option>
+      <option value="p3b">n=3 · 输入 [3, 2, 1]（逆序）</option>
+      <option value="p3c">n=3 · 输入 [1, 2, 3]（已排序）</option>
+      <option value="p4a">n=4 · 输入 [3, 1, 4, 2]</option>
+      <option value="p4b">n=4 · 输入 [4, 3, 2, 1]（逆序）</option>
+    </select>
+    <span class="lbl">键值排列</span>
+    <input class="txtinput" id="permInput" value="2,3,1" placeholder="如 2,3,1（2–4 个互异整数）">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机输入</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="blk" data-blk="sort">
+        <div class="fn">INSERTION-SORT(A) <span>← 记录比较的排序算法</span></div>
+        <div class="ln" data-line="s1"><span class="no">1</span><span>for i ← 2 to n</span></div>
+        <div class="ln" data-line="s2"><span class="no">2</span><span>    j ← i</span></div>
+        <div class="ln" data-line="s3"><span class="no">3</span><span>    while j &gt; 1 and A[j−1] &gt; A[j]   // 每次判断 = 一次比较</span></div>
+        <div class="ln" data-line="s4"><span class="no">4</span><span>        swap A[j−1], A[j]</span></div>
+        <div class="ln" data-line="s5"><span class="no">5</span><span>        j ← j − 1</span></div>
+        <div class="ln" data-line="s6"><span class="no">6</span><span>return A</span></div>
+      </div>
+
+      <div class="blk chk" data-blk="lb">
+        <div class="fn">LOWER-BOUND(n) <span>← 决策树下界（定理 8.1）</span></div>
+        <div class="ln" data-line="lb1"><span class="no">1</span><span>l ← n!                    // 每种排列都要有一个可达叶子</span></div>
+        <div class="ln" data-line="lb2"><span class="no">2</span><span>l ≤ 2^h  ⇒  h ≥ ⌈lg(n!)⌉  // 高度 h 的二叉树至多 2^h 个叶子</span></div>
+        <div class="ln" data-line="lb3"><span class="no">3</span><span>lg(n!) = n lg n − (log₂e)·n + Θ(lg n)   // Stirling</span></div>
+        <div class="ln" data-line="lb4"><span class="no">4</span><span>return h ≥ ⌈lg(n!)⌉ = Ω(n lg n)</span></div>
+      </div>
+
+      <div class="blk stir" data-blk="st">
+        <div class="fn">STIRLING(n) <span>← 数值核对公式</span></div>
+        <div class="ln" data-line="st1"><span class="no">1</span><span>exact  ← Σ_{k=1..n} lg k</span></div>
+        <div class="ln" data-line="st2"><span class="no">2</span><span>approx ← n·lg n − (log₂e)·n + ½·lg(2πn)</span></div>
+        <div class="ln" data-line="st3"><span class="no">3</span><span>error  ← exact − approx  （0 &lt; error ≤ 1/(12n·ln 2)）</span></div>
+        <div class="ln" data-line="st4"><span class="no">4</span><span>return approx</span></div>
+      </div>
+
+      <div class="code-note">
+        决策树模型：内部节点比较 <b>a<sub>i</sub> ≤ a<sub>j</sub></b>，左支为“是”、右支为“否”；<b>可达叶子数恰好是 n!</b>（每个排列对应唯一一个叶子）。<br>
+        高度 h（最坏比较次数）的二叉树最多 <b>2<sup>h</sup></b> 个叶子，由 n! ≤ 2<sup>h</sup> 得 h ≥ ⌈lg(n!)⌉；再由 Stirling 公式 lg(n!) = Θ(n lg n)，所以任何比较排序最坏情况都是 <b>Ω(n lg n)</b>。归并排序与堆排序达到这个下界，因此是渐近最优的；计数/基数/桶排序不比较键值，因而可以突破它。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="desc t-init" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="tree-stage" id="treeStage">
+        <div id="treeCanvas">
+          <div id="treeEdges"></div>
+          <div id="treeNodes"></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot circle" style="background:#16233a;border:2px solid #2b3d5c"></i>内部节点：比较 aᵢ : aⱼ ？</span>
+        <span class="lg"><i class="dot" style="background:#0f2a24;border:1px solid #1d5f57"></i>叶子：排序结果（a 下标）</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前输入走过的路径</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前节点 / 叶子</span>
+        <span class="lg">左支：是（≤） · 右支：否（&gt;）</span>
+      </div>
+
+      <div class="stir-panel">
+        <div class="formula">
+          n! = √(2πn)·(n/e)<sup>n</sup>·(1+O(1/n))　⇒　<span class="hl">lg(n!) = n lg n − (log₂e)·n + ½·lg(2πn) + O(1/n)</span>　=　<span class="en">Θ(n lg n)</span>
+        </div>
+        <div class="stwrap">
+          <table class="stbl" id="stirTable"></table>
+        </div>
+        <div class="stnote">
+          <b>精确下界</b>：⌈lg(n!)⌉（不是渐近，而是对每个 n 都成立的硬下界）。<b>Robbins 界</b>：√(2πn)(n/e)<sup>n</sup>e<sup>1/(12n+1)</sup> &lt; n! &lt; √(2πn)(n/e)<sup>n</sup>e<sup>1/(12n)</sup>，两边取 lg 即得表中误差列始终为正且不超过 1/(12n·ln 2)。<b>结论</b>：lg(n!) = n lg n − 1.4427n + O(lg n) = Θ(n lg n)。
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 小工具 ===== */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+function addChip(host, cls, label, value) {
+  var c = document.createElement('span');
+  c.className = 'chip' + (cls ? ' ' + cls : '');
+  var l = document.createElement('span');
+  l.textContent = label + ' = ';
+  var b = document.createElement('b');
+  b.textContent = value;
+  c.appendChild(l);
+  c.appendChild(b);
+  host.appendChild(c);
+}
+function lg(x) { return Math.log(x) / Math.LN2; }
+function factorial(n) {
+  var r = 1, i;
+  for (i = 2; i <= n; i++) { r *= i; }
+  return r;
+}
+function formatInt(x) {
+  var s = String(x), out = '', i, c = 0;
+  for (i = s.length - 1; i >= 0; i--) {
+    out = s.charAt(i) + out;
+    c++;
+    if (c % 3 === 0 && i > 0) { out = ',' + out; }
+  }
+  return out;
+}
+
+/* ===== 解析：键值排列 ===== */
+function parsePermutation(text) {
+  var raw = (text === undefined || text === null) ? '' : String(text);
+  var matches = raw.match(/\d+/g);
+  var nums = [], errors = [], i;
+  if (matches) {
+    for (i = 0; i < matches.length; i++) {
+      nums.push(parseInt(matches[i], 10));
+    }
+  }
+  var n = nums.length;
+  if (n < 2 || n > 4) {
+    errors.push('需要 2–4 个整数（表示 a1..an 的键值排名），当前读入 ' + n + ' 个');
+    return { n: 0, perm: [], errors: errors };
+  }
+  var seen = {}, sorted = nums.slice().sort(function (a, b) { return a - b; });
+  for (i = 0; i < n; i++) {
+    if (sorted[i] !== i + 1) {
+      errors.push('键值必须恰好是 1..' + n + ' 的一个排列（每个名次出现一次），例如 2,3,1');
+      break;
+    }
+  }
+  return { n: n, perm: nums, errors: errors };
+}
+
+/* ===== 纯函数：插入排序的比较轨迹 ===== */
+function insertionTrace(perm) {
+  var n = perm.length;
+  var arr = [], i, j;
+  for (i = 1; i <= n; i++) { arr.push(i); }
+  var comparisons = [];
+  for (i = 1; i < n; i++) {
+    j = i;
+    while (j > 0) {
+      var x = arr[j - 1], y = arr[j];
+      var keyX = perm[x - 1], keyY = perm[y - 1];
+      var le = (keyX <= keyY);
+      comparisons.push({ x: x, y: y, le: le });
+      if (le) { break; }
+      arr[j - 1] = y;
+      arr[j] = x;
+      j--;
+    }
+  }
+  return { comparisons: comparisons, sortedLabels: arr.slice() };
+}
+
+/* ===== 纯函数：排列枚举 ===== */
+function permutationsOf(n) {
+  var res = [], used = {}, curp = [];
+  function rec() {
+    if (curp.length === n) {
+      res.push(curp.slice());
+      return;
+    }
+    for (var v = 1; v <= n; v++) {
+      if (!used[v]) {
+        used[v] = true;
+        curp.push(v);
+        rec();
+        curp.pop();
+        used[v] = false;
+      }
+    }
+  }
+  rec();
+  return res;
+}
+
+/* ===== 纯函数：构造插入排序的完整决策树 ===== */
+function buildDecisionTree(n) {
+  var perms = permutationsOf(n);
+  var nodes = [], nodeSeq = 0;
+  function mk(kind, a, b) {
+    var nd = { id: nodeSeq++, kind: kind, a: a, b: b, left: null, right: null, order: null, px: 0, py: 0 };
+    nodes.push(nd);
+    return nd;
+  }
+  var root = null, leafCount = 0, i, k;
+  for (i = 0; i < perms.length; i++) {
+    var trace = insertionTrace(perms[i]);
+    var comps = trace.comparisons;
+    if (!comps.length) { continue; }
+    if (!root) {
+      root = mk('cmp', comps[0].x, comps[0].y);
+    }
+    var nd = root;
+    for (k = 0; k < comps.length; k++) {
+      var c = comps[k];
+      var dir = c.le ? 'left' : 'right';
+      if (k === comps.length - 1) {
+        if (!nd[dir]) {
+          nd[dir] = mk('leaf', null, null);
+          leafCount++;
+        }
+        nd[dir].order = trace.sortedLabels.slice();
+      } else {
+        if (!nd[dir]) {
+          nd[dir] = mk('cmp', comps[k + 1].x, comps[k + 1].y);
+        }
+        nd = nd[dir];
+      }
+    }
+  }
+  var spacing = (n === 2) ? 120 : (n === 3 ? 86 : 46);
+  var leafX = 44, maxDepth = 0;
+  function walk(nd, depth) {
+    nd.py = 36 + depth * 70;
+    if (depth > maxDepth) { maxDepth = depth; }
+    if (nd.kind === 'leaf') {
+      nd.px = leafX;
+      leafX += spacing;
+      return nd.px;
+    }
+    var xs = [];
+    if (nd.left) { xs.push(walk(nd.left, depth + 1)); }
+    if (nd.right) { xs.push(walk(nd.right, depth + 1)); }
+    nd.px = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : leafX;
+    return nd.px;
+  }
+  walk(root, 0);
+  var internalCount = nodes.length - leafCount;
+  var tree = {
+    n: n, root: root, nodes: nodes,
+    leafCount: leafCount, internalCount: internalCount,
+    depth: maxDepth, permCount: perms.length,
+    width: leafX + 14, height: 36 + maxDepth * 70 + 42
+  };
+  return tree;
+}
+
+/* ===== 纯函数：斯特林公式数值 ===== */
+function stirlingStats(n) {
+  var exact = 0, k;
+  for (k = 1; k <= n; k++) { exact += lg(k); }
+  var approx = n * lg(n) - n * Math.LOG2E + 0.5 * lg(2 * Math.PI * n);
+  return {
+    n: n,
+    exact: exact,
+    approx: approx,
+    error: exact - approx,
+    bound: 1 / (12 * n * Math.LN2),
+    nLgN: n * lg(n),
+    lowerBound: Math.ceil(exact - 1e-12)
+  };
+}
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var CURRENT = null;   /* { n, perm, tree } */
+
+/* 每一步的不可变快照 */
+function resetState() {
+  steps = [];
+  cur = 0;
+  CURRENT = null;
+}
+
+function snap(o) {
+  o = o || {};
+  steps.push({
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    pathIds: o.pathIds ? o.pathIds.slice() : [],
+    curNode: (o.curNode === undefined) ? null : o.curNode,
+    n: (CURRENT && CURRENT.n) ? CURRENT.n : 0,
+    compareCount: o.compareCount || 0,
+    lowerBound: o.lowerBound || 0,
+    stirlingExact: (o.stirlingExact === undefined) ? null : o.stirlingExact,
+    stirlingApprox: (o.stirlingApprox === undefined) ? null : o.stirlingApprox,
+    final: !!o.final,
+    fail: !!o.fail
+  });
+}
+
+/* ===== 仪器化：沿当前输入的决策树路径生成快照 ===== */
+function buildSteps(permText) {
+  resetState();
+  var text = (permText === undefined || permText === null) ? '' : String(permText);
+  var parsed = parsePermutation(text);
+  var lb;
+  if (parsed.errors.length > 0) {
+    snap({
+      line: null, tag: 'fail', fail: true, final: true,
+      desc: '输入无效：' + parsed.errors[0] + '。请输入 2–4 个互异整数，例如 2,3,1。'
+    });
+    return steps;
+  }
+  var n = parsed.n, perm = parsed.perm;
+  var tree = buildDecisionTree(n);
+  CURRENT = { n: n, perm: perm.slice(), tree: tree };
+  var trace = insertionTrace(perm);
+  var comps = trace.comparisons;
+  var fact = factorial(n);
+  lb = Math.ceil(lg(fact));
+  var root = tree.root;
+
+  snap({
+    line: ['lb1'], tag: 'init', pathIds: [root.id], curNode: root.id,
+    compareCount: 0, lowerBound: lb,
+    desc: '输入排列 [' + perm.join(', ') + ']：表示 a1..a' + n + ' 的键值排名分别为 ' + perm.join(', ') +
+      '。n = ' + n + ' 个互异元素共有 ' + n + '! = ' + fact + ' 种相对次序 ⇒ 决策树至少有 ' +
+      fact + ' 个可达叶子。已为插入排序生成完整决策树：' + tree.leafCount + ' 个叶子、' +
+      tree.internalCount + ' 个内部节点、树高 h = ' + tree.depth + '。由 n! ≤ 2^h 得 h ≥ ⌈lg ' +
+      fact + '⌉ = ' + lb + '。'
+  });
+
+  var node = root, k;
+  for (k = 0; k < comps.length; k++) {
+    var c = comps[k];
+    if (node.kind !== 'cmp') { break; }
+    var dir = c.le ? 'left' : 'right';
+    var child = node[dir];
+    if (!child) { break; }
+    node = child;
+    var pathIds = [];
+    /* 重建从根到 node 的路径 id */
+    var p = root;
+    pathIds.push(p.id);
+    for (var q = 0; q <= k; q++) {
+      var stepC = comps[q];
+      p = p[stepC.le ? 'left' : 'right'];
+      pathIds.push(p.id);
+    }
+    var keyX = perm[c.x - 1], keyY = perm[c.y - 1];
+    var nextTxt = (node.kind === 'leaf')
+      ? '到达叶子（排序结果：' + node.order.join('·') + '）'
+      : '走到下一比较节点 a' + node.a + ' : a' + node.b;
+    snap({
+      line: ['s3', 'lb2'], tag: 'compare',
+      pathIds: pathIds, curNode: node.id,
+      compareCount: k + 1, lowerBound: lb,
+      desc: '第 ' + (k + 1) + ' 次比较：在节点 a' + c.x + ' : a' + c.y + ' 判断 a' + c.x + ' ≤ a' + c.y +
+        '？键值 a' + c.x + ' = ' + keyX + '，a' + c.y + ' = ' + keyY + ' ⇒ 结果 ' +
+        (c.le ? '为“是（≤）”' : '为“否（>）”') + '，走' + (c.le ? '左' : '右') + '支，' +
+        nextTxt + '。已用比较 ' + (k + 1) + ' 次（路径深度 ' + (k + 1) + '）。'
+    });
+  }
+
+  var leaf = node;
+  var orderTxt = trace.sortedLabels.map(function (l) { return 'a' + l; }).join(' ≤ ');
+  var cmpCount = comps.length;
+  snap({
+    line: ['lb2', 'lb3'], tag: 'finish', pathIds: (function () {
+      var ids = [], x = root;
+      ids.push(x.id);
+      for (var q = 0; q < comps.length; q++) {
+        x = x[comps[q].le ? 'left' : 'right'];
+        ids.push(x.id);
+      }
+      return ids;
+    })(), curNode: leaf.id,
+    compareCount: cmpCount, lowerBound: lb,
+    desc: '到达叶子：本次输入完成排序，结果 ' + orderTxt + '（用 ' + cmpCount + ' 次比较）。决策树共有 ' +
+      tree.leafCount + ' = ' + n + '! 个叶子、树高 h = ' + tree.depth + '；任何算法最坏至少需 ⌈lg(' +
+      n + '!)⌉ = ' + lb + ' 次比较，本次比较次数 ' + cmpCount + ' ≥ ' + lb +
+      (cmpCount > lb ? '（多出 ' + (cmpCount - lb) + ' 次）' : '（恰好达到下界）') +
+      '。这验证了：叶子数 n! ⇒ 2^h ≥ n! ⇒ h ≥ ⌈lg(n!)⌉。'
+  });
+
+  var st = stirlingStats(n);
+  snap({
+    line: ['lb3', 'lb4', 'st1', 'st2', 'st3', 'st4'], tag: 'finish',
+    pathIds: steps[steps.length - 1].pathIds.slice(), curNode: leaf.id,
+    compareCount: cmpCount, lowerBound: lb,
+    stirlingExact: st.exact, stirlingApprox: st.approx,
+    final: true,
+    desc: '斯特林公式核对（n = ' + n + '）：精确 lg(n!) = Σ lg k = ' + st.exact.toFixed(3) +
+      '；近似 n·lg n − (log₂e)·n + ½·lg(2πn) = ' + st.approx.toFixed(3) +
+      '；误差 = ' + st.error.toFixed(3) + ' ≤ 1/(12n·ln 2) = ' + st.bound.toFixed(3) +
+      '。渐近意义下 lg(n!) = n lg n − 1.4427n + Θ(lg n) = Θ(n lg n)，因此比较排序下界为 Ω(n lg n)。'
+  });
+
+  return steps;
+}
+
+/* ===== 渲染：决策树 ===== */
+function edgeHtml(p, c, cls, dir, showLabel) {
+  var dx = c.px - p.px, dy = c.py - p.py;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var ux = dx / len, uy = dy / len;
+  var padP = 17, padC = (c.kind === 'leaf') ? 18 : 18;
+  var sx = p.px + ux * padP, sy = p.py + uy * padP;
+  var ex = c.px - ux * padC, ey = c.py - uy * padC;
+  var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+  if (slen < 2) { return ''; }
+  var ang = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+  var html = '<div class="tedge' + (cls ? ' ' + cls : '') + '" style="left:' + sx.toFixed(1) +
+    'px;top:' + sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+    ang.toFixed(2) + 'deg);"></div>';
+  if (showLabel) {
+    var mx = (sx + ex) / 2, my = (sy + ey) / 2;
+    html += '<div class="elabel" style="left:' + mx.toFixed(1) + 'px;top:' + my.toFixed(1) +
+      'px;">' + (dir === 'left' ? '≤ 是' : '> 否') + '</div>';
+  }
+  return html;
+}
+
+function renderTree(st) {
+  var tree = CURRENT && CURRENT.tree;
+  var edgesEl = $('treeEdges');
+  var nodesEl = $('treeNodes');
+  var canvas = $('treeCanvas');
+  if (!tree || !tree.root) {
+    if (edgesEl) { edgesEl.innerHTML = ''; }
+    if (nodesEl) { nodesEl.innerHTML = ''; }
+    if (canvas) { canvas.style.width = '0px'; canvas.style.height = '0px'; }
+    return;
+  }
+  var pathSet = {}, i;
+  for (i = 0; i < st.pathIds.length; i++) { pathSet[st.pathIds[i]] = true; }
+  var nodes = tree.nodes;
+  var ehtml = '', nhtml = '';
+  for (i = 0; i < nodes.length; i++) {
+    var nd = nodes[i];
+    var cls = 'dnode ' + (nd.kind === 'leaf' ? 'leaf' : 'cmp');
+    if (pathSet[nd.id]) { cls += ' path'; }
+    if (st.curNode === nd.id) { cls += ' cur'; }
+    var label = (nd.kind === 'leaf')
+      ? nd.order.join('·')
+      : (nd.a + ':' + nd.b);
+    var title = (nd.kind === 'leaf')
+      ? ('叶子：a' + nd.order.join(' ≤ a') + '（从小到大）')
+      : ('比较 a' + nd.a + ' ≤ a' + nd.b + ' ？');
+    nhtml += '<div class="' + cls + '" title="' + title + '" style="left:' + nd.px.toFixed(1) +
+      'px;top:' + nd.py.toFixed(1) + 'px;">' + label + '</div>';
+    if (nd.kind === 'cmp') {
+      if (nd.left) {
+        var lon = !!(pathSet[nd.id] && pathSet[nd.left.id]);
+        ehtml += edgeHtml(nd, nd.left, lon ? 'path-edge' : '', 'left', lon);
+      }
+      if (nd.right) {
+        var ron = !!(pathSet[nd.id] && pathSet[nd.right.id]);
+        ehtml += edgeHtml(nd, nd.right, ron ? 'path-edge' : '', 'right', ron);
+      }
+    }
+  }
+  if (edgesEl) { edgesEl.innerHTML = ehtml; }
+  if (nodesEl) { nodesEl.innerHTML = nhtml; }
+  if (canvas) {
+    canvas.style.width = tree.width + 'px';
+    canvas.style.height = tree.height + 'px';
+  }
+}
+
+/* ===== 渲染：斯特林公式表 ===== */
+function renderStirlingTable(activeN) {
+  var tbl = $('stirTable');
+  if (!tbl) { return; }
+  var html = '<thead><tr><th>n</th><th>n!</th><th>lg(n!) 精确</th><th>⌈lg(n!)⌉</th>' +
+    '<th>Stirling 近似</th><th>误差</th><th>n lg n</th></tr></thead><tbody>';
+  for (var n = 1; n <= 12; n++) {
+    var st = stirlingStats(n);
+    var cls = (n === activeN) ? ' class="row-cur"' : '';
+    html += '<tr' + cls + '><th>' + n + '</th><td>' + formatInt(factorial(n)) + '</td><td>' +
+      st.exact.toFixed(3) + '</td><td>' + st.lowerBound + '</td><td>' + st.approx.toFixed(3) +
+      '</td><td>' + st.error.toFixed(3) + '</td><td>' + st.nLgN.toFixed(3) + '</td></tr>';
+  }
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：描述与指标 ===== */
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = $('chips');
+  clearChildren(chips);
+  if (!CURRENT) { return; }
+  var tree = CURRENT.tree;
+  addChip(chips, '', 'n', String(CURRENT.n));
+  addChip(chips, '', 'n!（叶子）', formatInt(tree.leafCount));
+  addChip(chips, '', '树高 h', String(tree.depth));
+  addChip(chips, 'cg', '⌈lg(n!)⌉', String(st.lowerBound));
+  addChip(chips, 'cx', '本次比较', String(st.compareCount));
+  if (st.stirlingApprox !== null && st.stirlingApprox !== undefined) {
+    addChip(chips, '', 'Stirling 近似', st.stirlingApprox.toFixed(3));
+  }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) {
+    if ($('desc')) { $('desc').textContent = '准备开始…'; }
+    return;
+  }
+  renderTree(st);
+  renderCode(st.line);
+  renderStatus(st);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例 / 随机 / 装载 ===== */
+var SAMPLES = {
+  p2: '2,1',
+  p3a: '2,3,1',
+  p3b: '3,2,1',
+  p3c: '1,2,3',
+  p4a: '3,1,4,2',
+  p4b: '4,3,2,1'
+};
+
+function randomDataset() {
+  var n = 2 + Math.floor(Math.random() * 3); /* 2..4 */
+  var arr = [], i, j, tmp;
+  for (i = 1; i <= n; i++) { arr.push(i); }
+  for (i = n - 1; i > 0; i--) {
+    j = Math.floor(Math.random() * (i + 1));
+    tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+  }
+  $('permInput').value = arr.join(',');
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+
+function syncSampleSel(text) {
+  var clean = String(text || '').replace(/\s+/g, '');
+  var key, found = 'custom';
+  for (key in SAMPLES) {
+    if (Object.prototype.hasOwnProperty.call(SAMPLES, key) &&
+        SAMPLES[key].replace(/\s+/g, '') === clean) {
+      found = key;
+      break;
+    }
+  }
+  if ($('sampleSel')) { $('sampleSel').value = found; }
+}
+
+function reload() {
+  pause();
+  var txt = $('permInput') ? ($('permInput').value || '') : '';
+  buildSteps(txt);
+  cur = 0;
+  renderStirlingTable(CURRENT ? CURRENT.n : 0);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('permInput') && !$('permInput').value) {
+    $('permInput').value = SAMPLES.p3a;
+  }
+  $('sampleSel').addEventListener('change', function () {
+    var val = $('sampleSel').value;
+    if (SAMPLES[val]) {
+      $('permInput').value = SAMPLES[val];
+      reload();
+    }
+  });
+  $('btnApply').addEventListener('click', function () {
+    syncSampleSel($('permInput').value);
+    reload();
+  });
+  $('btnRand').addEventListener('click', function () {
+    randomDataset();
+    reload();
+  });
+  $('permInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      syncSampleSel($('permInput').value);
+      reload();
+    }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var COMPARISON_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  parsePermutation: parsePermutation,
+  insertionTrace: insertionTrace,
+  buildDecisionTree: buildDecisionTree,
+  permutationsOf: permutationsOf,
+  stirlingStats: stirlingStats,
+  factorial: factorial,
+  getTree: function () { return CURRENT ? CURRENT.tree : null; },
+  getCur: function () { return cur; },
+  goTo: function (idx) {
+    cur = Math.max(0, Math.min(steps.length - 1, idx));
+    render();
+    return cur;
+  },
+  render: render,
+  renderStirlingTable: renderStirlingTable
+};
+if (typeof globalThis !== 'undefined') { globalThis.COMPARISON_API = COMPARISON_API; }
+</script>
+</body>
+</html>

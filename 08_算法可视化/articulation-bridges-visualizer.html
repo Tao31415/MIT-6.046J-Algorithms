@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>割点与桥 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px;align-items:start}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;grid-row:1 / span 3;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.dfs .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #6a4a1e;border-left:4px solid #fb923c;
+    background:linear-gradient(90deg,#2a1a0b,#180f09);
+    color:#ffe4c4;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff3e0}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(251,146,60,.55)}to{box-shadow:0 0 0 14px rgba(251,146,60,0)}}
+
+  .graph{
+    position:relative;width:100%;height:384px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .nodes{z-index:2}
+  .edge{
+    position:absolute;height:2px;background:#24354f;color:#24354f;
+    border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .edge.e-plain{background:#24354f;color:#24354f}
+  .edge.e-tree{background:var(--accent);color:var(--accent);height:3px;box-shadow:0 0 8px rgba(56,189,248,.6)}
+  .edge.e-back{background:var(--rightc);color:var(--rightc);height:4px;box-shadow:0 0 14px rgba(251,113,133,.9)}
+  .edge.e-bridge{background:#fb923c;color:#fb923c;height:4px;box-shadow:0 0 14px rgba(251,146,60,.85)}
+  .edge.e-cur{background:var(--pivot);color:var(--pivot);height:4px;box-shadow:0 0 12px rgba(251,191,36,.8)}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .node.n-visited{border-color:#3d5a7d;color:#8ea6c5}
+  .node.n-ap{border-color:var(--rightc);border-width:3px;background:#3a1722;color:#ffd9df;box-shadow:0 0 0 3px rgba(251,113,133,.24)}
+  .node.n-cur{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .ntag{
+    position:absolute;transform:translate(-50%,0);z-index:5;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    white-space:nowrap;background:rgba(8,13,23,.82);padding:1px 4px;border-radius:5px;
+  }
+  .ntag .dt{color:#7defd6}
+  .ntag .lt{color:#ffd76a}
+  .ntag .rt{color:#7dd3fc}
+  .ntag .at{color:#ff9dab;font-weight:700}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .legend-note{margin:0 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-scan,.desc.t-call,.desc.t-edge{border-left-color:#8aa3c2}
+  .desc.t-disc{border-left-color:var(--pivot)}
+  .desc.t-low{border-left-color:#7dd3fc}
+  .desc.t-back{border-left-color:var(--rightc);background:#180c13}
+  .desc.t-check{border-left-color:#a78bfa}
+  .desc.t-place{border-left-color:#fb923c;background:#1c1209}
+  .desc.t-skip{border-left-color:#64748b}
+  .desc.t-finish{border-left-color:#34d399}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cbridge{border-color:#7c4a1e;background:#2a1a0b;color:#fdba74}
+
+  /* ---------- 三张实时表 ---------- */
+  .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.chg td{background:rgba(251,191,36,.16);color:#ffd76a;font-weight:700}
+  .mini td.apyes{color:#ff9dab;font-weight:700}
+  .mini td.apno{color:#5f7799}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+
+  /* ---------- 栈与结果 ---------- */
+  .stackarea{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:12px;margin-top:12px;align-items:start}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0e1727;padding:8px 10px;min-width:0}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .sbox .st .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .arrow{color:#43587a}
+  .resline{display:flex;gap:6px;align-items:flex-start;margin-top:7px}
+  .resline .rl{flex:none;font-size:11px;color:#6b82a3;padding-top:4px;width:28px}
+  .resline .chips{margin-top:0;min-height:20px}
+  .ph{font-size:11px;color:#5f7799;line-height:1.7}
+
+  /* ---------- 独立校验 ---------- */
+  .cmpwrap{margin-top:0;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:#fb7185}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .code-card{grid-row:auto;position:static;max-width:100%}
+    .tri{grid-template-columns:1fr}
+    .stackarea{grid-template-columns:1fr}
+    .graph{height:320px}
+    .wrap{padding:16px 12px 36px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>割点与桥 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 22 章 §22.3 DFS / 问题 22-2 · <b>无向图的割点（articulation point）与桥（bridge）</b>（DFS 低值 low-link）· 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/26_割点与桥.md"><code>07_算法专题笔记/26_割点与桥.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">图规模</span>
+    <select id="sizeSel">
+      <option value="6">6 顶点</option>
+      <option value="8" selected>8 顶点</option>
+      <option value="10">10 顶点</option>
+      <option value="12">12 顶点</option>
+      <option value="16">16 顶点</option>
+    </select>
+    <span class="lbl">图类型</span>
+    <select id="kindSel">
+      <option value="bridgecycle" selected>两环一桥（割点 + 桥）</option>
+      <option value="tree">树 / 分叉（根特例）</option>
+      <option value="chain">链（每条边都是桥）</option>
+      <option value="cycle">单环（无割点无桥）</option>
+      <option value="random">随机连通图</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="main">
+        <div class="fn">ARTICULATION-POINTS(G) <span>← 主过程</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>time ← 0</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>for each v in V: disc[v] ← 0; parent[v] ← nil; ap[v] ← false</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>for each v in V</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>    if disc[v] == 0</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>        DFS-AP(v)</span></div>
+        <div class="ln" data-line="m6"><span class="no">6</span><span>return (ap, bridges)</span></div>
+      </div>
+
+      <div class="blk dfs" data-blk="dfs">
+        <div class="fn">DFS-AP(v) <span>← 递归子过程</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>disc[v] ← low[v] ← ++time</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>child ← 0</span></div>
+        <div class="ln" data-line="d9"><span class="no">9</span><span>for each w in Adj[v]</span></div>
+        <div class="ln" data-line="d10"><span class="no">10</span><span>    if w == parent[v]</span></div>
+        <div class="ln" data-line="d11"><span class="no">11</span><span>        continue                 // 无向图：跳过回到父节点的树边</span></div>
+        <div class="ln" data-line="d12"><span class="no">12</span><span>    if disc[w] == 0</span></div>
+        <div class="ln" data-line="d13"><span class="no">13</span><span>        parent[w] ← v</span></div>
+        <div class="ln" data-line="d14"><span class="no">14</span><span>        child ← child + 1</span></div>
+        <div class="ln" data-line="d15"><span class="no">15</span><span>        DFS-AP(w)</span></div>
+        <div class="ln" data-line="d16"><span class="no">16</span><span>        low[v] ← min(low[v], low[w])</span></div>
+        <div class="ln" data-line="d17"><span class="no">17</span><span>        if parent[v] == nil and child &gt; 1</span></div>
+        <div class="ln" data-line="d18"><span class="no">18</span><span>            ap[v] ← true         // 根特例：根至少有 2 个 DFS 孩子</span></div>
+        <div class="ln" data-line="d19"><span class="no">19</span><span>        if parent[v] != nil and low[w] &gt;= disc[v]</span></div>
+        <div class="ln" data-line="d20"><span class="no">20</span><span>            ap[v] ← true         // 非根：某个孩子 subtree 无法绕过 v</span></div>
+        <div class="ln" data-line="d21"><span class="no">21</span><span>        if low[w] &gt; disc[v]</span></div>
+        <div class="ln" data-line="d22"><span class="no">22</span><span>            mark edge (v, w) as bridge</span></div>
+        <div class="ln" data-line="d23"><span class="no">23</span><span>    else</span></div>
+        <div class="ln" data-line="d24"><span class="no">24</span><span>        low[v] ← min(low[v], disc[w])  // 非父已访问邻点：后向边</span></div>
+        <div class="ln" data-line="d25"><span class="no">25</span><span>return</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>disc[v]</b>：DFS 首次发现 v 的时间戳。<br>
+        <b>low[v]</b>：v 的 DFS 子树内，经过树边向下再走<b>至多一条后向边</b>能到达的最小 disc 值。<br>
+        <b>回传 low</b>：递归返回时 <b>low[v] ← min(low[v], low[w])</b>；若 low[w] &gt; disc[v]，则删去树边 (v,w) 后 w 的子树与 v 的祖先断开 ⇒ <b>桥</b>；若 low[w] ≥ disc[v] 且 v 非根，则 v 是<b>割点</b>。<br>
+        <b>根特例</b>：根没有祖先，只能靠「DFS 孩子数 &gt; 1」判断是否为割点（只有一个孩子的根删掉后，剩下的仍是一棵连通的树）。<br>
+        <b>后向边</b>：无向图中指向祖先的非树边，把 low 拉低到 disc[祖先]；指向父节点的边必须跳过。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph" id="graph">
+        <div class="edges" id="edges"></div>
+        <div class="nodes" id="nodes"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>当前顶点</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>割点（红色描边）</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>DFS 树边</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>后向边（指向祖先）</span>
+        <span class="lg"><i class="dot" style="background:#fb923c"></i>桥</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前考察的边</span>
+        <span class="lg"><i class="dot" style="background:#24354f"></i>普通边</span>
+      </div>
+      <div class="legend-note">顶点下方的小标签给出 <b>d = disc</b>、<b>l = low</b>、<b>root</b>（DFS 根）和 <b>AP</b>（已判定为割点）。边：<b>蓝色</b> = DFS 树边，<b>红色</b> = 指向祖先的后向边，<b>橙色</b> = 桥，<b>黄色</b> = 当前正在考察的边。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 状态表 + 栈 + 结果 ===== -->
+    <section class="card">
+      <div class="tri">
+        <div class="mini">
+          <h4>发现时间 <em>disc[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>disc</th></tr></thead>
+            <tbody id="discBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>最小可达发现时间 <em>low[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>low</th></tr></thead>
+            <tbody id="lowBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>根特例 / 割点 <em>child, ap</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>孩子</th><th>割点?</th></tr></thead>
+            <tbody id="apBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stackarea">
+        <div class="sbox">
+          <div class="st"><b>DFS 递归调用栈</b><span>最右 = 栈顶</span><span class="r" id="recDepth">深度 0</span></div>
+          <div class="stackrow" id="recStack"></div>
+          <div class="ph" style="margin-top:8px">low[v] 是 v 的 DFS 子树能「够到」的最小 disc：能绕回祖先则 low[v] 变小，绕不回去则 low[w] 会大于等于 / 大于 disc[v]，分别暴露割点或桥。</div>
+        </div>
+        <div class="sbox">
+          <div class="st"><b>判定结果</b><span>随步骤累积</span></div>
+          <div class="resline"><span class="rl">割点</span><div class="chips" id="apList"></div></div>
+          <div class="resline"><span class="rl">桥</span><div class="chips" id="bridgeList"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 对照表 + 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="mini">
+          <table>
+            <thead><tr><th>顶点</th><th>disc</th><th>low</th><th>父</th><th>孩子</th><th>割点?</th><th>独立校验</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];        /* 每一步的不可变快照 */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;    /* 当前规范化图 {n, adj, edges} */
+var SEED = 20240601;
+
+/* 追踪（instrumentation）用的可变状态 */
+var tDisc = [], tLow = [], tParent = [], tChildren = [], tAP = [];
+var tRec = [], tClock = 0;
+var tBridges = [], tBackEdges = [];
+
+/* 独立校验用（删除顶点/边后 BFS 数连通分量） */
+var baseCompCount = 0;
+var bruteAP = [];
+var bruteBridgeMap = {};
+
+/* ===== 小工具 ===== */
+function vname(i) { return 'v' + (i + 1); }
+function edgeKey(u, v) { return (u < v) ? (u + '_' + v) : (v + '_' + u); }
+function sameEdge(a, b) {
+  if (!a || !b) { return false; }
+  return (a.u === b.u && a.v === b.v) || (a.u === b.v && a.v === b.u);
+}
+function edgeTxt(e) {
+  if (!e) { return '—'; }
+  var a = Math.min(e.u, e.v), b = Math.max(e.u, e.v);
+  return vname(a) + '–' + vname(b);
+}
+function hasEdgeIn(list, e) {
+  var i;
+  for (i = 0; i < list.length; i++) { if (sameEdge(list[i], e)) { return true; } }
+  return false;
+}
+function copyEdge(e) { return e ? { u: e.u, v: e.v } : null; }
+
+/* ===== 图的规范化：无向简单图 ===== */
+function normGraph(G) {
+  G = G || {};
+  var n = (G.n === undefined || G.n === null) ? 0 : G.n;
+  var adj = [], i, j, e, u, v;
+  for (i = 0; i < n; i++) { adj.push([]); }
+  function add(a, b) {
+    if (a === b || a < 0 || b < 0 || a >= n || b >= n) { return; }
+    if (adj[a].indexOf(b) < 0) { adj[a].push(b); }
+    if (adj[b].indexOf(a) < 0) { adj[b].push(a); }
+  }
+  if (G.edges && G.edges.length) {
+    for (i = 0; i < G.edges.length; i++) {
+      e = G.edges[i];
+      if (Array.isArray(e)) { add(e[0], e[1]); }
+      else { add(e.u, e.v); }
+    }
+  }
+  if (G.adj && G.adj.length) {
+    for (i = 0; i < G.adj.length && i < n; i++) {
+      var a = G.adj[i] || [];
+      for (j = 0; j < a.length; j++) { add(i, a[j]); }
+    }
+  }
+  for (i = 0; i < n; i++) {
+    adj[i].sort(function (x, y) { return x - y; });
+  }
+  var edges = [];
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < adj[i].length; j++) {
+      v = adj[i][j];
+      if (i < v) { edges.push({ u: i, v: v }); }
+    }
+  }
+  edges.sort(function (a, b) { return a.u - b.u || a.v - b.v; });
+  return { n: n, adj: adj, edges: edges };
+}
+
+/* ===== 连通分量计数：可删除一个顶点 / 一条边（独立校验） ===== */
+function edgeBlocked(u, v, skipEdge) {
+  if (!skipEdge) { return false; }
+  return (u === skipEdge.u && v === skipEdge.v) || (u === skipEdge.v && v === skipEdge.u);
+}
+function countComponents(n, adj, skipVertex, skipEdge) {
+  var seen = [], comps = 0, i, s;
+  for (i = 0; i < n; i++) { seen[i] = (i === skipVertex); }
+  for (s = 0; s < n; s++) {
+    if (seen[s]) { continue; }
+    comps++;
+    var q = [s], head = 0;
+    seen[s] = true;
+    while (head < q.length) {
+      var u = q[head]; head++;
+      var a = adj[u] || [];
+      for (i = 0; i < a.length; i++) {
+        var w = a[i];
+        if (seen[w] || w === skipVertex) { continue; }
+        if (edgeBlocked(u, w, skipEdge)) { continue; }
+        seen[w] = true;
+        q.push(w);
+      }
+    }
+  }
+  return comps;
+}
+function computeBrute(g) {
+  var n = g.n, adj = g.adj, i;
+  baseCompCount = countComponents(n, adj, -1, null);
+  bruteAP = [];
+  for (i = 0; i < n; i++) {
+    bruteAP[i] = (countComponents(n, adj, i, null) > baseCompCount);
+  }
+  bruteBridgeMap = {};
+  for (i = 0; i < g.edges.length; i++) {
+    var e = g.edges[i];
+    bruteBridgeMap[edgeKey(e.u, e.v)] =
+      (countComponents(n, adj, -1, e) > baseCompCount);
+  }
+}
+
+/* ===== 纯算法（供 API 与外部交叉比对） ===== */
+function analyze(G) {
+  var g = normGraph(G), n = g.n, adj = g.adj;
+  var disc = [], low = [], parent = [], children = [], ap = [], i;
+  for (i = 0; i < n; i++) {
+    disc[i] = 0; low[i] = 0; parent[i] = -1; children[i] = 0; ap[i] = false;
+  }
+  var timer = 0, bridges = [], backEdges = [];
+
+  function dfs(v) {
+    timer++;
+    disc[v] = timer;
+    low[v] = timer;
+    children[v] = 0;
+    var a = adj[v], k, w;
+    for (k = 0; k < a.length; k++) {
+      w = a[k];
+      if (w === parent[v]) { continue; }
+      if (disc[w] === 0) {
+        parent[w] = v;
+        children[v]++;
+        dfs(w);
+        if (low[w] < low[v]) { low[v] = low[w]; }
+        if (parent[v] === -1) {
+          if (children[v] > 1) { ap[v] = true; }
+        } else if (low[w] >= disc[v]) {
+          ap[v] = true;
+        }
+        if (low[w] > disc[v]) { bridges.push({ u: v, v: w }); }
+      } else {
+        if (disc[w] < low[v]) { low[v] = disc[w]; }
+        if (disc[w] < disc[v]) { backEdges.push({ u: v, v: w }); }
+      }
+    }
+  }
+  for (i = 0; i < n; i++) {
+    if (disc[i] === 0) { dfs(i); }
+  }
+  var aps = [];
+  for (i = 0; i < n; i++) { if (ap[i]) { aps.push(i); } }
+  return {
+    n: n, disc: disc, low: low, parent: parent, children: children,
+    ap: ap, articulationPoints: aps, bridges: bridges, backEdges: backEdges
+  };
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  var i;
+  var bridges = [], back = [], rec = [];
+  for (i = 0; i < tBridges.length; i++) { bridges.push(copyEdge(tBridges[i])); }
+  for (i = 0; i < tBackEdges.length; i++) { back.push(copyEdge(tBackEdges[i])); }
+  for (i = 0; i < tRec.length; i++) { rec.push(tRec[i]); }
+  steps.push({
+    disc: tDisc.slice(),
+    low: tLow.slice(),
+    parent: tParent.slice(),
+    children: tChildren.slice(),
+    ap: tAP.slice(),
+    recStack: rec,
+    clock: tClock,
+    bridges: bridges,
+    backEdges: back,
+    curV: (o.curV === undefined ? null : o.curV),
+    curEdge: copyEdge(o.curEdge),
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    chgDisc: (o.chgDisc || []).slice(),
+    chgLow: (o.chgLow || []).slice(),
+    chgChildren: (o.chgChildren || []).slice(),
+    chgAP: (o.chgAP || []).slice(),
+    newAP: (o.newAP === undefined ? null : o.newAP),
+    newBridge: copyEdge(o.newBridge),
+    final: !!o.final
+  });
+}
+
+/* ===== 带仪器的 DFS-AP ===== */
+function traceDFS(v) {
+  var i, w;
+  tRec.push(v);
+  tClock++;
+  tDisc[v] = tClock;
+  tLow[v] = tClock;
+  tChildren[v] = 0;
+  snap({
+    line: 'd7', tag: 'disc', curV: v, chgDisc: [v], chgLow: [v], chgChildren: [v],
+    desc: '进入 DFS-AP(' + vname(v) + ')：disc[v] ← low[v] ← ++time = ' + tClock +
+      '；child ← 0。disc[v] 是首次发现的时间，low[v] 初始等于它自己。'
+  });
+
+  var adj = CURRENT.adj[v] || [];
+  for (i = 0; i < adj.length; i++) {
+    w = adj[i];
+    snap({
+      line: 'd9', tag: 'edge', curV: v, curEdge: { u: v, v: w },
+      desc: '考察 v = ' + vname(v) + ' 的邻接边 (' + vname(v) + ', ' + vname(w) + ')。'
+    });
+
+    if (w === tParent[v]) {
+      snap({
+        line: ['d10', 'd11'], tag: 'skip', curV: v, curEdge: { u: v, v: w },
+        desc: vname(w) + ' 是 ' + vname(v) + ' 的父节点：这是回到父节点的树边，无向图中必须跳过，' +
+          '否则会把父边误当成后向边。'
+      });
+      continue;
+    }
+
+    if (tDisc[w] === 0) {
+      snap({
+        line: ['d12'], tag: 'call', curV: v, curEdge: { u: v, v: w },
+        desc: 'disc[' + vname(w) + '] == 0：' + vname(w) + ' 尚未访问，(' + vname(v) + ', ' + vname(w) +
+          ') 将成为一条 DFS 树边。'
+      });
+      tParent[w] = v;
+      snap({
+        line: ['d13'], tag: 'call', curV: v, curEdge: { u: v, v: w },
+        desc: 'parent[' + vname(w) + '] ← ' + vname(v) + '，记录下它在 DFS 树中的父节点。'
+      });
+      tChildren[v]++;
+      snap({
+        line: ['d14'], tag: 'call', curV: v, curEdge: { u: v, v: w }, chgChildren: [v],
+        desc: 'child ← child + 1 = ' + tChildren[v] + '：' + vname(v) + ' 目前已有 ' + tChildren[v] +
+          ' 个 DFS 孩子。'
+      });
+      snap({
+        line: ['d15'], tag: 'call', curV: v, curEdge: { u: v, v: w },
+        desc: '递归调用 DFS-AP(' + vname(w) + ')。'
+      });
+      traceDFS(w);
+
+      /* 递归返回：long low update */
+      var beforeLow = tLow[v];
+      if (tLow[w] < tLow[v]) { tLow[v] = tLow[w]; }
+      snap({
+        line: ['d16'], tag: 'low', curV: v, curEdge: { u: v, v: w },
+        chgLow: (tLow[v] !== beforeLow ? [v] : []),
+        desc: 'DFS-AP(' + vname(w) + ') 返回：low[' + vname(v) + '] ← min(low[' + vname(v) + '] = ' +
+          beforeLow + ', low[' + vname(w) + '] = ' + tLow[w] + ') = ' + tLow[v] + '。'
+      });
+
+      /* 根特例 */
+      if (tParent[v] === -1) {
+        snap({
+          line: ['d17'], tag: 'check', curV: v, curEdge: { u: v, v: w },
+          desc: vname(v) + ' 是 DFS 根（parent = nil）：根成为割点的唯一条件是孩子数 child > 1。当前 child = ' +
+            tChildren[v] + '。'
+        });
+        if (tChildren[v] > 1) {
+          var wasRootAP = tAP[v];
+          tAP[v] = true;
+          snap({
+            line: ['d18'], tag: 'place', curV: v, curEdge: { u: v, v: w },
+            newAP: (wasRootAP ? null : v), chgAP: [v],
+            desc: (wasRootAP ? vname(v) + ' 已经被标记为割点（根，孩子数 ' + tChildren[v] + ' > 1）。'
+              : '根 ' + vname(v) + ' 有 ' + tChildren[v] + ' 个 DFS 孩子（> 1）：删掉根后，不同孩子的子树彼此断开 ⇒ ' +
+                vname(v) + ' 是割点。')
+          });
+        }
+      } else {
+        snap({
+          line: ['d17'], tag: 'skip', curV: v, curEdge: { u: v, v: w },
+          desc: vname(v) + ' 不是根（parent = ' + vname(tParent[v]) + '），不使用根特例判据；接下来检查非根条件。'
+        });
+      }
+
+      /* 非根割点判据 */
+      if (tParent[v] !== -1) {
+        var isAPCond = (tLow[w] >= tDisc[v]);
+        snap({
+          line: ['d19'], tag: 'check', curV: v, curEdge: { u: v, v: w },
+          desc: '非根判据：low[' + vname(w) + '] = ' + tLow[w] + ' ' + (isAPCond ? '≥' : '<') +
+            ' disc[' + vname(v) + '] = ' + tDisc[v] + '。' +
+            (isAPCond ? '说明 ' + vname(w) + ' 的子树没有后向边能绕过 ' + vname(v) + ' 回到更早的祖先。'
+                      : '说明 ' + vname(w) + ' 的子树能绕过 ' + vname(v) + ' 回到祖先，' + vname(v) + ' 未必是割点。')
+        });
+        if (isAPCond) {
+          var wasAP = tAP[v];
+          tAP[v] = true;
+          snap({
+            line: ['d20'], tag: 'place', curV: v, curEdge: { u: v, v: w },
+            newAP: (wasAP ? null : v), chgAP: [v],
+            desc: (wasAP ? vname(v) + ' 已经是割点（之前某个孩子已满足 low ≥ disc）。'
+              : vname(v) + ' 是割点：删掉 ' + vname(v) + ' 会把 ' + vname(w) +
+                ' 的子树与其它部分分开（low[' + vname(w) + '] ≥ disc[' + vname(v) + ']）。')
+          });
+        }
+      } else {
+        snap({
+          line: ['d19'], tag: 'skip', curV: v, curEdge: { u: v, v: w },
+          desc: vname(v) + ' 是 DFS 根，非根判据不适用（由上一行的根特例决定）。'
+        });
+      }
+
+      /* 桥判据 */
+      var isBridge = (tLow[w] > tDisc[v]);
+      snap({
+        line: ['d21'], tag: 'check', curV: v, curEdge: { u: v, v: w },
+        desc: '桥判据：low[' + vname(w) + '] = ' + tLow[w] + ' ' + (isBridge ? '>' : '≤') +
+          ' disc[' + vname(v) + '] = ' + tDisc[v] + '。' +
+          (isBridge ? 'w 的子树无法回到 ' + vname(v) + ' 或更早的祖先。'
+                    : 'w 的子树有后向边绕过这条树边，删掉它图仍然连通。')
+      });
+      if (isBridge) {
+        var br = { u: v, v: w };
+        if (!hasEdgeIn(tBridges, br)) { tBridges.push(br); }
+        snap({
+          line: ['d22'], tag: 'place', curV: v, curEdge: br, newBridge: br,
+          desc: '把无向边 (' + edgeTxt(br) + ') 标记为桥（bridge）：删除它后，' + vname(w) +
+            ' 的子树与 ' + vname(v) + ' 一侧断开。'
+        });
+      }
+    } else {
+      snap({
+        line: ['d23'], tag: 'edge', curV: v, curEdge: { u: v, v: w },
+        desc: 'disc[' + vname(w) + '] ≠ 0，且 ' + vname(w) + ' 不是父节点：进入 else 分支。'
+      });
+      if (tDisc[w] < tDisc[v]) {
+        var beforeBack = tLow[v];
+        if (tDisc[w] < tLow[v]) { tLow[v] = tDisc[w]; }
+        if (!hasEdgeIn(tBackEdges, { u: v, v: w })) { tBackEdges.push({ u: v, v: w }); }
+        snap({
+          line: ['d24'], tag: 'back', curV: v, curEdge: { u: v, v: w },
+          chgLow: (tLow[v] !== beforeBack ? [v] : []),
+          desc: 'disc[' + vname(w) + '] = ' + tDisc[w] + ' < disc[' + vname(v) + '] = ' + tDisc[v] +
+            '：' + vname(w) + ' 是 ' + vname(v) + ' 的祖先，这是一条后向边。low[' + vname(v) + '] ← min(' +
+            beforeBack + ', ' + tDisc[w] + ') = ' + tLow[v] + '。'
+        });
+      } else {
+        snap({
+          line: ['d24'], tag: 'skip', curV: v, curEdge: { u: v, v: w },
+          desc: 'disc[' + vname(w) + '] = ' + tDisc[w] + ' > disc[' + vname(v) + '] = ' + tDisc[v] +
+            '：' + vname(w) + ' 是后代（这条边在从后代探索时已作为树边或后向边处理过），' +
+            'disc[' + vname(w) + '] 不会降低 low[' + vname(v) + ']。'
+        });
+      }
+    }
+  }
+
+  snap({
+    line: ['d25'], tag: 'call', curV: v,
+    desc: 'DFS-AP(' + vname(v) + ') 结束，返回父节点。' +
+      (tParent[v] === -1 ? '（这是一次 DFS 的根调用结束）' : '')
+  });
+  tRec.pop();
+}
+
+/* ===== 构建全部步骤 ===== */
+function buildSteps(G) {
+  steps = [];
+  CURRENT = normGraph(G);
+  var n = CURRENT.n, i;
+  tDisc = []; tLow = []; tParent = []; tChildren = []; tAP = [];
+  for (i = 0; i < n; i++) {
+    tDisc[i] = 0; tLow[i] = 0; tParent[i] = -1; tChildren[i] = 0; tAP[i] = false;
+  }
+  tRec = []; tClock = 0; tBridges = []; tBackEdges = [];
+  computeBrute(CURRENT);
+
+  snap({
+    line: ['m1'], tag: 'init',
+    desc: '初始化 time ← 0：DFS 的时间戳从 0 开始，每发现一个新顶点就加 1。'
+  });
+  snap({
+    line: ['m2'], tag: 'init',
+    desc: '对所有顶点做初始化：disc[v] ← 0（0 表示尚未发现）、parent[v] ← nil、ap[v] ← false。'
+  });
+
+  for (i = 0; i < n; i++) {
+    snap({
+      line: ['m3'], tag: 'scan', curV: i,
+      desc: '外层循环：按编号检查顶点 ' + vname(i) + '。' +
+        (baseCompCount > 1 ? '本图不连通（独立分量数 ' + baseCompCount + '），每个分量会各自启动一次 DFS。' : '')
+    });
+    if (tDisc[i] === 0) {
+      snap({
+        line: ['m4'], tag: 'call', curV: i,
+        desc: 'disc[' + vname(i) + '] == 0：' + vname(i) + ' 还没有被访问过，启动一次新的 DFS。'
+      });
+      snap({
+        line: ['m5'], tag: 'call', curV: i,
+        desc: '调用 DFS-AP(' + vname(i) + ')：它将成为这棵 DFS 树的根（parent = nil）。'
+      });
+      traceDFS(i);
+    } else {
+      snap({
+        line: ['m4'], tag: 'skip', curV: i,
+        desc: 'disc[' + vname(i) + '] ≠ 0：' + vname(i) + ' 已在之前的 DFS 中访问过，跳过。'
+      });
+    }
+  }
+
+  var apList = [], brTxt = [];
+  for (i = 0; i < n; i++) { if (tAP[i]) { apList.push(vname(i)); } }
+  for (i = 0; i < tBridges.length; i++) { brTxt.push(edgeTxt(tBridges[i])); }
+  snap({
+    line: ['m6'], tag: 'finish', final: true,
+    desc: '算法结束：割点共 ' + apList.length + ' 个' +
+      (apList.length ? '（' + apList.join('、') + '）' : '') +
+      '，桥共 ' + tBridges.length + ' 座' +
+      (tBridges.length ? '（' + brTxt.join('、') + '）' : '') +
+      '。右下方用「删除顶点 / 边后重新数连通分量」做了独立校验。'
+  });
+  return steps;
+}
+
+/* ===== 渲染：主图 ===== */
+function renderGraph(st) {
+  var G = CURRENT;
+  if (!G) { return; }
+  var box = $('graph');
+  var w = (box && box.clientWidth) ? box.clientWidth : 660;
+  var h = (box && box.clientHeight) ? box.clientHeight : 384;
+  var cx = w / 2, cy = h / 2;
+  var R = Math.max(40, Math.min(w, h) / 2 - 44);
+  var pos = [], i, j;
+  for (i = 0; i < G.n; i++) {
+    var ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, G.n);
+    pos.push({ x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R });
+  }
+
+  /* ---- 边 ---- */
+  var ehtml = '';
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var isBack = hasEdgeIn(st.backEdges, e);
+    var isBridge = hasEdgeIn(st.bridges, e);
+    var isCur = st.curEdge && sameEdge(st.curEdge, e);
+    var isTree = (st.parent[e.v] === e.u && st.disc[e.v] > 0) ||
+                 (st.parent[e.u] === e.v && st.disc[e.u] > 0);
+    var cls = 'edge';
+    if (isBack) { cls += ' e-back'; }
+    else if (isBridge) { cls += ' e-bridge'; }
+    else if (isTree) { cls += ' e-tree'; }
+    else { cls += ' e-plain'; }
+    if (isCur) { cls += ' e-cur'; }
+
+    var p1 = pos[e.u], p2 = pos[e.v];
+    if (!p1 || !p2) { continue; }
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 19;
+    var sx = p1.x + ux * pad, sy = p1.y + uy * pad;
+    var ex = p2.x - ux * pad, ey = p2.y - uy * pad;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang2 = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="' + cls + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang2.toFixed(2) + 'deg);"></div>';
+  }
+  if ($('edges')) { $('edges').innerHTML = ehtml; }
+
+  /* ---- 顶点 ---- */
+  var nhtml = '';
+  for (i = 0; i < G.n; i++) {
+    var ncls = 'node';
+    if (st.disc[i] > 0) { ncls += ' n-visited'; }
+    if (st.ap[i]) { ncls += ' n-ap'; }
+    if (st.curV === i) { ncls += ' n-cur'; }
+    var px = pos[i].x.toFixed(1), py = pos[i].y.toFixed(1);
+    nhtml += '<div class="' + ncls + '" style="left:' + px + 'px;top:' + py + 'px;">' +
+      (i + 1) + '</div>';
+
+    var dtxt = (st.disc[i] === 0) ? '' : 'd' + st.disc[i];
+    var ltxt = (st.low[i] === 0) ? '' : 'l' + st.low[i];
+    var rtxt = (st.disc[i] > 0 && st.parent[i] === -1) ? 'root' : '';
+    var atxt = st.ap[i] ? 'AP' : '';
+    if (dtxt !== '' || ltxt !== '' || rtxt !== '' || atxt !== '') {
+      var ty = pos[i].y + 22;
+      if (ty > h - 12) { ty = pos[i].y - 34; }
+      nhtml += '<div class="ntag" style="left:' + px + 'px;top:' + ty.toFixed(1) + 'px">' +
+        (dtxt !== '' ? '<span class="dt">' + dtxt + '</span> ' : '') +
+        (ltxt !== '' ? '<span class="lt">' + ltxt + '</span> ' : '') +
+        (rtxt !== '' ? '<span class="rt">' + rtxt + '</span> ' : '') +
+        (atxt !== '' ? '<span class="at">' + atxt + '</span>' : '') +
+        '</div>';
+    }
+  }
+  if ($('nodes')) { $('nodes').innerHTML = nhtml; }
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：说明 + chips + banner ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function apCount(st) {
+  var c = 0, i;
+  for (i = 0; i < st.ap.length; i++) { if (st.ap[i]) { c++; } }
+  return c;
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '|V|', CURRENT ? CURRENT.n : 0));
+  chips.push(pill('', '|E|', CURRENT ? CURRENT.edges.length : 0));
+  chips.push(pill('ci', 'time', st.clock));
+  chips.push(pill('', '当前顶点', st.curV === null ? '—' : vname(st.curV)));
+  chips.push(pill('cj', '割点数', apCount(st)));
+  chips.push(pill('cx', '桥数', st.bridges.length));
+  chips.push(pill('', '递归深度', st.recStack.length));
+  $('chips').innerHTML = chips.join('');
+
+  var ban = $('banner');
+  if (st.newBridge) {
+    ban.className = 'banner show';
+    ban.innerHTML = '🌉 新发现一座<b>桥</b>：' + edgeTxt(st.newBridge) +
+      '（low[孩子] &gt; disc[父]）。删除它会使连通分量增加。';
+  } else if (st.newAP !== null && st.newAP !== undefined) {
+    ban.className = 'banner show';
+    ban.innerHTML = '✂️ 新发现一个<b>割点</b>：' + vname(st.newAP) +
+      '。删除它会把某个 DFS 子树与其余部分断开。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：三张实时表 ===== */
+function fillDiscLow(bodyId, st, kind) {
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var chg = (kind === 'disc') ? (st.chgDisc.indexOf(i) >= 0) : (st.chgLow.indexOf(i) >= 0);
+    var val = (kind === 'disc') ? st.disc[i] : st.low[i];
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>' + vname(i) + '</td><td>' +
+      (val === 0 ? '—' : val) + '</td></tr>';
+  }
+  $(bodyId).innerHTML = html;
+}
+function renderTables(st) {
+  fillDiscLow('discBody', st, 'disc');
+  fillDiscLow('lowBody', st, 'low');
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var chg = (st.chgChildren.indexOf(i) >= 0) || (st.chgAP.indexOf(i) >= 0);
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>' + vname(i) + '</td><td>' +
+      (st.disc[i] === 0 ? '—' : st.children[i]) + '</td><td class="' +
+      (st.ap[i] ? 'apyes' : 'apno') + '">' + (st.ap[i] ? '是' : '否') + '</td></tr>';
+  }
+  $('apBody').innerHTML = html;
+}
+
+/* ===== 渲染：DFS 递归栈 + 结果列表 ===== */
+function renderStack(st) {
+  var html = '', i;
+  for (i = 0; i < st.recStack.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === st.recStack.length - 1 ? ' top' : '') + '">DFS-AP(' +
+      vname(st.recStack[i]) + ')</span>';
+  }
+  if (!html) { html = '<span class="arrow">（空）</span>'; }
+  $('recStack').innerHTML = html;
+  $('recDepth').textContent = '深度 ' + st.recStack.length;
+
+  var aps = '', i2, any = false;
+  for (i2 = 0; i2 < st.ap.length; i2++) {
+    if (st.ap[i2]) {
+      aps += '<span class="chip cj">割点 ' + vname(i2) + '</span>';
+      any = true;
+    }
+  }
+  if (!any) { aps = '<span class="chip">（尚未发现）</span>'; }
+  $('apList').innerHTML = aps;
+
+  var brs = '';
+  for (i2 = 0; i2 < st.bridges.length; i2++) {
+    brs += '<span class="chip cbridge">桥 ' + edgeTxt(st.bridges[i2]) + '</span>';
+  }
+  if (!brs) { brs = '<span class="chip">（尚未发现）</span>'; }
+  $('bridgeList').innerHTML = brs;
+}
+
+/* ===== 渲染：对照表 + 独立校验 ===== */
+function renderCompare(st) {
+  var html = '', i;
+  var markedOK = true;
+  for (i = 0; i < st.disc.length; i++) {
+    var p = st.parent[i];
+    var apTxt = st.ap[i] ? '是' : '否';
+    var apCls = st.ap[i] ? 'apyes' : 'apno';
+    var vTxt = '—', vCls = 'na';
+    if (st.ap[i]) {
+      var okAP = !!bruteAP[i];
+      if (!okAP) { markedOK = false; }
+      vTxt = okAP ? '✓ 删除后分量增加' : '✗ 误报';
+      vCls = okAP ? 'ok' : 'bad';
+    } else if (st.final) {
+      var okNon = !bruteAP[i];
+      if (!okNon) { markedOK = false; }
+      vTxt = okNon ? '✓ 非割点' : '✗ 漏报';
+      vCls = okNon ? 'ok' : 'bad';
+    } else {
+      vTxt = '—';
+      vCls = 'na';
+    }
+    html += '<tr><td>' + vname(i) + '</td>' +
+      '<td>' + (st.disc[i] === 0 ? '—' : st.disc[i]) + '</td>' +
+      '<td>' + (st.low[i] === 0 ? '—' : st.low[i]) + '</td>' +
+      '<td>' + (p === -1 ? '—' : vname(p)) + '</td>' +
+      '<td>' + (st.disc[i] === 0 ? '—' : st.children[i]) + '</td>' +
+      '<td class="' + apCls + '">' + apTxt + '</td>' +
+      '<td class="' + vCls + '">' + vTxt + '</td></tr>';
+  }
+  $('cmpBody').innerHTML = html;
+
+  var i2, markedAP = 0;
+  for (i2 = 0; i2 < st.ap.length; i2++) { if (st.ap[i2]) { markedAP++; } }
+
+  /* 已标记的桥（边）是否都是真桥 */
+  for (i2 = 0; i2 < st.bridges.length; i2++) {
+    var b = st.bridges[i2];
+    if (!bruteBridgeMap[edgeKey(b.u, b.v)]) { markedOK = false; }
+  }
+
+  var bruteBridgeCount = 0, k;
+  for (k in bruteBridgeMap) {
+    if (Object.prototype.hasOwnProperty.call(bruteBridgeMap, k) && bruteBridgeMap[k]) { bruteBridgeCount++; }
+  }
+
+  var finalTxt;
+  if (st.final) {
+    var exactAP = true, exactBr = true;
+    for (i2 = 0; i2 < st.ap.length; i2++) {
+      if (!!st.ap[i2] !== !!bruteAP[i2]) { exactAP = false; }
+    }
+    var markedKeys = {};
+    for (i2 = 0; i2 < st.bridges.length; i2++) {
+      markedKeys[edgeKey(st.bridges[i2].u, st.bridges[i2].v)] = true;
+    }
+    var mcount = 0;
+    for (k in markedKeys) {
+      if (Object.prototype.hasOwnProperty.call(markedKeys, k)) {
+        mcount++;
+        if (!bruteBridgeMap[k]) { exactBr = false; }
+      }
+    }
+    if (mcount !== bruteBridgeCount) { exactBr = false; }
+    if (exactAP && exactBr && markedOK) {
+      finalTxt = '最终结果与暴力真值（删除法）<b class="ok">完全一致 ✓</b>。';
+    } else {
+      finalTxt = '最终结果与暴力真值不一致：割点 ' + (exactAP ? '<b class="ok">✓</b>' : '<b class="bad">✗</b>') +
+        '，桥 ' + (exactBr ? '<b class="ok">✓</b>' : '<b class="bad">✗</b>') + '。';
+    }
+  } else {
+    finalTxt = 'DFS 仍在进行中 —— 表格会实时更新；到达最后一步后给出与暴力真值的完整比对。';
+  }
+
+  $('cmpHead').innerHTML =
+    '<b>独立校验</b>（真正删除顶点 / 边后用 BFS 重新数连通分量，不复用 disc / low）：' +
+    '已标记 <b>' + markedAP + '</b> 个割点、<b>' + st.bridges.length + '</b> 座桥' +
+    '（暴力真值：' + bruteBridgeCount + ' 座桥）。' +
+    '已标记项校验：' + (markedOK ? '<b class="ok">✓ 通过</b>' : '<b class="bad">✗ 存在误报</b>') +
+    '；' + finalTxt;
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTables(st);
+  renderStack(st);
+  renderCompare(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 图数据生成（无向） ===== */
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function emptyAdj(n) {
+  var a = [], i;
+  for (i = 0; i < n; i++) { a.push([]); }
+  return a;
+}
+function addUndir(adj, u, v) {
+  if (u === v) { return false; }
+  if (adj[u].indexOf(v) < 0) { adj[u].push(v); }
+  if (adj[v].indexOf(u) < 0) { adj[v].push(u); }
+  return true;
+}
+function addRing(adj, start, len) {
+  var i;
+  for (i = 0; i < len; i++) { addUndir(adj, start + i, start + (i + 1) % len); }
+}
+/* 两环一桥：两个环，中间用一座桥相连 → 桥 + 两端割点 */
+function genBridgeCycle(n) {
+  var adj = emptyAdj(n);
+  var a = Math.floor(n / 2);
+  var b = n - a;
+  addRing(adj, 0, a);
+  addRing(adj, a, b);
+  addUndir(adj, a - 1, a);
+  return adj;
+}
+/* 二叉树形状的树：根 0 至少 2 个孩子（演示根特例），每条边都是桥 */
+function genTree(n) {
+  var adj = emptyAdj(n), i;
+  for (i = 1; i < n; i++) { addUndir(adj, Math.floor((i - 1) / 2), i); }
+  return adj;
+}
+/* 链：所有边都是桥，内部顶点都是割点，根只有一个孩子（不是割点） */
+function genChain(n) {
+  var adj = emptyAdj(n), i;
+  for (i = 0; i + 1 < n; i++) { addUndir(adj, i, i + 1); }
+  return adj;
+}
+/* 单环：没有任何割点和桥 */
+function genCycle(n) {
+  var adj = emptyAdj(n);
+  addRing(adj, 0, n);
+  return adj;
+}
+/* 随机连通图：先生成一棵随机树，再加少量额外边 */
+function genRandomConnected(n, rnd) {
+  var adj = emptyAdj(n), i, j;
+  for (i = 1; i < n; i++) {
+    addUndir(adj, Math.floor(rnd() * i), i);
+  }
+  for (i = 0; i < n; i++) {
+    for (j = i + 2; j < n; j++) {
+      if (rnd() < 0.20) { addUndir(adj, i, j); }
+    }
+  }
+  return adj;
+}
+function genByKind(kind, n, seed) {
+  var rnd = lcg(seed), adj;
+  if (kind === 'tree') { adj = genTree(n); }
+  else if (kind === 'chain') { adj = genChain(n); }
+  else if (kind === 'cycle') { adj = genCycle(n); }
+  else if (kind === 'random') { adj = genRandomConnected(n, rnd); }
+  else { adj = genBridgeCycle(n); }
+  return { n: n, adj: adj };
+}
+
+/* ===== 应用数据集 ===== */
+function applyDataset(G) {
+  pause();
+  buildSteps(G);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+function regenerate() {
+  var n = parseInt($('sizeSel').value, 10);
+  var kind = $('kindSel').value;
+  SEED = Math.floor(Math.random() * 2147483646) + 1;
+  applyDataset(genByKind(kind, n, SEED));
+}
+
+/* ===== 对外测试接口 ===== */
+var AP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  analyze: analyze,
+  articulationPoints: function (G) { return analyze(G).articulationPoints.slice(); },
+  bridges: function (G) {
+    return analyze(G).bridges.map(function (e) { return { u: e.u, v: e.v }; });
+  },
+  getCur: function () { return cur; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.AP_API = AP_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', regenerate);
+  $('sizeSel').addEventListener('change', regenerate);
+  $('kindSel').addEventListener('change', regenerate);
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applyDataset(genByKind($('kindSel').value, parseInt($('sizeSel').value, 10), SEED));
+});
+</script>
+</body>
+</html>

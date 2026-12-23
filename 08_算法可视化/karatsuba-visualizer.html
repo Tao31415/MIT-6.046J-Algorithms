@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karatsuba 乘法 · 分治的代数技巧</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:170px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .panel{
+    margin-top:12px;padding:10px 12px 11px;border-radius:11px;
+    background:#0b1524;border:1px solid #1b2942;
+  }
+  .panel-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .panel-hd .pt{font-size:12px;color:#b9ccea;font-weight:600;letter-spacing:.3px}
+  .panel-hd .pt code{font-family:ui-monospace,monospace;color:#7dd3fc;font-size:11.5px}
+  .panel-hd .ph{font-size:11px;color:#6b82a3;font-family:ui-monospace,monospace}
+  .panel-note{margin-top:8px;font-size:11px;color:#5f7699;line-height:1.65}
+
+  /* ---------- 数字分块视图 ---------- */
+  .numrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px}
+  .numlbl{flex:none;width:34px;font-family:ui-monospace,monospace;font-size:11.5px;font-weight:700;color:#8ea6c5}
+  .dcells{display:flex;gap:3px;flex-wrap:wrap;align-items:center}
+  .dc{
+    min-width:19px;padding:4px 5px;border-radius:5px;text-align:center;
+    font-family:ui-monospace,monospace;font-size:12px;font-variant-numeric:tabular-nums;
+    background:#16233a;border:1px solid #1e2e49;color:#cfe3ff;
+    transition:background .2s,border-color .2s,color .2s,box-shadow .2s;
+  }
+  .dc.hi{background:#14324a;border-color:#1e6a86;color:#8fd8ff}
+  .dc.lo{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .dc.sum{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .dc.z{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .dc.hot{box-shadow:0 0 0 2px rgba(251,191,36,.55);border-color:#f0a91c;color:#ffe6a3}
+  .dsep{width:2px;height:22px;background:#3d5478;border-radius:2px;margin:0 4px}
+  .dtag{font-family:ui-monospace,monospace;font-size:10.5px;color:#5f7799;margin-right:3px}
+
+  /* ---------- 三个递归子问题 ---------- */
+  .zrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .zcard{
+    flex:1 1 200px;min-width:0;
+    background:#0b1524;border:1px solid #1d2c44;border-radius:10px;padding:9px 11px;
+    transition:border-color .22s,box-shadow .22s,background .22s;
+  }
+  .zcard.run{border-color:#1e6a86;background:#0d1c30;box-shadow:0 0 0 2px rgba(56,189,248,.24)}
+  .zcard.done{border-color:#1d5f57;background:#0a1c1a}
+  .zcard.act{border-color:var(--pivot);background:#191503;box-shadow:0 0 0 2px rgba(251,191,36,.32)}
+  .zcard .zh{display:flex;justify-content:space-between;align-items:baseline;gap:6px;
+    font-family:ui-monospace,monospace;font-size:11.5px;font-weight:700;color:#b9ccea}
+  .zcard .zh .st{font-size:9.5px;padding:1px 6px;border-radius:4px;background:#16233a;border:1px solid #1e2e49;color:#6b82a3}
+  .zcard.done .zh .st{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .zcard.act .zh{color:#ffd76a}
+  .zcard .ze{font-family:ui-monospace,monospace;font-size:10.5px;color:#7e94b4;margin:4px 0 6px;line-height:1.5}
+  .zcard .zv{font-family:ui-monospace,monospace;font-size:15px;font-weight:700;color:#eaf3ff;word-break:break-all;line-height:1.35}
+  .zcard .zv.empty{color:#4a6284;font-weight:400;font-size:12px}
+  .zcard .zsub{font-family:ui-monospace,monospace;font-size:10.5px;color:#ffd76a;margin-top:6px;line-height:1.55;word-break:break-all}
+
+  /* ---------- 递归树 ---------- */
+  .tree{background:#0a1220;border:1px solid #16233a;border-radius:10px;padding:10px;margin-top:4px;overflow-x:auto}
+  .tnode{
+    display:inline-flex;align-items:center;gap:5px;
+    font-family:ui-monospace,monospace;font-size:10.5px;
+    padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+    white-space:nowrap;
+  }
+  .tnode.cur{background:#103040;border-color:#1e6a86;color:#b7ecff;box-shadow:0 0 0 2px rgba(56,189,248,.3)}
+  .tnode.leaf{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .tnode .cnt{color:#ffd76a;font-weight:700}
+  .trow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px}
+  .trow .tlab{font-family:ui-monospace,monospace;font-size:10px;color:#5f7699;min-width:62px;text-align:right;padding-right:4px}
+  .trow .tmore{font-family:ui-monospace,monospace;font-size:10px;color:#5f7699}
+
+  /* ---------- 对照面板 ---------- */
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:14px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:12px 13px}
+  .mini h4{margin:0 0 9px;font-size:12.5px;color:var(--accent);letter-spacing:.3px;font-weight:700}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:4px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.hi td{color:#ffd76a;font-weight:700}
+  .mini tr.good td{color:#63dcc2}
+  .mini tr.used td{background:rgba(56,189,248,.07)}
+  .inv{font-size:11.5px;line-height:1.9;color:#93a9c8;font-family:ui-monospace,monospace}
+  .inv .t{display:block;color:#7e94b4;margin-top:6px}
+  .inv b{color:#eaf3ff;font-weight:700}
+  .inv em{font-style:normal;color:#ffd76a}
+  .inv .key{color:#63dcc2;font-weight:700}
+  .cmp-bar{height:9px;border-radius:5px;background:#16233a;overflow:hidden;margin:5px 0 3px}
+  .cmp-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#2dd4bf,#38bdf8)}
+  .cmp-bar i.naive{background:linear-gradient(90deg,#fb7185,#f97316)}
+  .cmp-lab{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim);font-family:ui-monospace,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-split{border-left-color:#8aa3c2}
+  .desc.t-mul{border-left-color:var(--pivot)}
+  .desc.t-sub{border-left-color:var(--rightc)}
+  .desc.t-add{border-left-color:var(--leftc)}
+  .desc.t-combine{border-left-color:#a78bfa}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  .foot{margin-top:18px;padding-top:12px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.8}
+  .foot b{color:#93a9c8;font-weight:600}
+  .foot code{font-family:ui-monospace,monospace;color:#8fd8ff;background:#0f1c2e;padding:1px 5px;border-radius:4px}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .dc{min-width:16px;font-size:11px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Karatsuba 乘法 · <em>分治的代数技巧</em></h1>
+    <p class="sub">
+      《算法导论》第 3 版 <b>§4.2</b>（习题 4.2-7 同源的 3 次乘法恒等式） · MIT 6.046J <b>L03 Divide-and-Conquer: Strassen, Fibonacci, Polynomial Multiplication</b>（课程标题与阅读 §30.1 把多项式乘法列为分治主题）<br>
+      用一个代数恒等式把大整数乘法的 <b>n²</b> 次一位数乘法压到 <b>3^(lg n)</b> 次 ⇒ <b>T(n) = 3T(n/2) + O(n) = O(n^lg3) ≈ O(n^1.585)</b><br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/21_Karatsuba与分治乘法.md"><code>07_算法专题笔记/21_Karatsuba与分治乘法.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">位数</span>
+    <select id="sizeSel">
+      <option value="4">4</option>
+      <option value="8" selected>8</option>
+      <option value="16">16</option>
+      <option value="32">32</option>
+    </select>
+    <span class="lbl">A</span>
+    <input class="txtinput" id="inA" placeholder="12345678">
+    <span class="lbl">B</span>
+    <input class="txtinput" id="inB" placeholder="87654321">
+    <button class="btn primary" id="btnNew">随机生成</button>
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="k">
+        <div class="fn">KARATSUBA(A, B) <span>← 分治 + 代数恒等式</span></div>
+        <div class="ln" data-line="k1"><span class="no">1</span><span>KARATSUBA(A, B)   // A、B 是长度为 n 的二进制串（此处用十进制演示）</span></div>
+        <div class="ln" data-line="k2"><span class="no">2</span><span>    n = max(len(A), len(B))</span></div>
+        <div class="ln" data-line="k3"><span class="no">3</span><span>    if n = 1</span></div>
+        <div class="ln" data-line="k4"><span class="no">4</span><span>        return A × B   // 基础情形：一位数直接乘</span></div>
+        <div class="ln" data-line="k5"><span class="no">5</span><span>    half = ⌊n / 2⌋</span></div>
+        <div class="ln" data-line="k6"><span class="no">6</span><span>    A1 = A 的前 half 位（高位）,  A2 = A 的后 half 位（低位）</span></div>
+        <div class="ln" data-line="k7"><span class="no">7</span><span>    B1 = B 的前 half 位（高位）,  B2 = B 的后 half 位（低位）</span></div>
+        <div class="ln" data-line="k8"><span class="no">8</span><span>    Z0 = KARATSUBA(A1, B1)   // 高位 × 高位</span></div>
+        <div class="ln" data-line="k9"><span class="no">9</span><span>    Z2 = KARATSUBA(A2, B2)   // 低位 × 低位</span></div>
+        <div class="ln" data-line="k10"><span class="no">10</span><span>    Z1 = KARATSUBA(A1 + A2, B1 + B2) − Z0 − Z2   // 这一步是全部的魔法</span></div>
+        <div class="ln" data-line="k11"><span class="no">11</span><span>    return Z0 · 2^(2·half) + Z1 · 2^half + Z2</span></div>
+      </div>
+
+      <div class="blk" data-blk="nv">
+        <div class="fn">NAIVE-MULTIPLY(A, B) <span>← 对照：O(n²) 次一位数乘法</span></div>
+        <div class="ln" data-line="nv1"><span class="no">1</span><span>NAIVE-MULTIPLY(A, B)</span></div>
+        <div class="ln" data-line="nv2"><span class="no">2</span><span>    c = 0</span></div>
+        <div class="ln" data-line="nv3"><span class="no">3</span><span>    for i = 1 to len(A)</span></div>
+        <div class="ln" data-line="nv4"><span class="no">4</span><span>        for j = 1 to len(B)</span></div>
+        <div class="ln" data-line="nv5"><span class="no">5</span><span>            c = c + A[i] · B[j]   // 一共 len(A)·len(B) = n² 次一位数乘法</span></div>
+        <div class="ln" data-line="nv6"><span class="no">6</span><span>    return c</span></div>
+      </div>
+
+      <div class="code-note">
+        记号（与配套笔记 <code>21_Karatsuba与分治乘法.md</code> 一致）：<br>
+        A = A₁·2^half + A₂，B = B₁·2^half + B₂<br>
+        Z₀ = A₁B₁　Z₂ = A₂B₂　Z₁ = (A₁+A₂)(B₁+B₂) − Z₀ − Z₂ = A₁B₂ + A₂B₁<br>
+        AB = Z₀·2^(2·half) + Z₁·2^half + Z₂<br>
+        <b>基数说明</b>：本演示用十进制数字串，所以移位基数是 <b>10</b> 而不是 2，
+        即 2^half 换成 10^half；代数结构完全一样。<br>
+        <b>位数说明</b>：n 为偶数时高低两半一样长；n 为奇数时高位比低位多一位，
+        位移指数始终取 half = ⌊n/2⌋。<br>
+        <span style="color:#5f7699">叶子 = 一位数乘法，是唯一消耗乘法的地方。</span>
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">数字分块视图 <code>A1 | A2 ， B1 | B2</code></span>
+          <span class="ph" id="blkHint">—</span>
+        </div>
+        <div id="blocks"></div>
+        <div class="legend" style="margin:8px 0 0">
+          <span class="lg"><i class="dot" style="background:#1e6a86"></i>高位段（Z₀ 的操作数）</span>
+          <span class="lg"><i class="dot" style="background:#6a2f38"></i>低位段（Z₂ 的操作数）</span>
+          <span class="lg"><i class="dot" style="background:#6b5113"></i>求和后的数（Z₁ 的操作数）</span>
+          <span class="lg"><i class="dot" style="background:#f0a91c"></i>当前正在处理的数位</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">三个递归子问题 <code>Z₀ / Z₂ / Z₁</code></span>
+          <span class="ph" id="zHint">—</span>
+        </div>
+        <div class="zrow" id="zrow"></div>
+        <div class="panel-note">
+          朴素分块乘法需要 <b>4</b> 次子乘法（A₁B₁、A₁B₂、A₂B₁、A₂B₂）。
+          Karatsuba 用一次 <b>(A₁+A₂)(B₁+B₂)</b> 把两个交叉项一起算出来，
+          再减掉已知的 Z₀、Z₂，于是只剩 <b>3</b> 次子乘法 —— 指数从 lg4 = 2 降到 lg3 ≈ 1.585。
+        </div>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">递归树 <code>每个结点是它算的那一段</code></span>
+          <span class="ph" id="treeHint">—</span>
+        </div>
+        <div class="tree" id="tree"></div>
+      </div>
+
+      <div class="stackrow">
+        <span>调用栈</span>
+        <span id="stack"></span>
+      </div>
+
+      <div class="panels">
+        <div class="mini">
+          <h4>代价对照 · 一次一位数乘法要多少次</h4>
+          <table>
+            <thead><tr><th>位数 n</th><th>朴素 n²</th><th>Karatsuba 3^lg n</th><th>省下</th></tr></thead>
+            <tbody id="costBody"></tbody>
+          </table>
+          <div style="margin-top:9px">
+            <div class="cmp-lab"><span>本次已用（Karatsuba）</span><span id="costS1">0</span></div>
+            <div class="cmp-bar"><i id="costSbar" style="width:0%"></i></div>
+            <div class="cmp-lab"><span>朴素同样规模</span><span id="costN1">0</span></div>
+            <div class="cmp-bar"><i id="costNbar" class="naive" style="width:100%"></i></div>
+          </div>
+          <div class="panel-note" id="costNote"></div>
+        </div>
+
+        <div class="mini">
+          <h4>代数展开 · 交叉项是怎么省出来的</h4>
+          <div class="inv">
+            写下　<span class="t">A = A₁·2^h + A₂ ,  B = B₁·2^h + B₂  （h = half）</span>
+            展开　<span class="t">AB = A₁B₁·2^(2h) + (A₁B₂ + A₂B₁)·2^h + A₂B₂</span>
+            关键　<span class="t">(A₁+A₂)(B₁+B₂) = A₁B₁ + (A₁B₂+A₂B₁) + A₂B₂</span>
+            <span class="t">⇒ 交叉项 <span class="key">A₁B₂ + A₂B₁ = (A₁+A₂)(B₁+B₂) − Z₀ − Z₂</span></span>
+            结论　<span class="t">省掉 <b>A₁B₂</b> 与 <b>A₂B₁</b> 两次乘法 ⇒ 每层 4 次子乘法变成 <b>3</b> 次</span>
+            递推　<span class="t">T(n) = 3T(n/2) + O(n) ⇒ 主定理 ⇒ <b>O(n^lg3) ≈ O(n^1.585)</b></span>
+            <span class="t" style="color:#5f7699">朴素：T(n) = 4T(n/2) + O(n) = O(n²)</span>
+          </div>
+        </div>
+
+        <div class="mini">
+          <h4>与 Strassen 的类比 · 同一个套路</h4>
+          <table>
+            <thead><tr><th>算法</th><th>每层子乘法</th><th>递推式</th><th>渐近阶</th></tr></thead>
+            <tbody id="anaBody"></tbody>
+          </table>
+          <div class="panel-note">
+            Strassen 用 <b>7</b> 代替 <b>8</b>（2×2 分块），Karatsuba 用 <b>3</b> 代替 <b>4</b>（两路分块）。
+            共同点只有一个：<b>用代数恒等式换乘法次数</b>。
+            多花的是加减法（Θ(n) 或 Θ(n²)），省下的是乘法 —— 而乘法才是昂贵的那个。
+          </div>
+        </div>
+      </div>
+
+      <div class="foot">
+        <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/21_Karatsuba与分治乘法.md"><code>07_算法专题笔记/21_Karatsuba与分治乘法.md</code></a>（主）<br>
+        <b>出处</b>：CLRS 第 3 版 <b>§4.2 Strassen 矩阵乘法</b>（习题 4.2-7 的 3 次实数乘法算复数乘法与 Karatsuba 恒等式同源）、<b>§30.1 多项式的表示</b>；
+        MIT 6.046J <b>L03 Divide-and-Conquer: Strassen, Fibonacci, Polynomial Multiplication</b>
+        （与 Strassen 同一讲次）。<br>
+        <b>实现说明</b>：本页用十进制数字串演示，因此移位基数取 10（对应二进制版本的 2）；
+        递归在“位数为 1”时终止，那一步消耗 1 次一位数乘法。
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   Karatsuba 乘法 · 分步可视化
+   架构：先跑带仪器的算法 → 每步生成不可变快照压入 steps[]（snap()）
+        → render(cur) 根据快照画 DOM
+   数字用「高位在前」的数字数组表示（十进制演示）。
+   ========================================================= */
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];        /* 每一步的不可变快照 */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var topA = '0';        /* 顶层输入（字符串） */
+var topB = '0';
+var topN = 1;         /* 顶层位数（补齐后） */
+var treeNodes = [];    /* 递归树结点 */
+var mulCount = 0;      /* 已消耗的「一位数乘法」次数 */
+var curNode = -1;      /* 当前递归结点 id */
+var stackFrames = [];  /* 调用栈 */
+
+/* ===== 转义与格式化 ===== */
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* ===== 十进制数字工具（高位在前） ===== */
+function normNum(s) {
+  var t = String(s === undefined || s === null ? '' : s).replace(/[^0-9]/g, '');
+  t = t.replace(/^0+/, '');
+  if (t === '') { t = '0'; }
+  return t;
+}
+function toDigits(s) {
+  var t = normNum(s), d = [], i;
+  for (i = 0; i < t.length; i++) { d.push(t.charCodeAt(i) - 48); }
+  return d;
+}
+function fromDigits(d) {
+  if (!d || !d.length) { return '0'; }
+  var s = '', i;
+  for (i = 0; i < d.length; i++) { s += String(d[i]); }
+  return s;
+}
+function trimD(d) {
+  var i = 0;
+  while (i < d.length - 1 && d[i] === 0) { i++; }
+  return d.slice(i);
+}
+function padTo(d, n) {
+  var r = [], i;
+  for (i = d.length; i < n; i++) { r.push(0); }
+  return r.concat(d);
+}
+function addD(a, b) {
+  var i = a.length - 1, j = b.length - 1, carry = 0, out = [];
+  while (i >= 0 || j >= 0 || carry) {
+    var s = carry;
+    if (i >= 0) { s += a[i]; i--; }
+    if (j >= 0) { s += b[j]; j--; }
+    out.push(s % 10);
+    carry = (s / 10) | 0;
+  }
+  out.reverse();
+  return trimD(out);
+}
+/* a ≥ b */
+function subD(a, b) {
+  var i = a.length - 1, j = b.length - 1, borrow = 0, out = [];
+  while (i >= 0) {
+    var d = a[i] - borrow - (j >= 0 ? b[j] : 0);
+    if (d < 0) { d += 10; borrow = 1; } else { borrow = 0; }
+    out.push(d);
+    i--; j--;
+  }
+  out.reverse();
+  return trimD(out);
+}
+/* 朴素乘法：O(len(a)·len(b)) 次一位数乘法 */
+function mulD(a, b) {
+  var n = a.length, m = b.length, res = [], i, j, p, carry;
+  for (i = 0; i < n + m; i++) { res.push(0); }
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < m; j++) {
+      p = (n - 1 - i) + (m - 1 - j);
+      res[p] += a[i] * b[j];
+    }
+  }
+  for (p = 0; p < res.length; p++) {
+    if (res[p] >= 10) {
+      carry = Math.floor(res[p] / 10);
+      res[p] = res[p] % 10;
+      if (p + 1 < res.length) { res[p + 1] += carry; } else { res.push(carry); }
+    }
+  }
+  res.reverse();
+  return trimD(res);
+}
+function shiftD(d, k) {
+  var r = d.slice(), i;
+  for (i = 0; i < k; i++) { r.push(0); }
+  return trimD(r);
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    node: o.node === undefined ? -1 : o.node,
+    depth: o.depth === undefined ? 0 : o.depth,
+    A: o.A ? o.A.slice() : null,
+    B: o.B ? o.B.slice() : null,
+    A1: o.A1 ? o.A1.slice() : null,
+    A2: o.A2 ? o.A2.slice() : null,
+    B1: o.B1 ? o.B1.slice() : null,
+    B2: o.B2 ? o.B2.slice() : null,
+    half: o.half === undefined ? null : o.half,
+    sumA: o.sumA ? o.sumA.slice() : null,
+    sumB: o.sumB ? o.sumB.slice() : null,
+    Z0: o.Z0 ? o.Z0.slice() : null,
+    Z2: o.Z2 ? o.Z2.slice() : null,
+    Z1raw: o.Z1raw ? o.Z1raw.slice() : null,
+    Z1: o.Z1 ? o.Z1.slice() : null,
+    result: o.result ? o.result.slice() : null,
+    zState: (o.zState || ['todo', 'todo', 'todo']).slice(),
+    tree: treeNodes.map(function (t) {
+      return { id: t.id, depth: t.depth, label: t.label, state: t.state, size: t.size };
+    }),
+    stack: stackFrames.map(function (f) { return { label: f.label }; }),
+    topN: topN,
+    mulCount: mulCount,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'call'
+  });
+}
+
+/* ===== 结点标签 ===== */
+function rangeLabel(prefix, lo, hi) {
+  return prefix + '[' + (lo + 1) + '..' + hi + ']';
+}
+function sumLabel(prefix, lo, hi) {
+  return 'Σ' + prefix + '[' + (lo + 1) + '..' + hi + ']';
+}
+
+/* ===== 仪器化的 Karatsuba =====
+   A、B 为「高位在前」的数字数组。
+   递归时所有循环变量都是函数内局部 var，避免被递归覆盖。 */
+function karatsuba(A, B, depth, parentId, la, lb, isSum) {
+  var n = A.length > B.length ? A.length : B.length;
+  var a = padTo(A, n);
+  var b = padTo(B, n);
+
+  var id = treeNodes.length;
+  treeNodes.push({ id: id, depth: depth, label: la + ' × ' + lb, state: 'run', size: n });
+  curNode = id;
+  stackFrames.push({ label: la + ' × ' + lb });
+
+  snap({
+    node: id, depth: depth, A: a, B: b, line: 'k2', tag: 'call',
+    desc: 'KARATSUBA(' + la + ' , ' + lb + ')：位数 n = max(len(A), len(B)) = ' + n +
+      (n > 1 ? '，需要切成两半再递归。' : '，触发基础情形。')
+  });
+
+  if (n <= 1) {
+    var prod = mulD(a, b);
+    mulCount++;
+    treeNodes[id].state = 'done';
+    curNode = -1;
+    stackFrames.pop();
+    snap({
+      node: id, depth: depth, A: a, B: b, result: prod, line: 'k4', tag: 'base',
+      desc: '基础情形：n = 1，' + la + ' = ' + fromDigits(a) + '，' + lb + ' = ' + fromDigits(b) +
+        '，直接相乘得 ' + fromDigits(prod) + '。这一步消耗 <b>1</b> 次一位数乘法（累计 ' + mulCount + ' 次）。'
+    });
+    return prod;
+  }
+
+  var half = Math.floor(n / 2);
+  var cut = n - half;
+  var A1 = a.slice(0, cut);
+  var A2 = a.slice(cut);
+  var B1 = b.slice(0, cut);
+  var B2 = b.slice(cut);
+
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half, line: 'k6', tag: 'split',
+    desc: '切分：half = ⌊n / 2⌋ = ' + half + '。' + la + ' = ' + fromDigits(a) +
+      ' 切成高位段 ' + fromDigits(A1) + ' 与低位段 ' + fromDigits(A2) +
+      '；' + lb + ' = ' + fromDigits(b) + ' 切成高位段 ' + fromDigits(B1) + ' 与低位段 ' + fromDigits(B2) + '。'
+  });
+
+  /* --- Z0 = A1 × B1（高位 × 高位） --- */
+  var zState = ['todo', 'todo', 'todo'];
+  var laHi = isSum ? la + '·上' : rangeLabel('A', 0, cut);
+  var lbHi = isSum ? lb + '·上' : rangeLabel('B', 0, cut);
+  var laLo = isSum ? la + '·下' : rangeLabel('A', cut, n);
+  var lbLo = isSum ? lb + '·下' : rangeLabel('B', cut, n);
+  var laAll = isSum ? la : rangeLabel('A', 0, n);
+  var lbAll = isSum ? lb : rangeLabel('B', 0, n);
+
+  var Z0 = karatsuba(A1, B1, depth + 1, id, laHi, lbHi, isSum);
+  zState[0] = 'done';
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, zState: zState.slice(), line: 'k8', tag: 'mul',
+    desc: 'Z₀ = KARATSUBA(' + laHi + ' , ' + lbHi + ') = ' + fromDigits(A1) + ' × ' +
+      fromDigits(B1) + ' = <b>' + fromDigits(Z0) + '</b>。这是第 1 个子问题（高位 × 高位）。'
+  });
+
+  /* --- Z2 = A2 × B2（低位 × 低位） --- */
+  var Z2 = karatsuba(A2, B2, depth + 1, id, laLo, lbLo, isSum);
+  zState[1] = 'done';
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, Z2: Z2, zState: zState.slice(), line: 'k9', tag: 'mul',
+    desc: 'Z₂ = KARATSUBA(' + laLo + ' , ' + lbLo + ') = ' + fromDigits(A2) + ' × ' +
+      fromDigits(B2) + ' = <b>' + fromDigits(Z2) + '</b>。这是第 2 个子问题（低位 × 低位）。'
+  });
+
+  /* --- 构造 A1+A2 与 B1+B2 --- */
+  var sumA = addD(A1, A2);
+  var sumB = addD(B1, B2);
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, Z2: Z2, sumA: sumA, sumB: sumB, zState: zState.slice(), line: 'k10', tag: 'add',
+    desc: '构造第 3 个子问题的操作数：' + laAll + ' 两半相加得 ' + fromDigits(sumA) +
+      '，' + lbAll + ' 两半相加得 ' + fromDigits(sumB) + '。加法是 Θ(n) 的，比乘法便宜得多。'
+  });
+
+  /* --- Z1raw = (A1+A2) × (B1+B2) --- */
+  var Z1raw = karatsuba(sumA, sumB, depth + 1, id, laAll, lbAll, true);
+  zState[2] = 'done';
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, Z2: Z2, sumA: sumA, sumB: sumB, Z1raw: Z1raw, zState: zState.slice(),
+    line: 'k10', tag: 'mul',
+    desc: 'Z₁ 原始值 = KARATSUBA(' + laAll + ' , ' + lbAll + ') = ' + fromDigits(sumA) + ' × ' +
+      fromDigits(sumB) + ' = <b>' + fromDigits(Z1raw) + '</b>。它同时包含了 A₁B₁、A₁B₂、A₂B₁、A₂B₂ 四项。'
+  });
+
+  /* --- Z1 = Z1raw − Z0 − Z2（关键的一步） --- */
+  var Z1mid = subD(Z1raw, Z0);
+  var Z1 = subD(Z1mid, Z2);
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, Z2: Z2, sumA: sumA, sumB: sumB, Z1raw: Z1raw, Z1: Z1, zState: zState.slice(),
+    line: 'k10', tag: 'sub',
+    desc: '减掉已知量：Z₁ = ' + fromDigits(Z1raw) + ' − ' + fromDigits(Z0) + ' − ' +
+      fromDigits(Z2) + ' = <b>' + fromDigits(Z1) + '</b>。剩下的正是交叉项 A₁B₂ + A₂B₁ —— ' +
+      '这一步用两次减法换掉了两次乘法。'
+  });
+
+  /* --- 组合 --- */
+  var res = addD(addD(shiftD(Z0, 2 * half), shiftD(Z1, half)), Z2);
+  treeNodes[id].state = 'done';
+  curNode = -1;
+  stackFrames.pop();
+  snap({
+    node: id, depth: depth, A: a, B: b,
+    A1: A1, A2: A2, B1: B1, B2: B2, half: half,
+    Z0: Z0, Z2: Z2, sumA: sumA, sumB: sumB, Z1raw: Z1raw, Z1: Z1, result: res,
+    zState: zState.slice(), line: 'k11', tag: 'combine',
+    desc: '组合：返回 Z₀·10^' + (2 * half) + ' + Z₁·10^' + half + ' + Z₂ = <b>' + fromDigits(res) +
+      '</b>。本层结束，共消耗 ' + mulCount + ' 次一位数乘法。'
+  });
+  return res;
+}
+
+/* ===== 生成全部步骤 ===== */
+function buildSteps(aStr, bStr) {
+  steps = [];
+  treeNodes = [];
+  mulCount = 0;
+  curNode = -1;
+  stackFrames = [];
+
+  var A = normNum(aStr);
+  var B = normNum(bStr);
+  if (A === '0' || B === '0') {
+    topA = A; topB = B;
+    topN = Math.max(A.length, B.length);
+    snap({
+      tag: 'init', line: null,
+      desc: '输入里含有 0，Karatsuba(' + A + ' , ' + B + ') 的结果就是 0，没有可演示的递归过程。'
+    });
+    return;
+  }
+  topA = A; topB = B;
+  topN = Math.max(A.length, B.length);
+
+  snap({
+    tag: 'init', line: null,
+    desc: '初始调用 KARATSUBA(' + A + ' , ' + B + ')：两个 ' + topN + ' 位十进制数相乘。' +
+      '朴素做法要 ' + (topN * topN) + ' 次一位数乘法；Karatsuba 靠一个代数恒等式把它压到约 ' +
+      Math.pow(3, Math.log(topN) / Math.LN2).toFixed(0) + ' 次（3^lg n）。'
+  });
+
+  var res = karatsuba(toDigits(A), toDigits(B), 0, -1,
+    rangeLabel('A', 0, topN), rangeLabel('B', 0, topN), false);
+
+  snap({
+    tag: 'finish', line: null, result: res,
+    desc: '全部完成：' + A + ' × ' + B + ' = <b>' + fromDigits(res) + '</b>。' +
+      '共 ' + steps.length + ' 步、消耗 ' + mulCount + ' 次一位数乘法' +
+      '（朴素同样规模需要 ' + (topN * topN) + ' 次，省下 ' + (topN * topN - mulCount) + ' 次）。'
+  });
+}
+
+/* ===== 渲染：数字分块视图 ===== */
+function digitCells(d, cut, hotFrom, hotTo, clsHi, clsLo) {
+  var h = '';
+  for (var i = 0; i < d.length; i++) {
+    var c = 'dc';
+    if (cut !== null && i < cut) { c += ' ' + (clsHi || 'hi'); }
+    else if (cut !== null) { c += ' ' + (clsLo || 'lo'); }
+    if (hotFrom !== null && i >= hotFrom && i < hotTo) { c += ' hot'; }
+    h += '<div class="' + c + '">' + d[i] + '</div>';
+    if (cut !== null && cut > 0 && i === cut - 1) { h += '<span class="dsep"></span>'; }
+  }
+  return h;
+}
+function renderBlocks(st) {
+  var host = $('blocks');
+  if (!st.A) {
+    host.innerHTML = '<span style="font-size:11.5px;color:#5f7699">（尚未开始）</span>';
+    $('blkHint').textContent = '—';
+    return;
+  }
+  var cut = st.A1 ? st.A1.length : null;
+  var html = '';
+  html += '<div class="numrow"><span class="numlbl">' + esc(laName(st)) + '</span><div class="dcells">' +
+    digitCells(st.A, cut, null, null) + '</div></div>';
+  html += '<div class="numrow"><span class="numlbl">' + esc(lbName(st)) + '</span><div class="dcells">' +
+    digitCells(st.B, cut, null, null) + '</div></div>';
+  if (st.sumA) {
+    html += '<div class="numrow"><span class="numlbl">A₁+A₂</span><div class="dcells">' +
+      digitCells(st.sumA, null, null, null, 'sum', 'sum') + '</div></div>';
+    html += '<div class="numrow"><span class="numlbl">B₁+B₂</span><div class="dcells">' +
+      digitCells(st.sumB, null, null, null, 'sum', 'sum') + '</div></div>';
+  }
+  if (st.result) {
+    html += '<div class="numrow"><span class="numlbl">结果</span><div class="dcells">' +
+      digitCells(st.result, null, null, null, 'z', 'z') + '</div></div>';
+  }
+  host.innerHTML = html;
+  if (st.node >= 0 && treeNodes[st.node]) {
+    $('blkHint').textContent = '当前结点：' + treeNodes[st.node].label + ' · n=' + st.A.length;
+  } else {
+    $('blkHint').textContent = 'n=' + st.A.length;
+  }
+}
+function laName(st) {
+  if (st.node >= 0 && treeNodes[st.node]) {
+    var lbl = treeNodes[st.node].label;
+    var k = lbl.indexOf(' × ');
+    if (k > 0) { return lbl.slice(0, k); }
+  }
+  return 'A';
+}
+function lbName(st) {
+  if (st.node >= 0 && treeNodes[st.node]) {
+    var lbl = treeNodes[st.node].label;
+    var k = lbl.indexOf(' × ');
+    if (k > 0) { return lbl.slice(k + 3); }
+  }
+  return 'B';
+}
+
+/* ===== 渲染：三个子问题卡片 ===== */
+function zcard(name, expr, state, value, extra) {
+  var cls = 'zcard';
+  var stlbl = '待算';
+  if (state === 'run') { cls += ' run'; stlbl = '进行中'; }
+  else if (state === 'done') { cls += ' done'; stlbl = '已算完'; }
+  var body = (value === null || value === undefined)
+    ? '<div class="zv empty">（尚未算出）</div>'
+    : '<div class="zv">' + esc(value) + '</div>';
+  var sub = extra ? '<div class="zsub">' + extra + '</div>' : '';
+  return '<div class="' + cls + '"><div class="zh"><span>' + name + '</span><span class="st">' + stlbl +
+    '</span></div><div class="ze">' + expr + '</div>' + body + sub + '</div>';
+}
+function renderZ(st) {
+  var host = $('zrow');
+  var s = st.zState || ['todo', 'todo', 'todo'];
+  var z0 = st.Z0 ? fromDigits(st.Z0) : null;
+  var z2 = st.Z2 ? fromDigits(st.Z2) : null;
+  var z1 = st.Z1 ? fromDigits(st.Z1) : null;
+  var extra = '';
+  if (st.Z1raw) {
+    extra = 'Z₁ = ' + esc(fromDigits(st.Z1raw)) +
+      (st.Z0 ? ' − ' + esc(fromDigits(st.Z0)) : '') +
+      (st.Z2 ? ' − ' + esc(fromDigits(st.Z2)) : '') +
+      (st.Z1 ? ' = ' + esc(fromDigits(st.Z1)) : '');
+  }
+  host.innerHTML =
+    zcard('Z₀', 'A₁ × B₁（高位 × 高位）', s[0], z0, '') +
+    zcard('Z₂', 'A₂ × B₂（低位 × 低位）', s[1], z2, '') +
+    zcard('Z₁', '(A₁+A₂) × (B₁+B₂) − Z₀ − Z₂', s[2], z1, extra);
+  if (st.node >= 0 && treeNodes[st.node]) {
+    $('zHint').textContent = '结点 ' + treeNodes[st.node].label;
+  } else {
+    $('zHint').textContent = '—';
+  }
+}
+
+/* ===== 渲染：递归树 ===== */
+function renderTree(st) {
+  var host = $('tree');
+  var nodes = st.tree || [];
+  if (!nodes.length) {
+    host.innerHTML = '<span style="font-size:11.5px;color:#5f7699">（递归尚未展开）</span>';
+    return;
+  }
+  var byDepth = [];
+  var i;
+  for (i = 0; i < nodes.length; i++) {
+    var d = nodes[i].depth;
+    if (!byDepth[d]) { byDepth[d] = []; }
+    byDepth[d].push(nodes[i]);
+  }
+  var html = '';
+  for (var dd = 0; dd < byDepth.length; dd++) {
+    var row = byDepth[dd];
+    if (!row) { continue; }
+    html += '<div class="trow"><span class="tlab">深度 ' + dd + '</span>';
+    var show = Math.min(row.length, 14);
+    for (var k = 0; k < show; k++) {
+      var t = row[k];
+      var cls = 'tnode';
+      if (t.id === st.node) { cls += ' cur'; }
+      else if (t.state === 'done') { cls += ' leaf'; }
+      html += '<span class="' + cls + '">' + esc(t.label) + ' <span class="cnt">n=' + t.size + '</span></span>';
+      if (k < show - 1) { html += '<span class="arrow">·</span>'; }
+    }
+    if (row.length > show) {
+      html += '<span class="tmore">… 共 ' + row.length + ' 个子问题</span>';
+    }
+    html += '</div>';
+  }
+  host.innerHTML = html;
+  if (st.node >= 0 && treeNodes[st.node]) {
+    $('treeHint').textContent = '当前：' + treeNodes[st.node].label;
+  } else {
+    $('treeHint').textContent = '共 ' + nodes.length + ' 个结点';
+  }
+}
+
+/* ===== 渲染：伪代码 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (Object.prototype.toString.call(line) === '[object Array]') ? line : [line];
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i;
+  for (i = 0; i < lines.length; i++) {
+    var on = false;
+    if (want) {
+      for (var w = 0; w < want.length; w++) {
+        if (lines[i].getAttribute('data-line') === want[w]) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：状态条 ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + esc(value) + '</b></span>';
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '位数 n', st.topN));
+  chips.push(pill('', '深度', st.depth));
+  chips.push(pill('ci', '已用一位数乘法', st.mulCount));
+  chips.push(pill('cj', '朴素需 n²', st.topN * st.topN));
+  chips.push(pill('cx', '理论 3^lg n', Math.pow(3, Math.log(st.topN) / Math.LN2).toFixed(0)));
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 渲染：调用栈 ===== */
+function renderStack(frames) {
+  var el = $('stack');
+  if (!frames || !frames.length) { el.innerHTML = '<span class="arrow">（空）</span>'; return; }
+  var html = '';
+  for (var i = 0; i < frames.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === frames.length - 1 ? ' top' : '') + '">' +
+      esc(frames[i].label) + '</span>';
+  }
+  el.innerHTML = html;
+}
+
+/* ===== 渲染：代价对照面板 ===== */
+function renderCost(st) {
+  var sizes = [4, 8, 16, 32];
+  var body = '';
+  var i;
+  for (i = 0; i < sizes.length; i++) {
+    var n = sizes[i];
+    var naive = n * n;
+    var kar = Math.pow(3, Math.log(n) / Math.LN2);
+    var rowCls = '';
+    if (n === st.topN) { rowCls = ' class="hi"'; }
+    body += '<tr' + rowCls + '><td>' + n + '</td><td>' + naive + '</td><td>' + kar.toFixed(0) +
+      '</td><td>' + (naive / kar).toFixed(2) + '×</td></tr>';
+  }
+  body += '<tr class="used"><td>本次实测</td><td>' + (st.topN * st.topN) + '</td><td>' +
+    st.mulCount + '</td><td>' + (st.mulCount ? ((st.topN * st.topN) / st.mulCount).toFixed(2) : '—') +
+    '×</td></tr>';
+  $('costBody').innerHTML = body;
+
+  var maxV = Math.max(st.topN * st.topN, st.mulCount, 1);
+  $('costS1').textContent = st.mulCount + ' 次';
+  $('costN1').textContent = (st.topN * st.topN) + ' 次';
+  $('costSbar').style.width = (st.mulCount / maxV * 100).toFixed(1) + '%';
+  $('costNbar').style.width = ((st.topN * st.topN) / maxV * 100).toFixed(1) + '%';
+
+  var theo = Math.pow(3, Math.log(st.topN) / Math.LN2);
+  $('costNote').innerHTML =
+    '递推式 T(n) = 3T(n/2) + O(n) ⇒ 主定理 ⇒ T(n) = O(n^lg3) ≈ O(n^<b>1.585</b>)。' +
+    '注意实测叶子数（' + st.mulCount + '）通常比理想的 3^lg ' + st.topN + ' = ' + theo.toFixed(0) +
+    ' 略多：十进制下 A₁+A₂ 常常多出一位，第三个子问题比另外两个大一位，' +
+    '递归树因此不是完全对称的三叉树 —— 但增长阶仍是 n^lg3。';
+}
+
+/* ===== 渲染：Strassen 类比面板 ===== */
+var ANA_ROWS = [
+  ['朴素矩阵乘法', '8', '8T(n/2)+Θ(n²)', 'Θ(n³)'],
+  ['Strassen', '7', '7T(n/2)+Θ(n²)', 'Θ(n^lg7) ≈ Θ(n^2.807)'],
+  ['朴素大整数', '4', '4T(n/2)+Θ(n)', 'Θ(n²)'],
+  ['Karatsuba', '3', '3T(n/2)+Θ(n)', 'Θ(n^lg3) ≈ Θ(n^1.585)']
+];
+function renderAna() {
+  var body = '';
+  for (var i = 0; i < ANA_ROWS.length; i++) {
+    var cls = '';
+    if (i === 3) { cls = ' class="good"'; }
+    else if (i === 1) { cls = ' class="used"'; }
+    body += '<tr' + cls + '><td>' + ANA_ROWS[i][0] + '</td><td>' + ANA_ROWS[i][1] +
+      '</td><td>' + ANA_ROWS[i][2] + '</td><td>' + ANA_ROWS[i][3] + '</td></tr>';
+  }
+  $('anaBody').innerHTML = body;
+}
+
+/* ===== 总渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBlocks(st);
+  renderZ(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTree(st);
+  renderStack(st.stack);
+  renderCost(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function randomNum(n) {
+  var s = String(1 + Math.floor(Math.random() * 9)), i;
+  for (i = 1; i < n; i++) { s += String(Math.floor(Math.random() * 10)); }
+  return s;
+}
+function applyDataset(aStr, bStr) {
+  pause();
+  buildSteps(aStr, bStr);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    if (!n || n < 1) { n = 8; }
+    var a = randomNum(n), b = randomNum(n);
+    $('inA').value = a;
+    $('inB').value = b;
+    applyDataset(a, b);
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+  $('sizeSel').addEventListener('change', regenerate);
+
+  $('btnApply').addEventListener('click', function () {
+    var a = $('inA').value, b = $('inB').value;
+    if (!normNum(a) || !normNum(b)) {
+      $('desc').innerHTML = '请输入两个非负十进制整数（只允许数字）。';
+      $('desc').className = 'desc t-pivot';
+      return;
+    }
+    applyDataset(a, b);
+  });
+
+  $('inA').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+  $('inB').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  renderAna();
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var KARATSUBA_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.KARATSUBA_API = KARATSUBA_API; }
+</script>
+</body>
+</html>

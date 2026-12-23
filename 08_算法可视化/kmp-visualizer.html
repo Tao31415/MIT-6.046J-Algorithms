@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KMP 字符串匹配 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:190px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .txtinput.off{opacity:.34;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .codegroup.off{display:none}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d6}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* ---------- 字符序列 ---------- */
+  .viewbox.off{display:none}
+  .seqbox{overflow-x:auto;padding:2px 0 8px}
+  .seqwrap{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .seqlabel{
+    position:sticky;left:0;z-index:3;flex:none;width:26px;text-align:center;
+    font-family:ui-monospace,monospace;font-size:11px;color:var(--dim);
+    background:#0f1829;border:1px solid #1c2a41;border-radius:6px;padding:2px 0;
+  }
+  .chrow{display:flex;gap:4px;width:max-content;flex:none;padding:2px 0}
+  .ch{
+    flex:none;width:30px;height:34px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:15px;font-weight:700;
+    background:#101c30;border:1px solid #1e2e49;color:#b9ccea;
+    transition:background .18s,color .18s,box-shadow .18s,border-color .18s;
+  }
+  .ch.idx{height:19px;font-size:10px;font-weight:400;color:#4a6284;background:transparent;border-color:transparent}
+  .ch.pv{height:25px;font-size:12px;background:#0d1626;color:#8fa6c6;border-color:#18243a}
+  .ch.pv.cur{background:#12283d;color:#c8f0ff;border-color:#2c6b8a}
+  .ch.pv.fb{background:#2a2008;color:#ffd76a;border-color:#6b5113}
+  .ch.spacer{background:transparent;border-color:transparent;box-shadow:none}
+  .ch.part{background:#132740;color:#8fb6d8;border-color:#1d3557}
+  .ch.cur{box-shadow:0 0 0 2px rgba(56,189,248,.9),0 0 15px rgba(56,189,248,.35);border-color:#38bdf8}
+  .ch.pfx{background:#0e2b28;color:#63dcc2;border-color:#1d5f57}
+  .ch.sfx{background:#2a2008;color:#ffd76a;border-color:#6b5113}
+  .ch.both{background:linear-gradient(135deg,#0e2b28,#2a2008);color:#d7f3e6;border-color:#7a6a2a}
+  .ch.hit{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#fbbf24}
+  .ch.ok{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#2dd4bf}
+  .ch.bad{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710;border-color:#fb7185}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap,.desc.t-back{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>KMP 字符串匹配 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 4 部分 · <b>第 32 章 String Matching</b> · 前缀函数（failure function）与 KMP 匹配，每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：暂无专篇，参见 CLRS §32 String Matching（目录见 <a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a>）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">视图</span>
+    <select id="viewSel">
+      <option value="matcher" selected>KMP-MATCHER(T, P)</option>
+      <option value="prefix">COMPUTE-PREFIX-FUNCTION(P)</option>
+    </select>
+    <span class="lbl">文本 T</span>
+    <input class="txtinput" id="textInput" value="ABABCABABABABCABAB" placeholder="文本串 T">
+    <span class="lbl">模式 P</span>
+    <input class="txtinput" id="patInput" value="ABABCABAB" placeholder="模式串 P">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="codegroup" data-view="matcher">
+        <div class="blk" data-blk="km">
+          <div class="fn">KMP-MATCHER(T, P) <span>← 匹配</span></div>
+          <div class="ln" data-line="km1"><span class="no">1</span><span>n ← |T|, m ← |P|</span></div>
+          <div class="ln" data-line="km2"><span class="no">2</span><span>π ← COMPUTE-PREFIX-FUNCTION(P)   // 预处理失败函数</span></div>
+          <div class="ln" data-line="km3"><span class="no">3</span><span>matches ← ∅</span></div>
+          <div class="ln" data-line="km4"><span class="no">4</span><span>q ← 0                          // q：已匹配的模式串前缀长度</span></div>
+          <div class="ln" data-line="km5"><span class="no">5</span><span>for i ← 0 to n − 1</span></div>
+          <div class="ln" data-line="km6"><span class="no">6</span><span>    matched ← false</span></div>
+          <div class="ln" data-line="km7"><span class="no">7</span><span>    while q &gt; 0</span></div>
+          <div class="ln" data-line="km8"><span class="no">8</span><span>        eq ← (T[i] = P[q])        // 比较一次，计入比较次数</span></div>
+          <div class="ln" data-line="km9"><span class="no">9</span><span>        if eq  break</span></div>
+          <div class="ln" data-line="km10"><span class="no">10</span><span>        chain ← chain ∪ {q}       // 记下这次失配</span></div>
+          <div class="ln" data-line="km11"><span class="no">11</span><span>        q ← π[q − 1]              // 失配回退（注意是 q−1）</span></div>
+          <div class="ln" data-line="km12"><span class="no">12</span><span>    if ¬matched                  // q 已退到 0，补一次比较</span></div>
+          <div class="ln" data-line="km13"><span class="no">13</span><span>        eq ← (T[i] = P[q])</span></div>
+          <div class="ln" data-line="km14"><span class="no">14</span><span>        if eq  q ← q + 1</span></div>
+          <div class="ln" data-line="km15"><span class="no">15</span><span>    if q = m</span></div>
+          <div class="ln" data-line="km16"><span class="no">16</span><span>        matches ← matches ∪ {i − m + 1}</span></div>
+          <div class="ln" data-line="km17"><span class="no">17</span><span>        q ← π[q − 1]              // 保留重叠匹配</span></div>
+          <div class="ln" data-line="km18"><span class="no">18</span><span>return matches</span></div>
+        </div>
+        <div class="code-note">
+          <b>为什么快</b>：失配时 <b>q ← π[q − 1]</b>，直接跳到「还可能是前后缀」的最长长度，
+          已经比过的文本字符不必重比 —— 每个文本字符最多被考察两次。<br>
+          <b>计数口径</b>：每一对 (T[i], P[q]) 只统计一次比较；朴素暴力按「每个对齐位置逐字符比满」记账。
+        </div>
+      </div>
+
+      <div class="codegroup off" data-view="prefix">
+        <div class="blk" data-blk="pf">
+          <div class="fn">COMPUTE-PREFIX-FUNCTION(P) <span>← 前缀函数 / failure function</span></div>
+          <div class="ln" data-line="pf1"><span class="no">1</span><span>m ← |P|</span></div>
+          <div class="ln" data-line="pf2"><span class="no">2</span><span>π[0..m−1] ← 全 0</span></div>
+          <div class="ln" data-line="pf3"><span class="no">3</span><span>k ← 0                          // k：当前已匹配的前缀长度</span></div>
+          <div class="ln" data-line="pf4"><span class="no">4</span><span>for q ← 1 to m − 1</span></div>
+          <div class="ln" data-line="pf5"><span class="no">5</span><span>    while k &gt; 0</span></div>
+          <div class="ln" data-line="pf6"><span class="no">6</span><span>        eq ← (P[q] = P[k])        // 比较一次</span></div>
+          <div class="ln" data-line="pf7"><span class="no">7</span><span>        if eq  break</span></div>
+          <div class="ln" data-line="pf8"><span class="no">8</span><span>        k ← π[k − 1]               // 失配回退</span></div>
+          <div class="ln" data-line="pf9"><span class="no">9</span><span>    if ¬matched                  // k 已退到 0，补一次比较</span></div>
+          <div class="ln" data-line="pf10"><span class="no">10</span><span>        eq ← (P[q] = P[k])</span></div>
+          <div class="ln" data-line="pf11"><span class="no">11</span><span>        if eq  k ← k + 1</span></div>
+          <div class="ln" data-line="pf12"><span class="no">12</span><span>    π[q] ← k</span></div>
+          <div class="ln" data-line="pf13"><span class="no">13</span><span>return π</span></div>
+        </div>
+        <div class="code-note">
+          π[i] = P[0..i] 的<b>最长真前缀</b>且同时是<b>后缀</b>的长度。
+          「真前缀」≠ 整个 P[0..i]，所以 π[i] ≤ i。<br>
+          已匹配 k 个字符时，可用的候选前后缀长度是 <b>π[k − 1]</b>（不是 π[k]）。
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <!-- 前缀函数视图 -->
+      <div class="viewbox off" id="viewPrefix">
+        <div class="seqbox">
+          <div class="seqwrap"><span class="seqlabel">i</span><div class="chrow" id="pfIndexRow"></div></div>
+          <div class="seqwrap"><span class="seqlabel">P</span><div class="chrow" id="pfPatRow"></div></div>
+          <div class="seqwrap"><span class="seqlabel">π</span><div class="chrow" id="pfPiRow"></div></div>
+        </div>
+        <div class="stackrow">
+          <span>回退轨迹</span>
+          <span id="pfChain"></span>
+        </div>
+      </div>
+
+      <!-- 匹配视图 -->
+      <div class="viewbox" id="viewMatcher">
+        <div class="seqbox">
+          <div class="seqwrap"><span class="seqlabel">i</span><div class="chrow" id="kmIndexRow"></div></div>
+          <div class="seqwrap"><span class="seqlabel">T</span><div class="chrow" id="kmTextRow"></div></div>
+          <div class="seqwrap"><span class="seqlabel">P</span><div class="chrow" id="kmPatRow"></div></div>
+          <div class="seqwrap"><span class="seqlabel">π</span><div class="chrow" id="kmPiRow"></div></div>
+        </div>
+        <div class="stackrow">
+          <span>回退轨迹</span>
+          <span id="kmChain"></span>
+        </div>
+        <div class="stackrow">
+          <span>匹配位置</span>
+          <span class="chips" id="matchList" style="margin-top:0"></span>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前比较位置</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>比较成功</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>比较失败（失配）</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>已确认的匹配 / 相等的后缀</span>
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>相等的前缀 / 已匹配部分</span>
+        <span class="lg"><i class="dot" style="background:#25344a"></i>π 数组</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var MODE = 'matcher';    /* 'matcher' | 'prefix' */
+var TEXT = '';           /* 当前文本串 T */
+var PAT = '';            /* 当前模式串 P */
+var PI = [];             /* 当前 π 数组（快照时会被复制） */
+var MATCHES = [];        /* 已找到的匹配位置 */
+var MATCH_CNT = 0;       /* KMP 比较次数 */
+var NAIVE_CNT = 0;       /* 朴素暴力对齐的比较次数 */
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    mode: MODE,
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    pat: PAT,
+    text: TEXT,
+    pi: PI.slice(),
+    q: (o.q === undefined) ? null : o.q,
+    k: (o.k === undefined) ? null : o.k,
+    pfx: (o.pfx || []).slice(),
+    sfx: (o.sfx || []).slice(),
+    offset: (o.offset === undefined) ? null : o.offset,
+    i: (o.i === undefined) ? null : o.i,
+    j: (o.j === undefined) ? null : o.j,
+    chain: (o.chain || []).slice(),
+    matches: (o.matches || MATCHES).slice(),
+    cmp: (o.cmp === undefined) ? MATCH_CNT : o.cmp,
+    naive: NAIVE_CNT,
+    cmpOk: (o.cmpOk === undefined) ? null : o.cmpOk,
+    found: (o.found === undefined) ? null : o.found,
+    fbAt: (o.fbAt === undefined) ? null : o.fbAt
+  });
+}
+
+/* ===== π 数组（纯函数，供匹配器与测试使用） ===== */
+function computePrefix(P) {
+  var m = P.length;
+  var pi = [];
+  var q, k;
+  for (q = 0; q < m; q++) { pi[q] = 0; }
+  k = 0;
+  for (q = 1; q < m; q++) {
+    while (k > 0 && P.charAt(q) !== P.charAt(k)) { k = pi[k - 1]; }
+    if (P.charAt(q) === P.charAt(k)) { k = k + 1; }
+    pi[q] = k;
+  }
+  return pi;
+}
+
+/* ===== 朴素暴力对齐：逐字符比满，不提前退出；同时找出全部出现位置 ===== */
+function naiveScan(T, P) {
+  var n = T.length, m = P.length;
+  var count = 0, matches = [];
+  var i, j;
+  if (m === 0) { return { count: 0, matches: matches }; }
+  for (i = 0; i < n; i++) {
+    var len = Math.min(m, n - i);
+    var same = true;
+    for (j = 0; j < len; j++) {
+      count++;
+      if (T.charAt(i + j) !== P.charAt(j)) { same = false; }
+    }
+    if (same && len === m) { matches.push(i); }
+  }
+  return { count: count, matches: matches };
+}
+
+/* ===== 仪器化的 COMPUTE-PREFIX-FUNCTION ===== */
+function buildPrefixSteps(P) {
+  var m = P.length;
+  var q, k, p;
+  var chain = [];
+
+  PI = [];
+  for (q = 0; q < m; q++) { PI[q] = 0; }
+  MATCHES = [];
+  MATCH_CNT = 0;
+  NAIVE_CNT = 0;
+
+  if (m === 0) {
+    snap({ line: 'pf2', tag: 'init', desc: '模式串 P 为空：请在工具栏里输入一个非空模式串。' });
+    return;
+  }
+
+  snap({
+    line: 'pf2', tag: 'init',
+    desc: 'COMPUTE-PREFIX-FUNCTION(P)：π[i] 是 P[0..i] 的最长真前缀且同时是后缀的长度。先把 π[0..' + (m - 1) + '] 全部置 0。'
+  });
+  k = 0;
+  snap({
+    line: 'pf3', tag: 'init', k: k,
+    desc: 'k ← 0：k 表示当前已经匹配上的前缀长度（上一轮得到的 π[q−1]），每一轮都靠它来延长或回退。'
+  });
+
+  for (q = 1; q < m; q++) {
+    chain = [];
+    snap({
+      line: 'pf4', tag: 'call', q: q, k: k, chain: chain,
+      desc: '第 ' + q + ' 轮：计算 π[' + q + ']，即 P[0..' + q + ']（“' + P.substring(0, q + 1) + '”）的最长真前后缀长度。'
+    });
+
+    var matched = false;
+    while (k > 0) {
+      var eq = (P.charAt(q) === P.charAt(k));
+      snap({
+        line: 'pf6', tag: 'compare', q: q, k: k, cmpOk: eq, chain: chain,
+        desc: '比较 P[' + q + '] = ' + P.charAt(q) + ' 与 P[' + k + '] = ' + P.charAt(k) + '：' +
+          (eq ? '相同，说明 P[0..' + k + '] 还能再延长一位。' : '不同，当前候选前后缀作废，必须回退。')
+      });
+      if (eq) { matched = true; break; }
+      chain.push(k);
+      k = PI[k - 1];
+      snap({
+        line: 'pf8', tag: 'back', q: q, k: k, chain: chain,
+        desc: '失配 → k ← π[k − 1]：k 从 ' + chain[chain.length - 1] + ' 退到 ' + k +
+          (k > 0 ? '，改用更短的前后缀 P[0..' + (k - 1) + '] 继续试。' :
+                   '，说明 P[0..' + q + '] 没有非空真前后缀。')
+      });
+    }
+    if (!matched) {
+      var eq2 = (P.charAt(q) === P.charAt(k));
+      snap({
+        line: 'pf10', tag: 'compare', q: q, k: k, cmpOk: eq2, chain: chain,
+        desc: 'k 已退到 0，最后比较 P[' + q + '] = ' + P.charAt(q) + ' 与 P[0] = ' + P.charAt(0) + '：' +
+          (eq2 ? '相同，前缀可以延长到 1。' : '不同，P[0..' + q + '] 没有非空真前后缀，π[' + q + '] = 0。')
+      });
+      if (eq2) { matched = true; }
+    }
+    if (matched) {
+      k = k + 1;
+      snap({
+        line: 'pf11', tag: 'inc', q: q, k: k, chain: chain,
+        desc: 'k ← k + 1 = ' + k + '：P[0..' + (k - 1) + '] 同时是 P[0..' + q + '] 的前缀和后缀。'
+      });
+    }
+
+    PI[q] = k;
+    var pfx = [], sfx = [];
+    if (k > 0) {
+      for (p = 0; p < k; p++) { pfx.push(p); }
+      for (p = q - k + 1; p <= q; p++) { sfx.push(p); }
+    }
+    snap({
+      line: 'pf12', tag: 'place', q: q, k: k, pfx: pfx, sfx: sfx, chain: chain,
+      desc: 'π[' + q + '] ← ' + k + (k > 0 ?
+        '：青色是相等的前缀 P[0..' + (k - 1) + ']，黄色是相等的后缀 P[' + (q - k + 1) + '..' + q + ']，两段字符完全一样。' :
+        '：这一段没有非空真前后缀。')
+    });
+  }
+
+  snap({
+    line: 'pf13', tag: 'finish',
+    desc: 'π 数组计算完毕：[' + PI.join(', ') + ']。KMP 匹配一旦失配，就用它把 q 直接退到 π[q − 1]，不必从头重比。'
+  });
+}
+
+/* ===== 仪器化的 KMP-MATCHER ===== */
+function buildMatcherSteps(T, P) {
+  var n = T.length, m = P.length;
+  var pi = computePrefix(P);
+  var naive = naiveScan(T, P);
+  var i, q, chain;
+
+  PI = pi.slice();
+  NAIVE_CNT = naive.count;
+  MATCHES = [];
+  MATCH_CNT = 0;
+
+  if (m === 0) {
+    snap({ line: 'km1', tag: 'init', desc: '模式串 P 为空，没有可匹配的内容。请在工具栏里输入一个非空模式串。' });
+    return;
+  }
+  if (n === 0) {
+    snap({ line: 'km1', tag: 'init', desc: '文本串 T 为空，没有任何字符可以比较。请在工具栏里输入文本。' });
+    return;
+  }
+
+  snap({
+    line: ['km1', 'km2', 'km3', 'km4'], tag: 'init',
+    desc: 'KMP-MATCHER(T, P)：n = ' + n + '，m = ' + m + '。先用 COMPUTE-PREFIX-FUNCTION(P) 算出失败函数 π = [' +
+      pi.join(', ') + ']，再令 q ← 0（已匹配的模式串前缀长度为 0）。'
+  });
+
+  q = 0;
+  for (i = 0; i < n; i++) {
+    chain = [];
+    snap({
+      line: 'km5', tag: 'call', i: i, j: q, offset: i - q, chain: chain,
+      desc: '第 ' + (i + 1) + ' 个文本字符：i = ' + i + '，T[' + i + '] = ' + T.charAt(i) +
+        '，此时 j = ' + q + '（已匹配 ' + q + ' 个模式串字符，模式串对齐在文本的 ' + (i - q) + ' 号位）。'
+    });
+
+    var matched = false;
+    while (q > 0) {
+      MATCH_CNT++;
+      var eq = (T.charAt(i) === P.charAt(q));
+      snap({
+        line: 'km8', tag: 'compare', i: i, j: q, offset: i - q, chain: chain, cmpOk: eq,
+        desc: '比较 T[' + i + '] = ' + T.charAt(i) + ' 与 P[' + q + '] = ' + P.charAt(q) + '：' +
+          (eq ? '相同，j 保持，继续比下一个字符。' : '不同，必须回退。')
+      });
+      if (eq) { matched = true; break; }
+      chain.push(q);
+      q = pi[q - 1];
+      snap({
+        line: 'km11', tag: 'back', i: i, j: q, offset: i - q, chain: chain, fbAt: q,
+        desc: '失配 → j ← π[j − 1]：j 从 ' + chain[chain.length - 1] + ' 退到 ' + q +
+          '（π[' + (chain[chain.length - 1] - 1) + '] = ' + pi[chain[chain.length - 1] - 1] +
+          '）。模式串右移 ' + (chain[chain.length - 1] - q) + ' 位，已经比过的文本字符不用重比。'
+      });
+    }
+    if (!matched) {
+      MATCH_CNT++;
+      var eq2 = (T.charAt(i) === P.charAt(q));
+      snap({
+        line: 'km13', tag: 'compare', i: i, j: q, offset: i - q, chain: chain, cmpOk: eq2,
+        desc: 'j 已退到 0，最后比较 T[' + i + '] = ' + T.charAt(i) + ' 与 P[0] = ' + P.charAt(0) + '：' +
+          (eq2 ? '相同。' : '不同，j 保持 0。')
+      });
+      if (eq2) { matched = true; }
+    }
+    if (matched) {
+      q = q + 1;
+      snap({
+        line: 'km14', tag: 'inc', i: i, j: q, offset: i - q, chain: chain,
+        desc: '匹配成功：j ← j + 1 = ' + q + '，说明模式串前 ' + q + ' 个字符已经与文本对齐。'
+      });
+    }
+    if (q === m) {
+      MATCHES.push(i - m + 1);
+      snap({
+        line: 'km16', tag: 'place', i: i, j: q, offset: i - q, chain: chain, found: i - m + 1,
+        desc: 'j = m = ' + m + '：找到一处完整匹配，起点是 i − m + 1 = ' + (i - m + 1) +
+          '，对应 T[' + (i - m + 1) + '..' + i + '] = “' + T.substr(i - m + 1, m) + '”。'
+      });
+      q = pi[q - 1];
+      snap({
+        line: 'km17', tag: 'back', i: i, j: q, offset: i - q, chain: chain,
+        desc: 'j ← π[j − 1] = ' + q + '：保留可重叠的匹配（例如 P = "aa"、T = "aaa" 有两处匹配），继续找下一处。'
+      });
+    }
+  }
+
+  snap({
+    line: 'km18', tag: 'finish',
+    desc: '扫描结束：共找到 ' + MATCHES.length + ' 处匹配。KMP 用了 ' + MATCH_CNT +
+      ' 次字符比较；同样的输入，朴素暴力对齐需要 ' + NAIVE_CNT + ' 次。'
+  });
+}
+
+/* ===== 构建入口（外部测试可直接调用） ===== */
+function normalizeMode(mode) {
+  return (mode === 'prefix') ? 'prefix' : 'matcher';
+}
+
+function buildSteps(mode, text, pattern) {
+  MODE = normalizeMode(mode);
+  steps = [];
+  TEXT = (text === undefined || text === null) ? '' : String(text);
+  PAT = (pattern === undefined || pattern === null) ? '' : String(pattern);
+  if (MODE === 'prefix') {
+    buildPrefixSteps(PAT);
+  } else {
+    buildMatcherSteps(TEXT, PAT);
+  }
+  return steps;
+}
+
+/* ===== 独立取用接口 ===== */
+function getMatchesImpl(T, P) {
+  var n = T.length, m = P.length;
+  if (m === 0 || n === 0) { return []; }
+  var pi = computePrefix(P);
+  var res = [], q = 0, i;
+  for (i = 0; i < n; i++) {
+    while (q > 0 && T.charAt(i) !== P.charAt(q)) { q = pi[q - 1]; }
+    if (T.charAt(i) === P.charAt(q)) { q = q + 1; }
+    if (q === m) { res.push(i - m + 1); q = pi[q - 1]; }
+  }
+  return res;
+}
+
+/* ===== 渲染 ===== */
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+
+function mkCh(text, cls) {
+  var c = document.createElement('div');
+  c.className = 'ch' + (cls ? ' ' + cls : '');
+  c.textContent = text;
+  return c;
+}
+
+function addChip(host, cls, label, value) {
+  var c = document.createElement('span');
+  c.className = 'chip' + (cls ? ' ' + cls : '');
+  var l = document.createElement('span');
+  l.textContent = label + ' = ';
+  var b = document.createElement('b');
+  b.textContent = value;
+  c.appendChild(l);
+  c.appendChild(b);
+  host.appendChild(c);
+}
+
+function renderPrefixView(st) {
+  var m = st.pat.length;
+  var idxRow = $('pfIndexRow'), patRow = $('pfPatRow'), piRow = $('pfPiRow');
+  clearChildren(idxRow); clearChildren(patRow); clearChildren(piRow);
+  var q;
+  for (q = 0; q < m; q++) {
+    idxRow.appendChild(mkCh(String(q), 'idx'));
+
+    var inPfx = st.pfx.indexOf(q) >= 0;
+    var inSfx = st.sfx.indexOf(q) >= 0;
+    var cls = '';
+    if (inPfx && inSfx) { cls += ' both'; }
+    else if (inPfx) { cls += ' pfx'; }
+    else if (inSfx) { cls += ' sfx'; }
+    if (st.k !== null && q === st.k && st.cmpOk !== null) { cls += st.cmpOk ? ' ok' : ' bad'; }
+    if (st.q !== null && q === st.q) { cls += ' cur'; }
+    patRow.appendChild(mkCh(st.pat.charAt(q), cls));
+
+    var pv = '';
+    if (st.pi && st.pi[q] !== undefined && st.pi[q] !== null) { pv = String(st.pi[q]); }
+    var pc = 'pv';
+    if (st.q !== null && q === st.q) { pc += ' cur'; }
+    if (st.fbAt !== null && q === st.fbAt) { pc += ' fb'; }
+    piRow.appendChild(mkCh(pv === '' ? '·' : pv, pc));
+  }
+}
+
+function renderMatcherView(st) {
+  var n = st.text.length, m = st.pat.length;
+  var idxRow = $('kmIndexRow'), txtRow = $('kmTextRow');
+  var patRow = $('kmPatRow'), piRow = $('kmPiRow');
+  clearChildren(idxRow); clearChildren(txtRow); clearChildren(patRow); clearChildren(piRow);
+
+  var x, mi;
+  for (x = 0; x < n; x++) { idxRow.appendChild(mkCh(String(x), 'idx')); }
+
+  for (x = 0; x < n; x++) {
+    var cls = '';
+    for (mi = 0; mi < st.matches.length; mi++) {
+      if (x >= st.matches[mi] && x < st.matches[mi] + m) { cls += ' hit'; break; }
+    }
+    if (st.i !== null && x === st.i) { cls += ' cur'; }
+    if (st.cmpOk !== null && st.i !== null && x === st.i) { cls += st.cmpOk ? ' ok' : ' bad'; }
+    txtRow.appendChild(mkCh(st.text.charAt(x), cls));
+  }
+
+  var off = (st.offset === null || st.offset === undefined) ? 0 : st.offset;
+  if (off < 0) { off = 0; }
+  for (x = 0; x < off; x++) { patRow.appendChild(mkCh('', 'spacer')); }
+  for (x = 0; x < m; x++) {
+    var c2 = '';
+    if (st.j !== null && x < st.j) { c2 += ' part'; }
+    if (st.j !== null && x === st.j) { c2 += ' cur'; }
+    if (st.cmpOk !== null && st.j !== null && x === st.j) { c2 += st.cmpOk ? ' ok' : ' bad'; }
+    patRow.appendChild(mkCh(st.pat.charAt(x), c2));
+  }
+
+  for (x = 0; x < off; x++) { piRow.appendChild(mkCh('', 'spacer')); }
+  for (x = 0; x < m; x++) {
+    var pc = 'pv';
+    if (st.j !== null && x === st.j) { pc += ' cur'; }
+    if (st.fbAt !== null && x === st.fbAt) { pc += ' fb'; }
+    var v = (st.pi && st.pi[x] !== undefined && st.pi[x] !== null) ? String(st.pi[x]) : '·';
+    piRow.appendChild(mkCh(v, pc));
+  }
+}
+
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+function renderChain(host, st, label) {
+  clearChildren(host);
+  if (!st.chain.length) {
+    var e = document.createElement('span');
+    e.className = 'arrow';
+    e.textContent = '（暂无回退）';
+    host.appendChild(e);
+    return;
+  }
+  var i;
+  for (i = 0; i < st.chain.length; i++) {
+    if (i > 0) {
+      var a = document.createElement('span');
+      a.className = 'arrow';
+      a.textContent = '→';
+      host.appendChild(a);
+    }
+    var f = document.createElement('span');
+    f.className = 'fr';
+    f.textContent = label + ' = ' + st.chain[i];
+    host.appendChild(f);
+  }
+  var last = document.createElement('span');
+  last.className = 'fr top';
+  last.textContent = label + ' = ' + (st.j === null ? (st.k === null ? '?' : st.k) : st.j);
+  host.appendChild(last);
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = $('chips');
+  clearChildren(chips);
+  if (st.mode === 'prefix') {
+    addChip(chips, '', 'q', st.q === null ? '—' : String(st.q));
+    addChip(chips, 'ci', 'k', st.k === null ? '—' : String(st.k));
+    var pv = (st.q !== null && st.pi[st.q] !== undefined && st.pi[st.q] !== null) ? String(st.pi[st.q]) : '—';
+    addChip(chips, 'cx', 'π[q]', pv);
+  } else {
+    addChip(chips, 'ci', 'i', st.i === null ? '—' : String(st.i));
+    addChip(chips, 'cj', 'j', st.j === null ? '—' : String(st.j));
+    var fb = (st.j !== null && st.j > 0 && st.pi[st.j - 1] !== undefined && st.pi[st.j - 1] !== null) ? String(st.pi[st.j - 1]) : '—';
+    addChip(chips, 'cx', 'π[j−1]', fb);
+    addChip(chips, '', 'KMP 比较次数', String(st.cmp));
+    addChip(chips, '', '朴素 比较次数', String(st.naive));
+    addChip(chips, '', '已匹配', String(st.matches.length) + ' 处');
+  }
+
+  var list = $('matchList');
+  clearChildren(list);
+  if (st.mode === 'matcher') {
+    if (!st.matches.length) {
+      var none = document.createElement('span');
+      none.className = 'chip';
+      none.textContent = '（暂无匹配）';
+      list.appendChild(none);
+    } else {
+      var k;
+      for (k = 0; k < st.matches.length; k++) {
+        addChip(list, 'cx', '起点', String(st.matches[k]));
+      }
+    }
+  }
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  if (st.mode === 'prefix') {
+    renderPrefixView(st);
+    renderChain($('pfChain'), st, 'k');
+  } else {
+    renderMatcherView(st);
+    renderChain($('kmChain'), st, 'j');
+  }
+  renderCode(st.line);
+  renderStatus(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 视图切换与数据装载 ===== */
+function syncView() {
+  var isPrefix = (MODE === 'prefix');
+  var mv = $('viewMatcher'), pv = $('viewPrefix');
+  if (mv) { mv.className = isPrefix ? 'viewbox off' : 'viewbox'; }
+  if (pv) { pv.className = isPrefix ? 'viewbox' : 'viewbox off'; }
+  var groups = document.querySelectorAll('.codegroup');
+  var i;
+  for (i = 0; i < groups.length; i++) {
+    var v = groups[i].getAttribute('data-view');
+    groups[i].classList.toggle('off', (v !== MODE));
+  }
+  $('textInput').classList.toggle('off', isPrefix);
+}
+
+function randomDataset() {
+  var alpha = 'abc';
+  var tl = 10 + Math.floor(Math.random() * 9);
+  var pl = 3 + Math.floor(Math.random() * 4);
+  var t = '', p = '';
+  var i;
+  for (i = 0; i < tl; i++) { t += alpha.charAt(Math.floor(Math.random() * alpha.length)); }
+  for (i = 0; i < pl; i++) { p += alpha.charAt(Math.floor(Math.random() * alpha.length)); }
+  $('textInput').value = t;
+  $('patInput').value = p;
+}
+
+function reload() {
+  pause();
+  var t = $('textInput').value || '';
+  var p = $('patInput').value || '';
+  buildSteps(MODE, t, p);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  syncView();
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('viewSel').addEventListener('change', function () {
+    MODE = $('viewSel').value;
+    reload();
+  });
+
+  $('btnApply').addEventListener('click', reload);
+  $('btnRand').addEventListener('click', function () {
+    randomDataset();
+    reload();
+  });
+
+  $('textInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { reload(); }
+  });
+  $('patInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { reload(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var KMP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getPrefixFunction: function (pattern) {
+    return computePrefix(pattern === undefined ? PAT : String(pattern));
+  },
+  getMatches: function (text, pattern) {
+    return getMatchesImpl(text === undefined ? TEXT : String(text),
+                          pattern === undefined ? PAT : String(pattern));
+  },
+  getMode: function () { return MODE; },
+  getCompareCount: function () { return MATCH_CNT; },
+  getNaiveCount: function () { return NAIVE_CNT; },
+  /* 供外部测试检查 DOM 高亮状态 */
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render,
+  getCur: function () { return cur; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.KMP_API = KMP_API; }
+</script>
+</body>
+</html>

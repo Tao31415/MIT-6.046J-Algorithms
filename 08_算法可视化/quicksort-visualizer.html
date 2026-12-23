@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速排序 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .bars{position:relative;height:298px;display:flex;gap:6px;align-items:stretch;padding-top:18px;margin-bottom:6px}
+  .cell{position:relative;flex:1 1 0;min-width:8px}
+  .markers{position:absolute;top:-16px;left:-2px;right:-2px;display:flex;justify-content:space-between;pointer-events:none}
+  .mk{font-size:10px;font-weight:800;opacity:0;transition:opacity .15s;line-height:1}
+  .mk-i{color:#5eead4}
+  .mk-j{color:#fda4af}
+  .mk.on{opacity:1}
+  .bar{
+    position:absolute;bottom:0;left:0;right:0;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:4px;border-radius:7px 7px 3px 3px;
+    transition:height .32s cubic-bezier(.4,0,.2,1),background .22s,box-shadow .22s;
+    font-weight:700;overflow:hidden;
+  }
+  .bar .val{font-size:11px;font-variant-numeric:tabular-nums;line-height:1}
+  .cell.is-j .bar{outline:2px solid rgba(255,255,255,.5);outline-offset:1px}
+  .c-pending{background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5}
+  .c-left{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f}
+  .c-right{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710}
+  .c-pivot{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 2px rgba(251,191,36,.35),0 10px 22px -12px rgba(251,191,36,.7)}
+  .c-placed{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2}
+  .c-outside{background:linear-gradient(180deg,#25344a,#1a2435);color:#5d7492}
+
+  .idx-row{display:flex;gap:6px;margin-bottom:10px}
+  .idx{flex:1 1 0;min-width:8px;text-align:center;font-size:10px;color:#5f7699;font-family:ui-monospace,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .bars{height:250px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>快速排序 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 7 章 · <b>Lomuto 划分</b> · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/09_快速排序.md"><code>07_算法专题笔记/09_快速排序.md</code></a>（CLRS 第 3 版 第 7 章全章 · 讲义 L04 Quicksort-and-Randomized-Algorithms）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">长度</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8">8</option>
+      <option value="10">10</option>
+      <option value="12" selected>12</option>
+      <option value="16">16</option>
+      <option value="20">20</option>
+    </select>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="random" selected>随机排列</option>
+      <option value="nearly">接近有序</option>
+      <option value="sorted">已排序（最坏）</option>
+      <option value="reverse">逆序（最坏）</option>
+      <option value="equal">全部相等（最坏）</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <input class="txtinput" id="customInput" placeholder="自定义：5,3,8,1,9（最多 20 个）">
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="qs">
+        <div class="fn">QUICKSORT(A, p, r)</div>
+        <div class="ln" data-line="qs1"><span class="no">1</span><span>if p &lt; r</span></div>
+        <div class="ln" data-line="qs2"><span class="no">2</span><span>    q = PARTITION(A, p, r)</span></div>
+        <div class="ln" data-line="qs3"><span class="no">3</span><span>    QUICKSORT(A, p, q − 1)</span></div>
+        <div class="ln" data-line="qs4"><span class="no">4</span><span>    QUICKSORT(A, q + 1, r)</span></div>
+        <div class="ln" data-line="qs5"><span class="no">5</span><span>    return</span></div>
+      </div>
+      <div class="blk" data-blk="pt">
+        <div class="fn">PARTITION(A, p, r) <span>← Lomuto</span></div>
+        <div class="ln" data-line="pt1"><span class="no">1</span><span>x = A[r]</span></div>
+        <div class="ln" data-line="pt2"><span class="no">2</span><span>i = p − 1</span></div>
+        <div class="ln" data-line="pt3"><span class="no">3</span><span>for j = p to r − 1</span></div>
+        <div class="ln" data-line="pt4"><span class="no">4</span><span>    if A[j] ≤ x</span></div>
+        <div class="ln" data-line="pt5"><span class="no">5</span><span>        i = i + 1</span></div>
+        <div class="ln" data-line="pt6"><span class="no">6</span><span>        exchange A[i] with A[j]</span></div>
+        <div class="ln" data-line="pt7"><span class="no">7</span><span>exchange A[i + 1] with A[r]</span></div>
+        <div class="ln" data-line="pt8"><span class="no">8</span><span>return i + 1</span></div>
+      </div>
+      <div class="code-note">
+        循环不变式：<br>
+        · A[p..i] 全部 ≤ x<br>
+        · A[i+1..j-1] 全部 &gt; x<br>
+        · A[j..r] 尚未检查，A[r] = x
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="bars" id="bars"></div>
+      <div class="idx-row" id="idxRow"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>pivot（基准 x）</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>≤ x 区</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>&gt; x 区</span>
+        <span class="lg"><i class="dot" style="background:#33445c"></i>未检查</span>
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>已归位</span>
+        <span class="lg"><i class="dot" style="background:#1a2435"></i>当前区间外</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>调用栈</span>
+        <span id="stack"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var cells = [];          /* 柱子 DOM 缓存 */
+
+/* 生成步骤时使用的可变状态 */
+var Awork = [];
+var placedSet = new Set();
+var stackFrames = [];
+var swapCount = 0;
+var cmpCount = 0;
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    arr: Awork.slice(),
+    placed: Array.from(placedSet),
+    stack: stackFrames.map(function (f) { return { p: f.p, r: f.r }; }),
+    i: o.i === undefined ? null : o.i,
+    j: o.j === undefined ? null : o.j,
+    pv: o.pv === undefined ? null : o.pv,
+    p: o.p === undefined ? null : o.p,
+    r: o.r === undefined ? null : o.r,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    swaps: swapCount,
+    cmps: cmpCount
+  });
+}
+
+/* ===== 仪器化的快排（0 基下标，恰好对应 CLRS 的 p / r） ===== */
+function qs(p, r) {
+  if (p > r) { return; }
+  stackFrames.push({ p: p, r: r });
+  var showP = p + 1, showR = r + 1, len = r - p + 1;
+  snap({
+    p: p, r: r, line: 'qs1', tag: 'call',
+    desc: 'QUICKSORT(A, ' + showP + ', ' + showR + ')：区间长度 ' + len +
+      (p < r ? '，长度 ≥ 2，需要先划分。' : '，只有 1 个元素，天然有序。')
+  });
+
+  if (p < r) {
+    var q = partition(p, r);
+    placedSet.add(q);
+    snap({
+      p: p, r: r, pv: q, line: 'qs2', tag: 'place',
+      desc: '划分返回 q = ' + (q + 1) + '。A[' + (q + 1) + '] 已经落在最终位置上，后面递归不会再碰它。'
+    });
+
+    snap({
+      p: p, r: r, pv: q, line: 'qs3', tag: 'descend',
+      desc: '先递归排序左段 A[' + showP + '..' + (q) + ']' + (q > p ? '。' : '（为空，直接跳过）。')
+    });
+    qs(p, q - 1);
+
+    snap({
+      p: p, r: r, pv: q, line: 'qs4', tag: 'descend',
+      desc: '再递归排序右段 A[' + (q + 2) + '..' + showR + ']' + (r > q ? '。' : '（为空，直接跳过）。')
+    });
+    qs(q + 1, r);
+  } else {
+    placedSet.add(p);
+    snap({
+      p: p, r: r, pv: p, line: 'qs5', tag: 'base',
+      desc: '长度 1，A[' + showP + '] 无需再排，直接返回。'
+    });
+  }
+
+  stackFrames.pop();
+}
+
+function partition(p, r) {
+  var x = Awork[r];
+  snap({
+    p: p, r: r, pv: r, line: 'pt1', tag: 'pivot',
+    desc: 'x = A[' + (r + 1) + '] = ' + x + '：取当前区间末元素作为 pivot。'
+  });
+
+  var i = p - 1;
+  snap({
+    p: p, r: r, pv: r, i: i, line: 'pt2', tag: 'init',
+    desc: 'i = p − 1，指向「≤ x 区」的最后一个位置。此时左区为空，i 停在 p 的前一格。'
+  });
+
+  for (var j = p; j <= r - 1; j++) {
+    cmpCount++;
+    var ok = Awork[j] <= x;
+    snap({
+      p: p, r: r, pv: r, i: i, j: j, line: 'pt4', tag: 'compare',
+      desc: 'j = ' + (j + 1) + '：A[' + (j + 1) + '] = ' + Awork[j] +
+        (ok ? ' ≤ ' : ' ＞ ') + 'x = ' + x + '，这个元素属于' + (ok ? '左区。' : '右区，本轮不动它。')
+    });
+
+    if (ok) {
+      i = i + 1;
+      snap({
+        p: p, r: r, pv: r, i: i, j: j, line: 'pt5', tag: 'inc',
+        desc: 'i 右移到 ' + (i + 1) + '，「≤ x 区」的右边界扩一格，给这个元素腾位置。'
+      });
+
+      var v = Awork[j];
+      if (i !== j) {
+        var tmp = Awork[i]; Awork[i] = Awork[j]; Awork[j] = tmp;
+        swapCount++;
+      }
+      snap({
+        p: p, r: r, pv: r, i: i, j: j, line: 'pt6', tag: 'swap',
+        desc: i === j
+          ? 'A[' + (i + 1) + '] 本来就在边界上，交换等于空操作。'
+          : '交换 A[' + (i + 1) + '] ↔ A[' + (j + 1) + ']：' + v + ' 落进左区末尾，原先占着边界位置的较大元素被换到后面。'
+      });
+    }
+  }
+
+  var q2 = i + 1;
+  var pivotAlreadyThere = (q2 === r);
+  if (!pivotAlreadyThere) {
+    var t2 = Awork[q2]; Awork[q2] = Awork[r]; Awork[r] = t2;
+    swapCount++;
+  }
+  snap({
+    p: p, r: r, pv: q2, i: i, line: 'pt7', tag: 'place',
+    desc: (pivotAlreadyThere ? 'pivot 本来就在边界上，无需交换。' :
+      '循环结束，交换 A[' + (q2 + 1) + '] ↔ A[' + (r + 1) + ']，pivot ' + x + ' 归位到下标 ' + (q2 + 1) + '。') +
+      ' 左段' + (q2 > p ? ' A[' + (p + 1) + '..' + q2 + '] 全部 ≤ ' + x : '为空') +
+      '，右段' + (r > q2 ? ' A[' + (q2 + 2) + '..' + (r + 1) + '] 全部 ＞ ' + x : '为空') + '。'
+  });
+
+  snap({
+    p: p, r: r, pv: q2, i: i, line: 'pt8', tag: 'return',
+    desc: '返回 q = ' + (q2 + 1) + '。'
+  });
+  return q2;
+}
+
+function buildSteps(input) {
+  steps = [];
+  Awork = input.slice();
+  placedSet = new Set();
+  stackFrames = [];
+  swapCount = 0;
+  cmpCount = 0;
+
+  var n = Awork.length;
+  snap({
+    p: 0, r: n - 1, tag: 'init', line: null,
+    desc: '初始调用 QUICKSORT(A, 1, ' + n + ')。分治三步：选 pivot 并划分 → 递归左段 → 递归右段，合并无需任何操作。'
+  });
+  qs(0, n - 1);
+  for (var k = 0; k < n; k++) { placedSet.add(k); }
+  snap({
+    p: 0, r: n - 1, tag: 'finish', line: null,
+    desc: '全部子区间处理完毕，数组升序有序。共 ' + steps.length + ' 步、' + cmpCount + ' 次比较、' + swapCount + ' 次交换。'
+  });
+}
+
+/* ===== 渲染 ===== */
+function classify(k, st) {
+  if (st.placed.indexOf(k) >= 0) { return 'placed'; }
+  if (st.pv !== null && k === st.pv) { return 'pivot'; }
+  if (st.p === null) { return 'pending'; }
+  if (k < st.p || k > st.r) { return 'outside'; }
+  if (st.i !== null && k <= st.i) { return 'left'; }
+  if (st.j !== null && st.i !== null && k > st.i && k < st.j) { return 'right'; }
+  return 'pending';
+}
+
+function ensureCells(n) {
+  if (cells.length === n) { return; }
+  var bars = $('bars');
+  var row = $('idxRow');
+  bars.innerHTML = '';
+  row.innerHTML = '';
+  cells = [];
+  for (var k = 0; k < n; k++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+
+    var mk = document.createElement('div');
+    mk.className = 'markers';
+    var mi = document.createElement('span');
+    mi.className = 'mk mk-i';
+    mi.textContent = 'i';
+    var mj = document.createElement('span');
+    mj.className = 'mk mk-j';
+    mj.textContent = 'j';
+    mk.appendChild(mi);
+    mk.appendChild(mj);
+
+    var bar = document.createElement('div');
+    bar.className = 'bar c-pending';
+    var val = document.createElement('span');
+    val.className = 'val';
+    bar.appendChild(val);
+
+    cell.appendChild(mk);
+    cell.appendChild(bar);
+    bars.appendChild(cell);
+    cells.push({ cell: cell, bar: bar, val: val, mi: mi, mj: mj });
+
+    var ix = document.createElement('div');
+    ix.className = 'idx';
+    ix.textContent = String(k + 1);
+    row.appendChild(ix);
+  }
+}
+
+function renderBars(st) {
+  var n = st.arr.length;
+  var max = 1;
+  for (var m = 0; m < n; m++) { if (st.arr[m] > max) { max = st.arr[m]; } }
+  ensureCells(n);
+
+  var showI = st.i !== null && st.p !== null && st.i >= st.p;
+  var showJ = st.j !== null;
+
+  for (var k = 0; k < n; k++) {
+    var c = cells[k];
+    var v = st.arr[k];
+    c.bar.style.height = ((v / max) * 82 + 8).toFixed(1) + '%';
+    c.val.textContent = String(v);
+    c.bar.className = 'bar c-' + classify(k, st);
+    c.mi.classList.toggle('on', showI && k === st.i);
+    c.mj.classList.toggle('on', showJ && k === st.j);
+    c.cell.classList.toggle('is-j', showJ && k === st.j);
+  }
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  if (st.p !== null) { chips.push(pill('', 'p', st.p + 1)); }
+  if (st.r !== null) { chips.push(pill('', 'r', st.r + 1)); }
+  if (st.i !== null) {
+    chips.push(pill('ci', 'i', (st.p !== null && st.i < st.p) ? '空' : (st.i + 1)));
+  }
+  if (st.j !== null) { chips.push(pill('cj', 'j', st.j + 1)); }
+  if (st.pv !== null) { chips.push(pill('cx', 'x', st.arr[st.pv])); }
+  chips.push('<span class="chip">比较 <b>' + st.cmps + '</b></span>');
+  chips.push('<span class="chip">交换 <b>' + st.swaps + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderStack(frames) {
+  var el = $('stack');
+  if (!frames.length) { el.innerHTML = '<span class="arrow">（空）</span>'; return; }
+  var html = '';
+  for (var i = 0; i < frames.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === frames.length - 1 ? ' top' : '') + '">[' +
+      (frames[i].p + 1) + '..' + (frames[i].r + 1) + ']</span>';
+  }
+  el.innerHTML = html;
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBars(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderStack(st.stack);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function makeArray(kind, n) {
+  var a = [];
+  var i;
+  for (i = 0; i < n; i++) { a.push(i + 1); }
+  if (kind === 'sorted') { return a; }
+  if (kind === 'reverse') { return a.slice().reverse(); }
+  if (kind === 'equal') {
+    var mid = Math.floor(n / 2) + 1;
+    for (i = 0; i < n; i++) { a[i] = mid; }
+    return a;
+  }
+  if (kind === 'nearly') {
+    var swaps = 2 + (n >= 16 ? 1 : 0);
+    for (var t = 0; t < swaps; t++) {
+      var x = Math.floor(Math.random() * n);
+      var y = Math.floor(Math.random() * n);
+      if (x !== y) { var tmp = a[x]; a[x] = a[y]; a[y] = tmp; }
+    }
+    return a;
+  }
+  for (i = n - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp2 = a[i]; a[i] = a[j]; a[j] = tmp2;
+  }
+  return a;
+}
+
+function applyDataset(arr) {
+  pause();
+  buildSteps(arr);
+  cur = 0;
+  cells = [];
+  $('bars').innerHTML = '';
+  $('idxRow').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    applyDataset(makeArray(kind, n));
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('btnApply').addEventListener('click', function () {
+    var raw = $('customInput').value || '';
+    var nums = raw.split(/[^0-9]+/).filter(function (s) { return s.length > 0; })
+      .map(function (s) { return parseInt(s, 10); })
+      .filter(function (v) { return v >= 1 && v <= 40; })
+      .slice(0, 20);
+    if (nums.length < 2) {
+      $('desc').textContent = '请输入至少 2 个 1–40 之间的数字，用逗号或空格分隔。';
+      $('desc').className = 'desc t-pivot';
+      return;
+    }
+    applyDataset(nums);
+  });
+
+  $('customInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var QUICKSORT_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.QUICKSORT_API = QUICKSORT_API; }
+</script>
+</body>
+</html>

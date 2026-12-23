@@ -1,0 +1,2284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>区间树 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+    --aug:#a78bfa; --skip:#5a6b85;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:120px}
+  .txtinput.wide{width:196px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#8ea6c5;cursor:pointer;user-select:none}
+  .chk input{accent-color:#38bdf8;margin:0}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;position:sticky;top:70px;max-height:calc(100vh - 88px);overflow-y:auto;overflow-x:auto;max-width:100%}
+  .code-card::-webkit-scrollbar{width:8px}
+  .code-card::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11.5px;line-height:1.6;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:20px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .ln .cm{color:#6b82a3}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9db6d6;font-weight:600}
+  .code-note .em{color:#b7ecff;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .sect{display:flex;align-items:baseline;gap:8px;margin:10px 0 8px;font-size:12px;color:#7e94b4}
+  .sect b{color:#b9ccea;font-weight:600;font-size:12.5px}
+  .sect .hint{color:#5f7699;font-size:11px;margin-left:auto}
+
+  /* 树视图 */
+  .tree{
+    position:relative;width:100%;overflow-x:auto;overflow-y:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 240px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .tree::-webkit-scrollbar{height:8px}
+  .tree::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .tscene{position:relative}
+  .edges,.nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .tedge{
+    position:absolute;height:2px;background:#24354f;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:left .3s,top .3s,width .3s,transform .3s,background .2s;
+  }
+  .tedge.e-hot{background:rgba(56,189,248,.75);box-shadow:0 0 8px rgba(56,189,248,.45)}
+  .tedge.e-rot{background:rgba(251,191,36,.85);box-shadow:0 0 9px rgba(251,191,36,.5)}
+  .tedge.e-dim{opacity:.25}
+  .tnode{
+    position:absolute;width:68px;height:46px;border-radius:11px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    transform:translate(-50%,-50%);z-index:2;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    border:1px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    transition:left .3s cubic-bezier(.4,0,.2,1),top .3s cubic-bezier(.4,0,.2,1),background .2s,box-shadow .2s,border-color .2s,opacity .2s;
+  }
+  .tnode .iv{font-size:11px;font-weight:700;line-height:1;letter-spacing:-.2px}
+  .tnode .ag{
+    font-size:9px;line-height:13px;padding:0 4px;border-radius:5px;
+    background:rgba(167,139,250,.16);border:1px solid rgba(167,139,250,.42);color:#c4b5fd;font-weight:700;
+  }
+  .tnode .bh{font-size:8px;line-height:1;opacity:.6;letter-spacing:.2px}
+  .tnode.black{background:linear-gradient(180deg,#2b3a52,#1d2839);color:#cfe0f5;border-color:#3d5273}
+  .tnode.red{background:linear-gradient(180deg,#fb7185,#d8394f);color:#2a0710;border-color:#ff97a8}
+  .tnode.red .ag{background:rgba(20,6,12,.22);border-color:rgba(255,255,255,.42);color:#ffe4e9}
+  .tnode.dimmed{opacity:.2;filter:grayscale(.9)}
+  .tnode.h-skip{border-style:dashed;border-color:#8aa3c2;opacity:.55}
+  .tnode.h-hit{box-shadow:0 0 0 3px var(--leftc),0 0 20px rgba(45,212,191,.55);z-index:4}
+  .tnode.h-cur{box-shadow:0 0 0 3px var(--accent),0 0 20px rgba(56,189,248,.6);z-index:5}
+  .tnode.h-z{box-shadow:0 0 0 3px var(--accent),0 0 20px rgba(56,189,248,.6);z-index:5}
+  .tnode.h-p{box-shadow:0 0 0 2px var(--pivot),0 0 16px rgba(251,191,36,.4)}
+  .tnode.h-g{box-shadow:0 0 0 2px var(--leftc),0 0 16px rgba(45,212,191,.4)}
+  .tnode.h-u{box-shadow:0 0 0 2px var(--aug),0 0 14px rgba(167,139,250,.45)}
+  .tnode.h-aug{box-shadow:0 0 0 3px var(--aug),0 0 18px rgba(167,139,250,.5);z-index:4}
+  .tnode .sk{
+    position:absolute;top:-8px;right:-8px;font-size:8px;line-height:12px;
+    background:#2b3a52;border:1px solid #8aa3c2;color:#dbe8fb;border-radius:5px;padding:0 4px;
+  }
+  .tempty{
+    position:absolute;left:0;top:0;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#5f7699;
+  }
+
+  /* 区间轴 */
+  .band{position:absolute;left:0;top:0;width:100%}
+  .brow{position:absolute;left:0;height:15px;width:100%}
+  .brow .blab{
+    position:absolute;left:5px;top:1px;font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:9px;color:#6f8bab;white-space:nowrap;
+  }
+  .brow .bbar{position:absolute;height:5px;border-radius:3px;background:#26374f;top:9px}
+  .brow .bbar.hit{background:linear-gradient(90deg,#2dd4bf,#38bdf8);box-shadow:0 0 8px rgba(56,189,248,.55)}
+  .brow .bbar.miss{background:#3b2130}
+  .axis{position:absolute;left:0;top:0;width:100%;border-top:1px solid #1b2942}
+  .axis .tick{position:absolute;top:0;width:1px;height:6px;background:#31445f}
+  .axis .tlab{position:absolute;top:7px;font-size:9px;color:#5f7699;transform:translateX(-50%);font-family:ui-monospace,monospace}
+  .axis .cap{position:absolute;top:7px;font-size:9px;color:#3f5273;font-family:ui-monospace,monospace}
+  .qbox{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:6}
+  .qline{
+    position:absolute;width:2px;border-radius:2px;
+    background:linear-gradient(180deg,rgba(251,191,36,.95),rgba(251,191,36,.25));
+    box-shadow:0 0 10px rgba(251,191,36,.55);
+  }
+  .qtag{
+    position:absolute;font-family:ui-monospace,monospace;font-size:10px;font-weight:700;
+    background:#fbbf24;color:#402700;padding:1px 5px;border-radius:5px;transform:translateX(-50%);white-space:nowrap;
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-rot{border-left-color:#f472b6}
+  .desc.t-fix{border-left-color:var(--pivot)}
+  .desc.t-del{border-left-color:#fb923c}
+  .desc.t-warn{border-left-color:var(--rightc)}
+  .desc.t-aug{border-left-color:var(--aug)}
+  .desc.t-skip{border-left-color:#7c8ea8}
+  .desc.t-hit{border-left-color:var(--leftc)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cp{border-color:#3d2f6b;background:#1a1430;color:#c4b5fd}
+
+  /* 面板 */
+  .panel{margin-top:12px;border:1px solid #1b2942;border-radius:12px;background:#0b1524;overflow:hidden}
+  .panel-h{
+    padding:9px 12px;border-bottom:1px solid #1b2942;background:#0e1a2c;
+    font-size:12.5px;color:#b9ccea;font-weight:600;display:flex;align-items:center;gap:8px;
+  }
+  .panel-h .tagx{margin-left:auto;font-family:ui-monospace,monospace;font-size:11px;color:#8298b8;font-weight:400}
+  .plist{padding:10px 12px}
+  .prow{
+    display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.6;
+    padding:5px 8px;border-radius:8px;background:#0d1929;border:1px solid #18273f;margin-bottom:6px;
+  }
+  .prow .pmark{flex:none;font-weight:800;font-family:ui-monospace,monospace}
+  .prow.ok .pmark{color:#34d399}
+  .prow.ok{border-color:#183b34}
+  .prow.bad .pmark{color:#fb7185}
+  .prow.bad{border-color:#5d2a35;background:#180f16}
+  .prow .ptext{color:#c4d5ea}
+  .prow .ptext i{font-style:normal;color:#8298b8;font-size:11.5px}
+  .pnote{
+    margin:8px 0 2px;font-size:11.5px;line-height:1.7;color:#8298b8;
+    padding:7px 9px;border-radius:8px;background:#101c2e;border:1px dashed #23344f;
+  }
+  .pnote.warn{color:#f3c98b;border-color:#5b4718;background:#1d1809}
+  .pnote.ok{color:#7ee0bd;border-color:#1c4a3c;background:#0c2019}
+  .meterwrap{margin-top:8px}
+  .meter{height:9px;border-radius:6px;background:#131f33;border:1px solid #1e2e49;overflow:hidden}
+  .meter .fill{height:100%;background:linear-gradient(90deg,#2dd4bf,#38bdf8)}
+  .meter .fill.over{background:linear-gradient(90deg,#fbbf24,#fb7185)}
+  .meterlbl{display:flex;justify-content:space-between;font-size:11px;color:#8298b8;margin-top:5px;font-family:ui-monospace,monospace}
+  .kvrow{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin:6px 0 2px}
+  .kvrow span{flex:1 1 150px;background:#0d1929;border:1px solid #18273f;border-radius:8px;padding:6px 9px;color:#c4d5ea}
+  .kvrow span b{display:block;font-family:ui-monospace,monospace;font-size:15px;color:#eaf3ff;margin-top:2px}
+  .kvrow span i{font-style:normal;font-size:11px;color:#7e94b4}
+
+  /* 节点表格 */
+  .tbl{width:100%;border-collapse:collapse;font-size:12px;font-family:ui-monospace,monospace}
+  .tbl th{
+    text-align:left;color:#8298b8;font-weight:600;font-size:11px;
+    padding:5px 7px;border-bottom:1px solid #1b2942;white-space:nowrap;
+  }
+  .tbl td{padding:5px 7px;border-bottom:1px solid #142138;color:#c4d5ea;white-space:nowrap}
+  .tbl tr.bad td{background:#1b1017;color:#ff9dab}
+  .tbl .ok{color:#63dcc2}
+  .tbl .no{color:#ff9dab}
+  .tbl .src{color:#c4b5fd}
+  .tbl .k{color:#eaf3ff;font-weight:700}
+
+  /* 教学要点 */
+  .notes{margin-top:14px}
+  .notes h3{margin:0 0 10px;font-size:14px;color:#b9ccea}
+  .notes ul{margin:0;padding-left:18px}
+  .notes li{margin-bottom:8px;font-size:12.8px;line-height:1.8;color:#9fb4d0}
+  .notes li b{color:#dbe8fb}
+  .notes code{
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;
+    background:#13203a;border:1px solid #1e2e49;border-radius:5px;padding:1px 5px;color:#b7ecff;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .code-card{position:static;max-height:none;max-width:100%}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>区间树 · <em>分步可视化</em></h1>
+    <p class="sub">增广数据结构 · <b>Interval Tree（一棵红黑树 + 一个增广字段 high）</b> · 插入 / 删除 / 带增广剪枝的区间查询，每一步都对应伪代码里的一行<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a>（该目录<b>暂无区间树专篇</b>）· 对应 <b>CLRS 第 3 版 §12.2 增广数据结构（Augmented Data Structures）</b> · 本课位置：<b>讲义 L11 Augmenting-Data-Structures</b><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">区间集</span>
+    <select id="kindSel">
+      <option value="disjoint" selected>全部不相交</option>
+      <option value="overlap">全部相交</option>
+      <option value="nested">嵌套</option>
+      <option value="mixed">随机重叠</option>
+      <option value="rand">随机区间</option>
+      <option value="del">插入后删除一个</option>
+    </select>
+    <span class="lbl">数量</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8">8</option>
+      <option value="10" selected>10</option>
+      <option value="12">12</option>
+      <option value="16">16</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">查询点 q</span>
+    <input class="txtinput" id="qInput" value="50">
+    <button class="btn" id="btnQuery">执行查询</button>
+    <span class="lbl">自定义</span>
+    <input class="txtinput wide" id="ivInput" placeholder="1-5, 3-9, d:3, 8-12">
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+    <span class="lbl">显示</span>
+    <label class="chk"><input type="checkbox" id="ckBH" checked>黑高</label>
+    <label class="chk"><input type="checkbox" id="ckSrc" checked>high 来源</label>
+    <label class="chk"><input type="checkbox" id="ckBand" checked>区间轴</label>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card" id="codeCard">
+      <div class="blk" data-blk="it">
+        <div class="fn">INTERVAL-TREE-INSERT(T, x) <span>← 插入并维护增广字段</span></div>
+        <div class="ln" data-line="it1"><span class="no">1</span><span>T = RB-INSERT(T, x)</span></div>
+        <div class="ln" data-line="it2"><span class="no">2</span><span>x.high = x.key.high</span></div>
+        <div class="ln" data-line="it3"><span class="no">3</span><span><span class="cm">while</span> x.p ≠ NIL</span></div>
+        <div class="ln" data-line="it4"><span class="no">4</span><span>    x.p.high = max(x.p.high, x.high)</span></div>
+        <div class="ln" data-line="it5"><span class="no">5</span><span>    x = x.p</span></div>
+      </div>
+
+      <div class="blk" data-blk="mh">
+        <div class="fn">MAX-HIGH(x) <span>← 重算一个节点的增广字段</span></div>
+        <div class="ln" data-line="mh1"><span class="no">1</span><span>MAX-HIGH(x)</span></div>
+        <div class="ln" data-line="mh2"><span class="no">2</span><span>    x.high = x.key.high</span></div>
+        <div class="ln" data-line="mh3"><span class="no">3</span><span>    <span class="cm">if</span> x.left ≠ NIL: x.high = max(x.high, x.left.high)</span></div>
+        <div class="ln" data-line="mh4"><span class="no">4</span><span>    <span class="cm">if</span> x.right ≠ NIL: x.high = max(x.high, x.right.high)</span></div>
+        <div class="ln" data-line="mh5"><span class="no">5</span><span>    <span class="cm">return</span> x.high</span></div>
+      </div>
+
+      <div class="blk" data-blk="sr">
+        <div class="fn">INTERVAL-SEARCH-AUG(T, q) <span>← 带增广剪枝的查询</span></div>
+        <div class="ln" data-line="sr1"><span class="no">1</span><span>INTERVAL-SEARCH-AUG(T, q)</span></div>
+        <div class="ln" data-line="sr2"><span class="no">2</span><span>    x = T.root</span></div>
+        <div class="ln" data-line="sr3"><span class="no">3</span><span>    SEARCH-AUG(x, q)</span></div>
+      </div>
+
+      <div class="blk" data-blk="sra">
+        <div class="fn">SEARCH-AUG(x, q) <span>▷ 递归工作过程</span></div>
+        <div class="ln" data-line="sra1"><span class="no">1</span><span><span class="cm">if</span> x = NIL: <span class="cm">return</span></span></div>
+        <div class="ln" data-line="sra2"><span class="no">2</span><span><span class="cm">if</span> x.left ≠ NIL <span class="cm">and</span> x.left.high &lt; q</span></div>
+        <div class="ln" data-line="sra3"><span class="no">3</span><span>    skip(x.left)        <span class="cm">▷ 增广剪枝 ①</span></span></div>
+        <div class="ln" data-line="sra4"><span class="no">4</span><span><span class="cm">else</span></span></div>
+        <div class="ln" data-line="sra5"><span class="no">5</span><span>    SEARCH-AUG(x.left, q)</span></div>
+        <div class="ln" data-line="sra6"><span class="no">6</span><span><span class="cm">if</span> x.key.low ≤ q ≤ x.key.high</span></div>
+        <div class="ln" data-line="sra7"><span class="no">7</span><span>    output x.key       <span class="cm">▷ 命中</span></span></div>
+        <div class="ln" data-line="sra8"><span class="no">8</span><span><span class="cm">if</span> q &lt; x.key.low</span></div>
+        <div class="ln" data-line="sra9"><span class="no">9</span><span>    skip(x.right)       <span class="cm">▷ 剪枝 ②</span></span></div>
+        <div class="ln" data-line="sra10"><span class="no">10</span><span><span class="cm">elif</span> x.right ≠ NIL <span class="cm">and</span> x.right.high &lt; q</span></div>
+        <div class="ln" data-line="sra11"><span class="no">11</span><span>    skip(x.right)       <span class="cm">▷ 增广剪枝 ③</span></span></div>
+        <div class="ln" data-line="sra12"><span class="no">12</span><span><span class="cm">else</span></span></div>
+        <div class="ln" data-line="sra13"><span class="no">13</span><span>    SEARCH-AUG(x.right, q)</span></div>
+      </div>
+
+      <div class="blk" data-blk="rb">
+        <div class="fn">RB-INSERT(T, z) <span>← 红黑树插入（轮廓）</span></div>
+        <div class="ln" data-line="rb1"><span class="no">1</span><span>RB-INSERT(T, z)</span></div>
+        <div class="ln" data-line="rb2"><span class="no">2</span><span>    y = T.nil; x = T.root</span></div>
+        <div class="ln" data-line="rb3"><span class="no">3</span><span>    <span class="cm">while</span> x ≠ T.nil</span></div>
+        <div class="ln" data-line="rb4"><span class="no">4</span><span>        y = x</span></div>
+        <div class="ln" data-line="rb5"><span class="no">5</span><span>        <span class="cm">if</span> z.key.low &lt; x.key.low</span></div>
+        <div class="ln" data-line="rb6"><span class="no">6</span><span>            x = x.left</span></div>
+        <div class="ln" data-line="rb7"><span class="no">7</span><span>        <span class="cm">else</span></span></div>
+        <div class="ln" data-line="rb8"><span class="no">8</span><span>            x = x.right</span></div>
+        <div class="ln" data-line="rb9"><span class="no">9</span><span>    z.p = y</span></div>
+        <div class="ln" data-line="rb10"><span class="no">10</span><span>    <span class="cm">if</span> y == T.nil: T.root = z</span></div>
+        <div class="ln" data-line="rb11"><span class="no">11</span><span>    <span class="cm">else if</span> z.key.low &lt; y.key.low: y.left = z</span></div>
+        <div class="ln" data-line="rb12"><span class="no">12</span><span>    <span class="cm">else</span>: y.right = z</span></div>
+        <div class="ln" data-line="rb13"><span class="no">13</span><span>    z.left = z.right = T.nil</span></div>
+        <div class="ln" data-line="rb14"><span class="no">14</span><span>    z.color = <span class="cm">RED</span></span></div>
+        <div class="ln" data-line="rb15"><span class="no">15</span><span>    RB-INSERT-FIXUP(T, z)</span></div>
+      </div>
+
+      <div class="blk" data-blk="rf">
+        <div class="fn">RB-INSERT-FIXUP(T, z) <span>← 修复红红冲突</span></div>
+        <div class="ln" data-line="rf1"><span class="no">1</span><span><span class="cm">while</span> z.p.color == <span class="cm">RED</span></span></div>
+        <div class="ln" data-line="rf2"><span class="no">2</span><span>    <span class="cm">if</span> z.p == z.p.p.left</span></div>
+        <div class="ln" data-line="rf3"><span class="no">3</span><span>        y = z.p.p.right   <span class="cm">▷ 叔节点</span></span></div>
+        <div class="ln" data-line="rf4"><span class="no">4</span><span>        <span class="cm">if</span> y.color == <span class="cm">RED</span>   <span class="cm">▷ case 1</span></span></div>
+        <div class="ln" data-line="rf5"><span class="no">5</span><span>            z.p.color = BLACK; y.color = BLACK</span></div>
+        <div class="ln" data-line="rf6"><span class="no">6</span><span>            z.p.p.color = RED; z = z.p.p</span></div>
+        <div class="ln" data-line="rf7"><span class="no">7</span><span>        <span class="cm">else if</span> z == z.p.right   <span class="cm">▷ case 2</span></span></div>
+        <div class="ln" data-line="rf8"><span class="no">8</span><span>            z = z.p; LEFT-ROTATE(T, z)</span></div>
+        <div class="ln" data-line="rf9"><span class="no">9</span><span>        z.p.color = BLACK; z.p.p.color = RED   <span class="cm">▷ case 3</span></span></div>
+        <div class="ln" data-line="rf10"><span class="no">10</span><span>        RIGHT-ROTATE(T, z.p.p)</span></div>
+      </div>
+
+      <div class="blk" data-blk="lr">
+        <div class="fn">LEFT-ROTATE(T, x) <span>← 左旋（必须重算 high）</span></div>
+        <div class="ln" data-line="lr1"><span class="no">1</span><span>LEFT-ROTATE(T, x)</span></div>
+        <div class="ln" data-line="lr2"><span class="no">2</span><span>    y = x.right; β = y.left</span></div>
+        <div class="ln" data-line="lr3"><span class="no">3</span><span>    x.right = β; β.p = x</span></div>
+        <div class="ln" data-line="lr4"><span class="no">4</span><span>    y.p = x.p; 修补 x.p 的孩子指针</span></div>
+        <div class="ln" data-line="lr5"><span class="no">5</span><span>    y.left = x; x.p = y</span></div>
+        <div class="ln" data-line="lr6"><span class="no">6</span><span>    <span class="cm">▷ 旋转后 x 的子树变小 ⇒ 重算 x.high</span></span></div>
+      </div>
+
+      <div class="blk" data-blk="rr">
+        <div class="fn">RIGHT-ROTATE(T, x) <span>← 右旋（镜像）</span></div>
+        <div class="ln" data-line="rr1"><span class="no">1</span><span>RIGHT-ROTATE(T, x)</span></div>
+        <div class="ln" data-line="rr2"><span class="no">2</span><span>    y = x.left; β = y.right</span></div>
+        <div class="ln" data-line="rr3"><span class="no">3</span><span>    x.left = β; β.p = x</span></div>
+        <div class="ln" data-line="rr4"><span class="no">4</span><span>    y.p = x.p; 修补 x.p 的孩子指针</span></div>
+        <div class="ln" data-line="rr5"><span class="no">5</span><span>    y.right = x; x.p = y</span></div>
+        <div class="ln" data-line="rr6"><span class="no">6</span><span>    <span class="cm">▷ 旋转后 x 的子树变小 ⇒ 重算 x.high</span></span></div>
+      </div>
+
+      <div class="blk" data-blk="rd">
+        <div class="fn">RB-DELETE(T, z) <span>← 删除（轮廓）</span></div>
+        <div class="ln" data-line="rd1"><span class="no">1</span><span>RB-DELETE(T, z)</span></div>
+        <div class="ln" data-line="rd2"><span class="no">2</span><span>    y = z; y-orig-color = y.color</span></div>
+        <div class="ln" data-line="rd3"><span class="no">3</span><span>    <span class="cm">▷</span> z 至多一个孩子 ⇒ 直接摘除</span></div>
+        <div class="ln" data-line="rd4"><span class="no">4</span><span>    <span class="cm">▷</span> z 有两个孩子 ⇒ 用中序后继 y 顶替</span></div>
+        <div class="ln" data-line="rd5"><span class="no">5</span><span>    y.color = z.color; y.left = z.left; y.right = z.right</span></div>
+        <div class="ln" data-line="rd6"><span class="no">6</span><span>    RB-TRANSPLANT(T, z, y)</span></div>
+        <div class="ln" data-line="rd7"><span class="no">7</span><span>    <span class="cm">if</span> y-orig-color == BLACK: RB-DELETE-FIXUP(T, x)</span></div>
+        <div class="ln" data-line="rd8"><span class="no">8</span><span>    <span class="cm">▷</span> 删除后自底向上重算所有 high</span></div>
+      </div>
+
+      <div class="blk" data-blk="rdf">
+        <div class="fn">RB-DELETE-FIXUP(T, x) <span>← 补回黑高（轮廓）</span></div>
+        <div class="ln" data-line="rdf1"><span class="no">1</span><span><span class="cm">while</span> x ≠ T.root <span class="cm">and</span> x.color == BLACK</span></div>
+        <div class="ln" data-line="rdf2"><span class="no">2</span><span>    w = x 的兄弟节点</span></div>
+        <div class="ln" data-line="rdf3"><span class="no">3</span><span>    <span class="cm">if</span> w.color == <span class="cm">RED</span>   <span class="cm">▷ case 1</span></span></div>
+        <div class="ln" data-line="rdf4"><span class="no">4</span><span>        w→黑, x.p→红, 旋转(x.p)</span></div>
+        <div class="ln" data-line="rdf5"><span class="no">5</span><span>    <span class="cm">if</span> w 的两个孩子都是 <span class="cm">BLACK</span>   <span class="cm">▷ case 2</span></span></div>
+        <div class="ln" data-line="rdf6"><span class="no">6</span><span>        w.color = RED; x = x.p</span></div>
+        <div class="ln" data-line="rdf7"><span class="no">7</span><span>    <span class="cm">else if</span> w 的近侧孩子是 <span class="cm">BLACK</span>   <span class="cm">▷ case 3</span></span></div>
+        <div class="ln" data-line="rdf8"><span class="no">8</span><span>        旋转(w), 转为 case 4</span></div>
+        <div class="ln" data-line="rdf9"><span class="no">9</span><span>    <span class="cm">else</span>   <span class="cm">▷ case 4</span></span></div>
+        <div class="ln" data-line="rdf10"><span class="no">10</span><span>        w.color = x.p.color; x.p→黑; w 的远侧孩子→黑</span></div>
+        <div class="ln" data-line="rdf11"><span class="no">11</span><span>        旋转(x.p); x = T.root</span></div>
+        <div class="ln" data-line="rdf12"><span class="no">12</span><span>    x.color = BLACK</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>增广字段 high 的语义</b>：<span class="em">x.high</span> = <b>x 的子树里所有区间的最大右端点</b>。<br>
+        若 <span class="em">q &gt; x.high</span>，说明整棵子树都在 q 的左边 ⇒ <b>可以一整棵跳过</b>。<br>
+        <b>为什么需要增广</b>：朴素做法要逐个访问节点检查区间是否与 q 相交，代价 O(n)；<br>
+        有了 high，一次比较就能砍掉整棵不可能有答案的子树 ⇒ <span class="em">O(lg n + k)</span>（k = 答案个数）。<br>
+        <b>维护时机</b>：插入后自底向上传播 max；旋转后重算；删除后整树重算。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="sect">
+        <b>树视图</b>
+        <span>红黑树 + 增广字段 high · 横向可滚动</span>
+        <span class="hint">紫角标 = <b>增广字段 high</b>（▲自己 ◀左孩子 ▶右孩子）</span>
+      </div>
+      <div class="tree" id="tree">
+        <div class="tscene" id="scene">
+          <div class="edges" id="edges"></div>
+          <div class="nodes" id="nodes"></div>
+          <div class="band" id="band"></div>
+          <div class="axis" id="axis"></div>
+          <div class="qbox" id="qbox"></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>红节点</span>
+        <span class="lg"><i class="dot" style="background:#2b3a52"></i>黑节点</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>增广字段 high</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前节点</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>命中（与 q 相交）</span>
+        <span class="lg"><i class="dot" style="background:#7c8ea8"></i>被跳过的子树</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>查询线 q</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>查询递归栈</span>
+        <span id="stack"></span>
+      </div>
+
+      <div class="panel" id="cxPanel">
+        <div class="panel-h">
+          <span>复杂度 · 本次查询</span>
+          <span class="tagx" id="cxState"></span>
+        </div>
+        <div class="plist" id="cxList"></div>
+      </div>
+
+      <div class="panel" id="augPanel">
+        <div class="panel-h">
+          <span>增广正确性自检 · x.high = 子树内最大右端点</span>
+          <span class="tagx" id="augState"></span>
+        </div>
+        <div class="plist" id="augList"></div>
+      </div>
+
+      <div class="panel" id="tblPanel">
+        <div class="panel-h">
+          <span>节点对照表</span>
+          <span class="tagx" id="tblState"></span>
+        </div>
+        <div class="plist" id="tblList"></div>
+      </div>
+
+      <div class="notes">
+        <h3>教学要点</h3>
+        <ul>
+          <li><b>区间树 = 红黑树 + 一个增广字段。</b>节点存一个区间 <code>[low, high]</code>，按 <code>low</code> 排序构成 BST；额外维护 <code>high</code> = 该子树里所有区间的<b>最大右端点</b>。树高由红黑性质锁在 <code>2·lg(n+1)</code> 内，所以查找 / 插入 / 删除都是 <code>O(lg n)</code>。</li>
+          <li><b>增广字段解决的是「定位」问题。</b>朴素做法在 BST 里逐个检查区间，需要访问 <code>Θ(n)</code> 个节点；增广之后，比较一次 <code>x.high</code> 就能<b>整棵跳过</b>不可能含答案的子树 ⇒ <code>Θ(lg n + k)</code>（k = 与 q 相交的区间个数）。图上被跳过的子树会<b>整棵画出来并淡化</b>，直观看到「省下了多少节点」。</li>
+          <li><b>三种剪枝要分清。</b>① 增广剪枝：<code>x.left.high &lt; q</code> ⇒ 左子树最右端点都在 q 左边；② <code>q &lt; x.low</code> ⇒ 右子树所有区间的左端点都 &gt; q；③ 增广剪枝：<code>x.right.high &lt; q</code> ⇒ 右子树整体在 q 左边。①②③ 的差别正是「增广字段」与「BST 序性质」的分工。</li>
+          <li><b>增广字段必须全程维护正确。</b>插入后沿父链向上传播 <code>max</code>；<b>旋转后子树成员变了</b>（左旋时 x 失去了 y 的右半边）必须重算；删除后整棵子树成员都变了，必须自底向上重算。右下「增广正确性自检」面板实时独立复算一遍并标 ✓/✗。</li>
+          <li><b>复杂度小结</b>：查询 <code>Θ(lg n + k)</code>，插入 / 删除 <code>Θ(lg n)</code>（旋转与重算都是常数次）。空间 <code>Θ(n)</code>（每个节点多存一个整数）。</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   区间树核心算法：红黑树 + 增广字段 high
+   参考：CLRS 第 3 版 §12.2（增广数据结构）、§13（红黑树）；讲义 L11
+   ========================================================================= */
+
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- 全局状态 ---------- */
+var steps = [];          /* 当前显示的步骤快照（不可变） */
+var baseSteps = [];      /* 插入阶段产生的步骤 */
+var searchSteps = [];    /* 查询阶段产生的步骤 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var nodeEls = {};        /* id -> DOM 复用 */
+var showBH = true;
+var showSrc = true;
+var showBand = true;
+var lastTree = null;     /* 最近一次构造出来的纯数据树 */
+var domain = { lo: 0, hi: 100 };   /* 值轴范围（整个数据集固定，避免抖动） */
+
+/* ---------- 核心上下文 ---------- */
+var CTX = null;          /* 当前的红黑树工作上下文 */
+var OUT = [];            /* 当前步骤输出数组 */
+
+function makeCtx() {
+  var nil = {
+    id: 0, low: null, high: null, color: 'B',
+    left: null, right: null, parent: null, augHigh: -Infinity, nil: true
+  };
+  nil.left = nil; nil.right = nil; nil.parent = nil;
+  return { nil: nil, root: nil, counter: 0, emitOn: true };
+}
+
+function newNode(low, high, color) {
+  CTX.counter++;
+  return {
+    id: CTX.counter, low: low, high: high, color: color,
+    left: CTX.nil, right: CTX.nil, parent: CTX.nil,
+    augHigh: high, nil: false
+  };
+}
+
+/* 重算单个节点的增广字段：x.high = max(x.key.high, x.left.high, x.right.high) */
+function updateAug(x) {
+  if (x === CTX.nil || !x) { return; }
+  var m = x.high;
+  if (x.left !== CTX.nil && x.left.augHigh > m) { m = x.left.augHigh; }
+  if (x.right !== CTX.nil && x.right.augHigh > m) { m = x.right.augHigh; }
+  x.augHigh = m;
+}
+
+/* 自底向上重算 x 及其所有祖先的增广字段，返回真正发生变化的节点 */
+function recalcUp(x) {
+  var changed = [];
+  var n = x;
+  while (n && n !== CTX.nil) {
+    var old = n.augHigh;
+    updateAug(n);
+    if (old !== n.augHigh) {
+      changed.push({ node: n, from: old, to: n.augHigh });
+    }
+    n = n.parent;
+  }
+  return changed;
+}
+
+/* 整棵树后序重算（删除之后使用），返回变化列表 */
+function recomputeAll() {
+  var changed = [];
+  (function walk(n) {
+    if (n === CTX.nil) { return; }
+    walk(n.left);
+    walk(n.right);
+    var old = n.augHigh;
+    updateAug(n);
+    if (old !== n.augHigh) { changed.push({ node: n, from: old, to: n.augHigh }); }
+  })(CTX.root);
+  return changed;
+}
+
+/* ---------- 把工作树序列化成纯数据 ---------- */
+function serializeTree(ctx) {
+  var c = ctx || CTX;
+  var nodes = [];
+  var indexOf = {};
+  var rootIdx = null;
+  (function walk(nd) {
+    if (nd === c.nil) { return null; }
+    var idx = nodes.length;
+    var rec = {
+      id: nd.id, idx: idx, low: nd.low, high: nd.high,
+      key: [nd.low, nd.high], color: nd.color,
+      left: null, right: null, parent: null, augHigh: nd.augHigh
+    };
+    nodes.push(rec);
+    indexOf[nd.id] = idx;
+    Object.defineProperty(rec, 'toString', {
+      value: function () { return String(this.idx); },
+      enumerable: false, writable: true, configurable: true
+    });
+    rec.left = walk(nd.left);
+    rec.right = walk(nd.right);
+    rec.parent = (nd.parent === c.nil) ? null : (indexOf[nd.parent.id] === undefined ? null : indexOf[nd.parent.id]);
+    return idx;
+  })(c.root);
+  rootIdx = (nodes.length > 0) ? indexOf[c.root.id] : null;
+  return { root: rootIdx, count: nodes.length, nodes: nodes };
+}
+
+/* 把纯数据树深拷贝一份（每个快照一份，互不影响） */
+function copyTree(tree) {
+  var nodes = [];
+  for (var i = 0; i < tree.nodes.length; i++) {
+    var s = tree.nodes[i];
+    var rec = {
+      id: s.id, idx: i, low: s.low, high: s.high,
+      key: [s.low, s.high], color: s.color,
+      left: s.left, right: s.right, parent: s.parent, augHigh: s.augHigh
+    };
+    Object.defineProperty(rec, 'toString', {
+      value: function () { return String(this.idx); },
+      enumerable: false, writable: true, configurable: true
+    });
+    nodes.push(rec);
+  }
+  return { root: tree.root, count: tree.count, nodes: nodes };
+}
+
+/* ---------- 独立分析：红黑性质 / 增广正确性 / 黑高 / 子树大小 / high 来源 ---------- */
+function analyzeTree(tree) {
+  var nodes = tree.nodes;
+  var res = {
+    count: tree.count, height: 0, bh: 0,
+    ok: [true, true, true, true, true],
+    augOk: true, augBad: [],
+    srcOf: {}, sizeOf: {}, bhMap: {}, inorder: []
+  };
+  var i, idx, nd;
+
+  /* 性质 1：颜色只能是 R / B */
+  for (i = 0; i < nodes.length; i++) {
+    if (nodes[i].color !== 'R' && nodes[i].color !== 'B') { res.ok[0] = false; }
+  }
+  /* 性质 2：根是黑色 */
+  if (tree.root !== null && nodes[tree.root].color !== 'B') { res.ok[1] = false; }
+
+  /* 性质 4：没有红 - 红相邻 */
+  function checkRedRed(i2) {
+    if (i2 === null) { return; }
+    var n2 = nodes[i2];
+    if (n2.color === 'R') {
+      if (n2.left !== null && nodes[n2.left].color === 'R') { res.ok[3] = false; }
+      if (n2.right !== null && nodes[n2.right].color === 'R') { res.ok[3] = false; }
+    }
+    checkRedRed(n2.left);
+    checkRedRed(n2.right);
+  }
+  checkRedRed(tree.root);
+
+  /* 性质 5：所有根 -> NIL 路径黑高相同；顺带算黑高、子树大小、增广字段 */
+  function bhOf(i3) {
+    if (i3 === null) { return 0; }
+    var n3 = nodes[i3];
+    var l = bhOf(n3.left);
+    var r = bhOf(n3.right);
+    if (l !== r) { res.ok[4] = false; }
+    var v = l + (n3.color === 'B' ? 1 : 0);
+    res.bhMap[i3] = v;
+    return v;
+  }
+  res.bh = bhOf(tree.root);
+
+  /* 独立复算 augHigh：后序遍历，只用左右孩子的值 */
+  function calc(i4) {
+    if (i4 === null) { return -Infinity; }
+    var n4 = nodes[i4];
+    var lv = calc(n4.left);
+    var rv = calc(n4.right);
+    var m = n4.high;
+    var who = 'self';
+    var tie = false;
+    if (lv > m) { m = lv; who = 'left'; tie = false; }
+    else if (lv === m && lv !== -Infinity) { tie = true; }
+    if (rv > m) { m = rv; who = 'right'; tie = false; }
+    else if (rv === m && rv !== -Infinity) { tie = true; }
+    res.srcOf[i4] = { who: who, tie: tie, max: m };
+    res.sizeOf[i4] = 1 + (n4.left === null ? 0 : res.sizeOf[n4.left]) + (n4.right === null ? 0 : res.sizeOf[n4.right]);
+    if (n4.augHigh !== m) {
+      res.augOk = false;
+      res.augBad.push(n4.id);
+    }
+    return m;
+  }
+  calc(tree.root);
+
+  /* 树高（边数） */
+  function depthOf(i5, d) {
+    if (i5 === null) { return d; }
+    var n5 = nodes[i5];
+    var a = depthOf(n5.left, d + 1);
+    var b = depthOf(n5.right, d + 1);
+    return a > b ? a : b;
+  }
+  res.height = depthOf(tree.root, 0);
+
+  /* 中序序列 */
+  function inorder(i6) {
+    if (i6 === null) { return; }
+    var n6 = nodes[i6];
+    inorder(n6.left);
+    res.inorder.push(i6);
+    inorder(n6.right);
+  }
+  inorder(tree.root);
+
+  idx = null; nd = null;
+  return res;
+}
+
+/* ---------- 步骤快照（不可变） ---------- */
+var EMIT_ON = true;      /* 是否产生步骤（buildTree 作为纯计算时关掉） */
+
+function snap(o) {
+  o = o || {};
+  if (!EMIT_ON) { return null; }
+  var tree = o.tree || serializeTree(CTX);
+  var an = analyzeTree(tree);
+  var hl = {};
+  if (o.hl) {
+    for (var i = 0; i < o.hl.length; i++) {
+      var it = o.hl[i];
+      if (!it) { continue; }
+      hl[it[0]] = it[1];
+    }
+  }
+  var st = {
+    tree: tree,
+    an: an,
+    line: (o.line === undefined || o.line === null) ? null : o.line,
+    also: o.also ? o.also.slice() : [],
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    op: o.op || '',
+    caseName: o.caseName || '',
+    phase: o.phase || '',
+    hl: hl,
+    q: (o.q === undefined) ? null : o.q,
+    visited: o.visited ? o.visited.slice() : [],
+    skipped: o.skipped ? o.skipped.slice() : [],
+    answers: o.answers ? o.answers.slice() : [],
+    naive: (o.naive === undefined) ? 0 : o.naive,
+    stack: o.stack ? o.stack.slice() : []
+  };
+  OUT.push(st);
+  return st;
+}
+
+/* ---------- 旋转 ---------- */
+function leftRotate(x) {
+  var c = CTX;
+  var y = x.right;
+  var beta = y.left;
+  snap({
+    op: '旋转', tag: 'rot', line: 'lr2', phase: 'insert',
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === c.nil ? null : beta.id, 'rb']],
+    desc: 'LEFT-ROTATE(T, ' + x.low + ')：y = ' + y.low + '（x 的右孩子）顶上来成为子树根；' +
+      x.low + ' 降为 ' + y.low + ' 的左孩子；' +
+      (beta === c.nil ? 'y 的左子树是 NIL' : '中间子树 ' + beta.low + ' 转交给 ' + x.low + ' 的右边') +
+      '。旋转只改父子关系，中序序列不变 ⇒ 仍是 BST。'
+  });
+
+  x.right = beta;
+  if (beta !== c.nil) { beta.parent = x; }
+  y.parent = x.parent;
+  if (x.parent === c.nil) {
+    c.root = y;
+  } else if (x === x.parent.left) {
+    x.parent.left = y;
+  } else {
+    x.parent.right = y;
+  }
+  y.left = x;
+  x.parent = y;
+
+  var changed = recalcUp(x);
+  var hl = [[x.id, 'aug'], [y.id, 'aug']];
+  var msg = '旋转改变了子树成员 ⇒ 必须重算增广字段。';
+  if (changed.length === 0) {
+    msg += ' 本次重算发现 x.high 仍然是 ' + x.augHigh + '（没有变化）。';
+  } else {
+    for (var i = 0; i < changed.length; i++) {
+      msg += ' ' + changed[i].node.low + '.high: ' + changed[i].from + ' → ' + changed[i].to + '。';
+      hl.push([changed[i].node.id, 'aug']);
+    }
+  }
+  snap({
+    op: '增广', tag: 'aug', line: 'lr6', phase: 'insert', hl: hl,
+    desc: msg
+  });
+}
+
+function rightRotate(x) {
+  var c = CTX;
+  var y = x.left;
+  var beta = y.right;
+  snap({
+    op: '旋转', tag: 'rot', line: 'rr2', phase: 'insert',
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === c.nil ? null : beta.id, 'rb']],
+    desc: 'RIGHT-ROTATE(T, ' + x.low + ')：y = ' + y.low + '（x 的左孩子）顶上来成为子树根；' +
+      x.low + ' 降为 ' + y.low + ' 的右孩子；' +
+      (beta === c.nil ? 'y 的右子树是 NIL' : '中间子树 ' + beta.low + ' 转交给 ' + x.low + ' 的左边') + '。'
+  });
+
+  x.left = beta;
+  if (beta !== c.nil) { beta.parent = x; }
+  y.parent = x.parent;
+  if (x.parent === c.nil) {
+    c.root = y;
+  } else if (x === x.parent.right) {
+    x.parent.right = y;
+  } else {
+    x.parent.left = y;
+  }
+  y.right = x;
+  x.parent = y;
+
+  var changed = recalcUp(x);
+  var hl = [[x.id, 'aug'], [y.id, 'aug']];
+  var msg = '旋转改变了子树成员 ⇒ 必须重算增广字段。';
+  if (changed.length === 0) {
+    msg += ' 本次重算发现 x.high 仍然是 ' + x.augHigh + '（没有变化）。';
+  } else {
+    for (var i = 0; i < changed.length; i++) {
+      msg += ' ' + changed[i].node.low + '.high: ' + changed[i].from + ' → ' + changed[i].to + '。';
+      hl.push([changed[i].node.id, 'aug']);
+    }
+  }
+  snap({
+    op: '增广', tag: 'aug', line: 'rr6', phase: 'insert', hl: hl,
+    desc: msg
+  });
+}
+
+/* ---------- 区间的大小比较：以 (low, high) 为全序，左端点相同时再比右端点 ---------- */
+function ivLess(aLow, aHigh, bLow, bHigh) {
+  if (aLow !== bLow) { return aLow < bLow; }
+  return aHigh < bHigh;
+}
+
+/* 操作项是否为删除：[low, high, 'del'] 或 {low, op:'del'} */
+function isDeleteOp(entry) {
+  if (!entry) { return false; }
+  if (Array.isArray(entry)) { return entry.length > 2 && entry[2] === 'del'; }
+  return entry.op === 'del';
+}
+
+/* ---------- 插入 ---------- */
+function insertNode(low, high) {
+  var c = CTX;
+  var z = newNode(low, high, 'R');
+  snap({
+    op: '插入', tag: 'call', line: 'rb1', phase: 'insert', hl: [[z.id, 'z']],
+    desc: 'RB-INSERT(T, z)：把新区间 [' + low + ', ' + high + '] 作为红色节点 z 插入。' +
+      '新节点一律先染红（红色不增加黑高 ⇒ 只会破坏「红节点的孩子是黑」这一条性质）。'
+  });
+
+  var y = c.nil, x = c.root, guard = 0;
+  while (x !== c.nil && guard++ < 300) {
+    y = x;
+    var goLeft = ivLess(low, high, x.low, x.high);
+    snap({
+      op: '插入', tag: 'descend', line: goLeft ? 'rb5' : 'rb7', phase: 'insert',
+      hl: [[x.id, 'cur'], [z.id, 'z']],
+      desc: '比较 z.key.low = ' + low + ' 与 x.key.low = ' + x.low +
+        ' ⇒ ' + (goLeft ? 'z.key.low 更小，走左子树。' : 'z.key.low 不小于 x.key.low，走右子树。')
+    });
+    x = goLeft ? x.left : x.right;
+  }
+
+  z.parent = y;
+  if (y === c.nil) {
+    c.root = z;
+    snap({
+      op: '插入', tag: 'place', line: 'rb10', phase: 'insert', hl: [[z.id, 'z']],
+      desc: '树原本是空的 ⇒ z 直接成为根。'
+    });
+  } else {
+    var isLeft = ivLess(low, high, y.low, y.high);
+    if (isLeft) { y.left = z; } else { y.right = z; }
+    snap({
+      op: '插入', tag: 'place', line: isLeft ? 'rb11' : 'rb12', phase: 'insert',
+      hl: [[y.id, 'p'], [z.id, 'z']],
+      desc: 'z 挂到 ' + y.low + ' 的' + (isLeft ? '左' : '右') + '孩子上，并染成 RED。'
+    });
+  }
+  z.left = c.nil;
+  z.right = c.nil;
+
+  /* 增广：新节点自身的 high */
+  z.augHigh = z.high;
+  snap({
+    op: '增广', tag: 'aug', line: 'it2', phase: 'insert', hl: [[z.id, 'z']],
+    desc: 'INTERVAL-TREE-INSERT 第 2 行：x.high = x.key.high = ' + z.high +
+      '。新节点的增广字段先等于它自己的右端点，接下来沿父链向上传播 max。'
+  });
+
+  rbInsertFixup(z);
+
+  /* 增广：沿父链传播 max */
+  var p = z.parent;
+  while (p !== c.nil) {
+    var oldHigh = p.augHigh;
+    var newHigh = Math.max(p.augHigh, z.augHigh);
+    p.augHigh = newHigh;
+    if (newHigh !== oldHigh) {
+      snap({
+        op: '增广', tag: 'aug', line: 'it4', phase: 'insert', hl: [[p.id, 'aug']],
+        desc: 'INTERVAL-TREE-INSERT 第 4 行：p.high = max(p.high, x.high) = max(' + oldHigh + ', ' +
+          z.augHigh + ') = ' + newHigh + ' ⇒ 节点 ' + p.low + ' 的增广字段被抬高。'
+      });
+    }
+    p = p.parent;
+  }
+}
+
+function rbInsertFixup(z) {
+  var c = CTX;
+  var guard = 0;
+  while (z.parent !== c.nil && z.parent.color === 'R' && guard++ < 300) {
+    var p = z.parent;
+    var g = p.parent;
+    if (g === c.nil) { break; }
+    var isLeft = (p === g.left);
+    var uncle = isLeft ? g.right : g.left;
+
+    if (uncle.color === 'R') {
+      /* case 1：叔节点是红色 ⇒ 一次变色就修好 */
+      p.color = 'B';
+      uncle.color = 'B';
+      g.color = 'R';
+      snap({
+        op: '修复', tag: 'fix', caseName: 'case 1', line: 'rf4', phase: 'insert',
+        also: ['rf1', 'rf2', 'rf3', 'rf5', 'rf6'],
+        hl: [[p.id, 'p'], [uncle.id, 'u'], [g.id, 'g']],
+        desc: 'case 1（叔节点 ' + uncle.low + ' 是红色）：把父节点 ' + p.low + ' 和叔节点 ' + uncle.low +
+          ' 都染黑，祖父 ' + g.low + ' 染红，冲突上推到祖父。注意：颜色变化不影响增广字段 high（high 只看右端点）。'
+      });
+      z = g;
+    } else {
+      /* case 2 / 3：叔节点是黑色 */
+      var triangle = isLeft ? (z === p.right) : (z === p.left);
+      if (triangle) {
+        /* case 2：三角形 ⇒ 先旋转把折线拉直（CLRS：z = z.p 后旋转） */
+        z = p;
+        if (isLeft) { leftRotate(z); } else { rightRotate(z); }
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 2', line: 'rf7', phase: 'insert', also: ['rf1', 'rf2', 'rf7', 'rf8'],
+          hl: [[z.id, 'z'], [p.id, 'p'], [g.id, 'g']],
+          desc: 'case 2（叔节点是黑色，且 z 是父节点的' + (isLeft ? '右' : '左') + '孩子）：' +
+            g.low + ' → ' + p.low + ' → z 构成「三角形」（' + (isLeft ? 'LR' : 'RL') + ' 型折线）。' +
+            '先旋转一下把三点连成直线，再走 case 3。'
+        });
+      }
+      /* case 3：直线形 ⇒ 变色 + 旋转（CLRS：z.p 染黑，z.p.p 染红，再旋转 z.p.p） */
+      z.parent.color = 'B';
+      z.parent.parent.color = 'R';
+      var pivot = z.parent.parent;
+      if (isLeft) { rightRotate(pivot); } else { leftRotate(pivot); }
+      snap({
+        op: '修复', tag: 'fix', caseName: 'case 3', line: 'rf9', phase: 'insert', also: ['rf1', 'rf2', 'rf9', 'rf10'],
+        hl: [[pivot.id, 'g']],
+        desc: 'case 3（叔节点是黑色，三点已连成直线）：把 ' + pivot.low + ' 的左孩子染黑、自己染红，' +
+          '再对 ' + pivot.low + ' 旋转一次 ⇒ 红红冲突被彻底解决，红节点上移到祖父的位置。'
+      });
+    }
+  }
+  if (c.root !== c.nil && c.root.color !== 'B') {
+    c.root.color = 'B';
+    snap({
+      op: '修复', tag: 'fix', caseName: '性质 2', line: 'rb15', phase: 'insert',
+      hl: [[c.root.id, 'cur']],
+      desc: '把根染成 BLACK，保证「根是黑色」这一条性质成立。'
+    });
+  }
+}
+
+/* ---------- 删除 ---------- */
+/* 找到要删除的节点：low 必填；high 不为 null 时要求 low 与 high 都相等 */
+function findNodeForDelete(low, high) {
+  var c = CTX;
+  var x = c.root;
+  if (high === null || high === undefined) {
+    /* 只给了 low：取中序最靠前的那个 low 相同的节点 */
+    while (x !== c.nil && x.low < low) { x = x.right; }
+    while (x !== c.nil && x.low === low && x.left !== c.nil && x.left.low === low) { x = x.left; }
+    return (x === c.nil || x.low !== low) ? null : x;
+  }
+  /* low 与 high 都给定：按 (low, high) 全序查找 */
+  while (x !== c.nil) {
+    if (x.low === low && x.high === high) { return x; }
+    if (ivLess(x.low, x.high, low, high)) { x = x.left; } else { x = x.right; }
+  }
+  return null;
+}
+
+function treeMinimum(n) {
+  while (n.left !== CTX.nil) { n = n.left; }
+  return n;
+}
+
+function transplant(u, v) {
+  var c = CTX;
+  if (u.parent === c.nil) {
+    c.root = v;
+  } else if (u === u.parent.left) {
+    u.parent.left = v;
+  } else {
+    u.parent.right = v;
+  }
+  v.parent = u.parent;
+}
+
+function deleteNode(low, high) {
+  var c = CTX;
+  var z = findNodeForDelete(low, high);
+  if (!z) {
+    snap({
+      op: '删除', tag: 'warn', line: 'rd1', phase: 'delete',
+      desc: '树里没有区间 [' + low + ', ' + (high === null || high === undefined ? '?' : high) + ']，删除操作被忽略。'
+    });
+    return;
+  }
+  var y = z, yOrigColor = y.color, x = null;
+  snap({
+    op: '删除', tag: 'del', line: 'rd1', phase: 'delete', hl: [[z.id, 'cur']],
+    desc: 'RB-DELETE(T, z)：目标区间 [' + z.low + ', ' + z.high + ']（' + (z.color === 'R' ? '红' : '黑') + '节点）。' +
+      (z.left !== c.nil && z.right !== c.nil ? '它有两个孩子 ⇒ 用中序后继顶替。' :
+        z.left === c.nil && z.right === c.nil ? '它是叶子 ⇒ 直接摘除。' : '它只有一个孩子 ⇒ 直接摘除。')
+  });
+
+  if (z.left === c.nil) {
+    x = z.right;
+    transplant(z, z.right);
+    snap({
+      op: '删除', tag: 'del', line: 'rd3', phase: 'delete', hl: [[z.id, 'cur']],
+      desc: 'z 没有左孩子 ⇒ 用它的右子树直接顶替 z 的位置。'
+    });
+  } else if (z.right === c.nil) {
+    x = z.left;
+    transplant(z, z.left);
+    snap({
+      op: '删除', tag: 'del', line: 'rd3', phase: 'delete', hl: [[z.id, 'cur']],
+      desc: 'z 没有右孩子 ⇒ 用它的左子树直接顶替 z 的位置。'
+    });
+  } else {
+    y = treeMinimum(z.right);
+    yOrigColor = y.color;
+    x = y.right;
+    snap({
+      op: '删除', tag: 'del', line: 'rd4', phase: 'delete', hl: [[z.id, 'cur'], [y.id, 'ry']],
+      desc: 'z 有两个孩子 ⇒ 取 z 的中序后继 y = ' + y.low + '（[' + y.low + ', ' + y.high + ']）来顶替 z。'
+    });
+    if (y.parent === z) {
+      x.parent = y;
+    } else {
+      transplant(y, y.right);
+      y.right = z.right;
+      y.right.parent = y;
+    }
+    transplant(z, y);
+    y.left = z.left;
+    y.left.parent = y;
+    y.color = z.color;
+    snap({
+      op: '删除', tag: 'del', line: 'rd5', phase: 'delete', hl: [[y.id, 'ry']],
+      desc: '后继 y 顶替 z：继承 z 的颜色与左右子树 ⇒ 红黑性质 2（根是黑）与性质 5（黑高相等）不受影响。'
+    });
+  }
+
+  /* 删除改变了子树成员 ⇒ 整树重算增广字段 */
+  var changed = recomputeAll();
+  for (var i = 0; i < changed.length; i++) {
+    snap({
+      op: '增广', tag: 'aug', line: 'mh1', phase: 'delete', hl: [[changed[i].node.id, 'aug']],
+      desc: 'MAX-HIGH：删除后子树成员变了，重新计算 ' + changed[i].node.low + '.high = ' +
+        changed[i].from + ' → ' + changed[i].to + '（= max(自己, 左孩子, 右孩子)）。'
+    });
+  }
+
+  if (yOrigColor === 'B') {
+    rbDeleteFixup(x);
+  } else {
+    snap({
+      op: '删除', tag: 'del', line: 'rd7', phase: 'delete',
+      desc: '被摘掉的是红节点 ⇒ 黑高没有减少，不需要修复。'
+    });
+  }
+
+  /* 收尾再校准一次（旋转可能带来新的变化） */
+  var changed2 = recomputeAll();
+  for (var j = 0; j < changed2.length; j++) {
+    snap({
+      op: '增广', tag: 'aug', line: 'mh1', phase: 'delete', hl: [[changed2[j].node.id, 'aug']],
+      desc: 'MAX-HIGH：删除修复后再次校准 ' + changed2[j].node.low + '.high = ' +
+        changed2[j].from + ' → ' + changed2[j].to + '。'
+    });
+  }
+}
+
+function rbDeleteFixup(x) {
+  var c = CTX;
+  var guard = 0;
+  /* 注意：x 可能是 NIL 哨兵（NIL 是黑色），此时它代表「双黑」，循环必须继续 */
+  while (x !== c.root && x.color === 'B' && guard++ < 300) {
+    if (x === x.parent.left) {
+      var w = x.parent.right;
+      if (w.color === 'R') {
+        /* case 1：兄弟是红色 ⇒ 借一个黑色给它 */
+        w.color = 'B';
+        x.parent.color = 'R';
+        leftRotate(x.parent);
+        w = x.parent.right;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 1', line: 'rdf3', phase: 'delete', also: ['rdf1', 'rdf2', 'rdf4'],
+          hl: [[w.id, 'u'], [x.parent.id, 'p']],
+          desc: 'case 1（兄弟 w 是红色）：把 w 染黑、父节点染红，再绕父节点左旋 ⇒ 换上来一个黑色兄弟。' +
+            'case 1 本身不补黑高，只是把局面转成 case 2/3/4。'
+        });
+      }
+      if (w.left.color === 'B' && w.right.color === 'B') {
+        /* case 2：兄弟的两个孩子都是黑色 ⇒ 借不出来，把缺口上推 */
+        w.color = 'R';
+        x = x.parent;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 2', line: 'rdf5', phase: 'delete', also: ['rdf1', 'rdf6'],
+          hl: [[w.id, 'u']],
+          desc: 'case 2（兄弟 w 的两个孩子都是黑色）：借不出黑色 ⇒ 把 w 染红，让「欠下的那个黑」上推到父节点。'
+        });
+      } else {
+        if (w.right.color === 'B') {
+          /* case 3：兄弟的远儿子是黑色 ⇒ 转成 case 4 */
+          w.left.color = 'B';
+          w.color = 'R';
+          rightRotate(w);
+          w = x.parent.right;
+          snap({
+            op: '修复', tag: 'fix', caseName: 'case 3', line: 'rdf7', phase: 'delete', also: ['rdf1', 'rdf8'],
+            hl: [[w.id, 'u']],
+            desc: 'case 3（兄弟 w 的「远儿子」w.right 是黑色）：把近儿子 w.left 染黑、w 染红，再对 w 做右旋 ⇒ 局面转成 case 4。'
+          });
+        }
+        /* case 4：兄弟是黑色且带一个红色孩子 ⇒ 借一个黑色，缺口补上 */
+        w.color = x.parent.color;
+        x.parent.color = 'B';
+        w.right.color = 'B';
+        leftRotate(x.parent);
+        x = c.root;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 4', line: 'rdf9', phase: 'delete', also: ['rdf1', 'rdf10', 'rdf11'],
+          hl: [[w.id, 'u']],
+          desc: 'case 4（兄弟 w 的远儿子是红色）：w 继承父节点的颜色、父节点染黑、w.right 染黑，再对父节点做左旋 ' +
+            '⇒ 这一步真正把「欠下的黑色」补给了 x，性质 5（黑高相等）恢复。'
+        });
+      }
+    } else {
+      /* ---- 镜像分支 ---- */
+      var w2 = x.parent.left;
+      if (w2.color === 'R') {
+        w2.color = 'B';
+        x.parent.color = 'R';
+        rightRotate(x.parent);
+        w2 = x.parent.left;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 1', line: 'rdf3', phase: 'delete', also: ['rdf1', 'rdf2', 'rdf4'],
+          hl: [[w2.id, 'u'], [x.parent.id, 'p']],
+          desc: 'case 1（镜像分支）：兄弟 w 是红色 ⇒ w 染黑、父节点染红，再对父节点做右旋。'
+        });
+      }
+      if (w2.left.color === 'B' && w2.right.color === 'B') {
+        w2.color = 'R';
+        x = x.parent;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 2', line: 'rdf5', phase: 'delete', also: ['rdf1', 'rdf6'],
+          hl: [[w2.id, 'u']],
+          desc: 'case 2（镜像分支）：兄弟 w 的两个孩子都是黑色 ⇒ 借不出黑色 ⇒ w 染红，缺口上推。'
+        });
+      } else {
+        if (w2.left.color === 'B') {
+          w2.right.color = 'B';
+          w2.color = 'R';
+          leftRotate(w2);
+          w2 = x.parent.left;
+          snap({
+            op: '修复', tag: 'fix', caseName: 'case 3', line: 'rdf7', phase: 'delete', also: ['rdf1', 'rdf8'],
+            hl: [[w2.id, 'u']],
+            desc: 'case 3（镜像分支）：兄弟 w 的远儿子 w.left 是黑色 ⇒ 近儿子染黑、w 染红并左旋 ⇒ 局面转成 case 4。'
+          });
+        }
+        w2.color = x.parent.color;
+        x.parent.color = 'B';
+        w2.left.color = 'B';
+        rightRotate(x.parent);
+        x = c.root;
+        snap({
+          op: '修复', tag: 'fix', caseName: 'case 4', line: 'rdf9', phase: 'delete', also: ['rdf1', 'rdf10', 'rdf11'],
+          hl: [[w2.id, 'u']],
+          desc: 'case 4（镜像分支）：w 继承父节点颜色、父节点染黑、w.left 染黑，再对父节点右旋 ⇒ 黑高恢复，修复结束。'
+        });
+      }
+    }
+  }
+  if (x.color !== 'B') {
+    x.color = 'B';
+    snap({
+      op: '修复', tag: 'fix', caseName: '收尾', line: 'rdf12', phase: 'delete', hl: [[x.id, 'cur']],
+      desc: '把 x 染成 BLACK（补上最后缺失的那一个黑节点）。'
+    });
+  }
+}
+
+/* =========================================================================
+   查询：INTERVAL-SEARCH-AUG（在纯数据树上运行，便于外部独立验证）
+   ========================================================================= */
+function searchInterval(tree, q) {
+  var nodes = tree.nodes;
+  var visited = [];
+  var skipped = [];
+  var answers = [];
+
+  function visit(idx) {
+    if (idx === null || idx === undefined) { return; }
+    var nd = nodes[idx];
+    visited.push(nd);
+    if (nd.left !== null) {
+      var lh = nodes[nd.left].augHigh;
+      if (lh < q) {
+        skipped.push(nodes[nd.left]);
+      } else {
+        visit(nd.left);
+      }
+    }
+    if (nd.low <= q && q <= nd.high) {
+      answers.push(nd);
+    }
+    if (nd.right !== null) {
+      if (q < nd.low) {
+        skipped.push(nodes[nd.right]);
+      } else if (nodes[nd.right].augHigh < q) {
+        skipped.push(nodes[nd.right]);
+      } else {
+        visit(nd.right);
+      }
+    }
+  }
+  visit(tree.root);
+
+  return { visited: visited, skipped: skipped, answers: answers };
+}
+
+/* 带插桩的查询：每一步都产生一个不可变快照 */
+function runSearch(tree, q) {
+  var nodes = tree.nodes;
+  var visited = [];
+  var skipped = [];
+  var answers = [];
+  var visitedIds = [];
+  var skippedIds = [];
+  var answerIds = [];
+  var naive = tree.count;
+  var stack = [];
+
+  function emitStep(o) {
+    o.tree = copyTree(tree);
+    o.phase = 'search';
+    o.q = q;
+    o.visited = visitedIds;
+    o.skipped = skippedIds;
+    o.answers = answerIds;
+    o.naive = naive;
+    o.stack = stack;
+    return snap(o);
+  }
+
+  function markSubtree(idx, set) {
+    if (idx === null || idx === undefined) { return; }
+    set[nodes[idx].id] = true;
+    markSubtree(nodes[idx].left, set);
+    markSubtree(nodes[idx].right, set);
+  }
+
+  function visit(idx) {
+    if (idx === null || idx === undefined) { return; }
+    var nd = nodes[idx];
+    visited.push(nd);
+    visitedIds.push(nd.id);
+    stack.push('x=[' + nd.low + ',' + nd.high + ']');
+    emitStep({
+      op: '查询', tag: 'descend', line: 'sr3', hl: [[nd.id, 'cur']],
+      desc: '访问节点 x = [' + nd.low + ', ' + nd.high + ']：增广字段 x.high = ' + nd.augHigh +
+        '（该子树内最大的右端点），区间自身右端点 = ' + nd.high + '。'
+    });
+
+    /* 左子树 */
+    if (nd.left !== null) {
+      var lh = nodes[nd.left].augHigh;
+      if (lh < q) {
+        skipped.push(nodes[nd.left]);
+        skippedIds.push(nodes[nd.left].id);
+        emitStep({
+          op: '查询', tag: 'skip', line: 'sra3',
+          also: ['sra2', 'sra1'],
+          hl: [[nd.id, 'cur'], [nodes[nd.left].id, 'h-skip']],
+          desc: '增广剪枝 ①：左子树的增广字段 left.high = ' + lh + ' < q = ' + q +
+            ' ⇒ 左子树里所有区间的右端点都小于 q，整棵左子树与 q 不相交 ⇒ ' +
+            '一次比较就把这棵子树整体跳过（朴素做法必须逐个访问它们）。'
+        });
+      } else {
+        emitStep({
+          op: '查询', tag: 'descend', line: 'sra5',
+          hl: [[nd.id, 'cur'], [nodes[nd.left].id, 'p']],
+          desc: '左子树的增广字段 left.high = ' + lh + ' ≥ q = ' + q +
+            ' ⇒ 左子树里可能还有与 q 相交的区间，必须继续往下查。'
+        });
+        visit(nd.left);
+      }
+    }
+
+    /* 命中判定 */
+    if (nd.low <= q && q <= nd.high) {
+      answers.push(nd);
+      answerIds.push(nd.id);
+      emitStep({
+        op: '查询', tag: 'hit', line: 'sra7', also: ['sra6'],
+        hl: [[nd.id, 'hit']],
+        desc: '命中：x.key.low = ' + nd.low + ' ≤ q = ' + q + ' ≤ x.key.high = ' + nd.high +
+          ' ⇒ 区间 [' + nd.low + ', ' + nd.high + '] 与 q 相交，加入答案集合。'
+      });
+    } else if (q < nd.low) {
+      emitStep({
+        op: '查询', tag: 'compare', line: 'sra8',
+        hl: [[nd.id, 'cur']],
+        desc: 'q = ' + q + ' < x.key.low = ' + nd.low + ' ⇒ q 完全在这个区间的左边，' +
+          'x 自己不是答案；同时右子树里所有区间的左端点都 > ' + nd.low + ' > q ⇒ 右子树整体可跳过。'
+      });
+    } else {
+      emitStep({
+        op: '查询', tag: 'compare', line: 'sra6',
+        hl: [[nd.id, 'cur']],
+        desc: 'q = ' + q + ' > x.key.high = ' + nd.high + ' ⇒ q 完全在这个区间的右边，x 自己不是答案；' +
+          '但 x.high = ' + nd.augHigh + ' ≥ q 说明这棵子树里别的区间仍可能与 q 相交。'
+      });
+    }
+
+    /* 右子树 */
+    if (nd.right !== null) {
+      if (q < nd.low) {
+        skipped.push(nodes[nd.right]);
+        skippedIds.push(nodes[nd.right].id);
+        emitStep({
+          op: '查询', tag: 'skip', line: 'sra9',
+          hl: [[nd.id, 'cur'], [nodes[nd.right].id, 'h-skip']],
+          desc: '剪枝 ②：q = ' + q + ' < x.key.low = ' + nd.low +
+            ' ⇒ 右子树里所有区间的左端点都 > q，整棵右子树与 q 不相交 ⇒ 跳过。'
+        });
+      } else if (nodes[nd.right].augHigh < q) {
+        skipped.push(nodes[nd.right]);
+        skippedIds.push(nodes[nd.right].id);
+        emitStep({
+          op: '查询', tag: 'skip', line: 'sra11',
+          hl: [[nd.id, 'cur'], [nodes[nd.right].id, 'h-skip']],
+          desc: '增广剪枝 ③：右子树的增广字段 right.high = ' + nodes[nd.right].augHigh + ' < q = ' + q +
+            ' ⇒ 右子树里所有区间的右端点都小于 q，整棵右子树跳过。'
+        });
+      } else {
+        emitStep({
+          op: '查询', tag: 'descend', line: 'sra13',
+          hl: [[nd.id, 'cur'], [nodes[nd.right].id, 'p']],
+          desc: '右子树的增广字段 right.high = ' + nodes[nd.right].augHigh + ' ≥ q = ' + q +
+            ' ⇒ 右子树里可能还有与 q 相交的区间，继续往下查。'
+        });
+        visit(nd.right);
+      }
+    }
+
+    stack.pop();
+  }
+
+  snap({
+    op: '查询', tag: 'init', line: 'sr1', phase: 'search', q: q,
+    tree: copyTree(tree),
+    visited: visitedIds, skipped: skippedIds, answers: answerIds, naive: naive,
+    desc: 'INTERVAL-SEARCH-AUG(T, q = ' + q + ')：开始查询。目标是找出所有与 q 相交的区间。' +
+      '朴素做法要把整棵树逐个节点检查一遍（' + naive + ' 个节点）；' +
+      '增广做法借助 x.high 可以整棵跳过 ⇒ 目标复杂度 Θ(lg n + k)。'
+  });
+  visit(tree.root);
+
+  var ansTxt = answers.length
+    ? answers.map(function (a) { return '[' + a.low + ',' + a.high + ']'; }).join('、')
+    : '（空）';
+  snap({
+    op: '查询', tag: 'finish', line: 'sr3', phase: 'search', q: q,
+    tree: copyTree(tree),
+    visited: visitedIds, skipped: skippedIds, answers: answerIds, naive: naive,
+    desc: '查询结束：答案集合 = ' + ansTxt + '（k = ' + answers.length + ' 个区间）。' +
+      '本次增广做法访问了 ' + visited.length + ' 个节点、跳过了 ' + skipped.length +
+      ' 棵子树；朴素做法需要访问全部 ' + naive + ' 个节点 ⇒ 总复杂度 Θ(lg n + k)。'
+  });
+}
+
+/* =========================================================================
+   组装步骤
+   ========================================================================= */
+function buildSteps(intervals, q) {
+  var savedCtx = CTX;
+  var savedOut = OUT;
+  CTX = makeCtx();
+  EMIT_ON = true;
+  baseSteps = [];
+  OUT = baseSteps;
+
+  snap({
+    op: '初始化', tag: 'init', phase: 'insert',
+    desc: '准备构造区间树：依次插入 ' + intervals.length + ' 个区间。' +
+      '每插入一个区间，都要沿父链把增广字段 high 向上传播；每做一次旋转，都要重算被改变子树的 high。'
+  });
+
+  var i;
+  for (i = 0; i < intervals.length; i++) {
+    if (isDeleteOp(intervals[i])) { deleteNode(intervals[i][0], intervals[i][1]); }
+    else { insertNode(intervals[i][0], intervals[i][1]); }
+  }
+
+  var tree = serializeTree(CTX);
+  lastTree = tree;
+  var an = analyzeTree(tree);
+  snap({
+    op: '初始化', tag: 'finish', phase: 'insert',
+    desc: '插入完成：' + an.count + ' 个节点，树高 ' + an.height + '，黑高 ' + an.bh + '。' +
+      (an.augOk ? '所有节点的增广字段 high 都等于其子树内最大的右端点 ✓' : '注意：有节点的增广字段不正确 ✗') +
+      '下面开始执行 INTERVAL-SEARCH-AUG。'
+  });
+
+  searchSteps = [];
+  OUT = searchSteps;
+  runSearch(tree, q);
+
+  steps = baseSteps.concat(searchSteps);
+  CTX = savedCtx;
+  OUT = savedOut;
+  return steps;
+}
+
+/* 只重新生成查询阶段（改 q 时用） */
+function rebuildSearch(q) {
+  if (!lastTree) { return steps; }
+  searchSteps = [];
+  var savedOut = OUT;
+  OUT = searchSteps;
+  runSearch(lastTree, q);
+  OUT = savedOut;
+  steps = baseSteps.concat(searchSteps);
+  return steps;
+}
+
+/* 对外暴露：纯数据树（不产生任何步骤） */
+function buildTree(intervals) {
+  var savedCtx = CTX;
+  var savedOut = OUT;
+  var savedEmit = EMIT_ON;
+  CTX = makeCtx();
+  EMIT_ON = false;
+  OUT = [];
+  var i;
+  for (i = 0; i < intervals.length; i++) {
+    if (isDeleteOp(intervals[i])) { deleteNode(intervals[i][0], intervals[i][1]); }
+    else { insertNode(intervals[i][0], intervals[i][1]); }
+  }
+  var t = serializeTree(CTX);
+  CTX = savedCtx;
+  OUT = savedOut;
+  EMIT_ON = savedEmit;
+  return t;
+}
+
+/* =========================================================================
+   视图层
+   ========================================================================= */
+var LEVEL_H = 76, NODE_W = 68, MIN_GAP = 76, PAD_X = 46, PAD_Y = 32;
+var ROW_H = 15, AXIS_H = 26, DEFAULT_W = 760;
+
+/* 布局：x 按值轴线性分配（值的顺序 == 中序顺序），y 按深度分配 */
+function computeLayout(tree) {
+  var nodes = tree.nodes;
+  var depth = {};
+  var maxDepth = 0;
+  var i;
+
+  function markDepth(idx, d) {
+    if (idx === null || idx === undefined) { return; }
+    depth[idx] = d;
+    if (d > maxDepth) { maxDepth = d; }
+    markDepth(nodes[idx].left, d + 1);
+    markDepth(nodes[idx].right, d + 1);
+  }
+  markDepth(tree.root, 0);
+
+  var vlo = domain.lo, vhi = domain.hi;
+  if (!(vhi > vlo)) { vhi = vlo + 1; }
+
+  /* 画布宽度：至少能放下所有节点（同一层不重叠） */
+  var containerW = ($('tree') && $('tree').clientWidth) ? $('tree').clientWidth : 0;
+  var w = Math.max(containerW || 0, DEFAULT_W, nodes.length * MIN_GAP + PAD_X * 2);
+  var scale = (w - PAD_X * 2) / (vhi - vlo);
+
+  function valToX(v) { return PAD_X + (v - vlo) * scale; }
+
+  /* 初始位置：值轴上的 low */
+  var pos = {};
+  for (i = 0; i < nodes.length; i++) {
+    pos[i] = { x: valToX(nodes[i].low), y: PAD_Y + (depth[i] || 0) * LEVEL_H };
+  }
+
+  /* 同一层做最小间距修正（节点盒子不重叠），必要时把画布拉宽 */
+  var guard = 0;
+  while (guard++ < 6) {
+    var byDepth = {};
+    for (i = 0; i < nodes.length; i++) {
+      var d = depth[i] || 0;
+      if (!byDepth[d]) { byDepth[d] = []; }
+      byDepth[d].push(i);
+    }
+    var grew = false;
+    for (var k in byDepth) {
+      var arr = byDepth[k];
+      arr.sort(function (a, b) { return pos[a].x - pos[b].x; });
+      for (var j = 1; j < arr.length; j++) {
+        if (pos[arr[j]].x < pos[arr[j - 1]].x + MIN_GAP) {
+          pos[arr[j]].x = pos[arr[j - 1]].x + MIN_GAP;
+          grew = true;
+        }
+      }
+    }
+    var maxX = 0;
+    for (i = 0; i < nodes.length; i++) { if (pos[i].x > maxX) { maxX = pos[i].x; } }
+    var need = maxX + NODE_W / 2 + PAD_X;
+    if (need > w) {
+      w = need;
+      scale = (w - PAD_X * 2) / (vhi - vlo);
+      /* 重新按新的比例尺放一遍，然后再次做间距修正 */
+      for (i = 0; i < nodes.length; i++) {
+        pos[i].x = Math.max(pos[i].x, valToX(nodes[i].low));
+      }
+      continue;
+    }
+    if (!grew) { break; }
+  }
+
+  var treeH = PAD_Y * 2 + (maxDepth + 1) * LEVEL_H;
+  var bandH = nodes.length * ROW_H + 10;
+  return {
+    pos: pos, depth: depth, w: w, h: treeH + bandH + AXIS_H,
+    treeH: treeH, bandH: bandH, scale: scale, valToX: valToX,
+    vlo: vlo, vhi: vhi, maxDepth: maxDepth
+  };
+}
+
+/* 收集被跳过的子树涉及的所有节点 */
+function collectSkipped(tree, st) {
+  var all = {}, roots = {};
+  for (var i = 0; i < st.skipped.length; i++) {
+    roots[st.skipped[i]] = true;
+    (function mark(idx) {
+      if (idx === null || idx === undefined) { return; }
+      all[tree.nodes[idx].id] = true;
+      mark(tree.nodes[idx].left);
+      mark(tree.nodes[idx].right);
+    })(tree.root === null ? null : idxOfId(tree, st.skipped[i]));
+  }
+  return { all: all, roots: roots };
+}
+
+function idxOfId(tree, id) {
+  for (var i = 0; i < tree.nodes.length; i++) {
+    if (tree.nodes[i].id === id) { return i; }
+  }
+  return null;
+}
+
+function srcText(who) {
+  if (who === 'left') { return '左孩子'; }
+  if (who === 'right') { return '右孩子'; }
+  return '自己';
+}
+function srcGlyph(who) {
+  if (who === 'left') { return '◀'; }
+  if (who === 'right') { return '▶'; }
+  return '▲';
+}
+
+function renderTree(st) {
+  var tree = st.tree;
+  var lay = computeLayout(tree);
+  var scene = $('scene');
+  var edgesBox = $('edges');
+  var nodesBox = $('nodes');
+  var bandBox = $('band');
+  var axisBox = $('axis');
+  var qBox = $('qbox');
+
+  scene.style.width = lay.w + 'px';
+  scene.style.height = lay.h + 'px';
+  edgesBox.innerHTML = '';
+  nodesBox.innerHTML = '';
+  bandBox.innerHTML = '';
+  axisBox.innerHTML = '';
+  qBox.innerHTML = '';
+
+  if (tree.count === 0) {
+    var em = document.createElement('div');
+    em.className = 'tempty';
+    em.textContent = '（空树）';
+    nodesBox.appendChild(em);
+    renderAxis(axisBox, lay);
+    return lay;
+  }
+
+  var skipped = collectSkipped(tree, st);
+  var hot = {};
+  for (var hid in st.hl) { hot[hid] = true; }
+  var ansSet = {};
+  for (var ai = 0; ai < st.answers.length; ai++) { ansSet[st.answers[ai]] = true; }
+
+  /* 连线 */
+  for (var i = 0; i < tree.nodes.length; i++) {
+    var n = tree.nodes[i];
+    if (n.parent === null) { continue; }
+    var p = lay.pos[n.parent], c = lay.pos[i];
+    if (!p || !c) { continue; }
+    var dx = c.x - p.x, dy = c.y - p.y;
+    var e = document.createElement('div');
+    var cls = 'tedge';
+    if (hot[n.parent] || hot[i]) { cls += ' e-hot'; }
+    if (skipped.all[n.id] && skipped.all[tree.nodes[n.parent].id]) { cls += ' e-dim'; }
+    e.className = cls;
+    e.style.left = p.x + 'px';
+    e.style.top = p.y + 'px';
+    e.style.width = Math.sqrt(dx * dx + dy * dy) + 'px';
+    e.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)';
+    edgesBox.appendChild(e);
+  }
+
+  /* 节点 */
+  for (var j = 0; j < tree.nodes.length; j++) {
+    var nd = tree.nodes[j];
+    var rec = nodeEls[nd.id];
+    if (!rec) {
+      var el = document.createElement('div');
+      el.className = 'tnode';
+      var iv = document.createElement('span');
+      iv.className = 'iv';
+      var ag = document.createElement('span');
+      ag.className = 'ag';
+      var bh = document.createElement('span');
+      bh.className = 'bh';
+      var sk = document.createElement('span');
+      sk.className = 'sk';
+      sk.textContent = '跳过';
+      el.appendChild(iv);
+      el.appendChild(ag);
+      el.appendChild(bh);
+      el.appendChild(sk);
+      nodesBox.appendChild(el);
+      rec = { el: el, iv: iv, ag: ag, bh: bh, sk: sk };
+      nodeEls[nd.id] = rec;
+    }
+    var role = st.hl[nd.id];
+    var cls2 = 'tnode ' + (nd.color === 'R' ? 'red' : 'black');
+    if (skipped.all[nd.id]) { cls2 += ' dimmed'; }
+    if (skipped.roots[nd.id]) { cls2 += ' h-skip'; }
+    if (ansSet[nd.id]) { cls2 += ' h-hit'; }
+    if (role) { cls2 += ' h-' + role; }
+    rec.el.className = cls2;
+
+    rec.iv.textContent = '[' + nd.low + ',' + nd.high + ']';
+    var src = st.an.srcOf[j] || { who: 'self', tie: false };
+    rec.ag.textContent = (showSrc ? srcGlyph(src.who) : '') + nd.augHigh;
+    rec.ag.title = '增广字段 high = ' + nd.augHigh + '（来源：' + srcText(src.who) + (src.tie ? '，有并列' : '') + '）';
+    var bhv = st.an.bhMap[j];
+    rec.bh.textContent = showBH ? ('bh ' + bhv) : '';
+    rec.bh.style.display = showBH ? '' : 'none';
+    rec.sk.style.display = skipped.roots[nd.id] ? '' : 'none';
+
+    var p2 = lay.pos[j];
+    rec.el.style.left = p2.x + 'px';
+    rec.el.style.top = p2.y + 'px';
+  }
+
+  /* 清理已经不在树里的节点 */
+  for (var old in nodeEls) {
+    var alive = false;
+    for (var q2 = 0; q2 < tree.nodes.length; q2++) {
+      if (String(tree.nodes[q2].id) === String(old)) { alive = true; break; }
+    }
+    if (!alive) {
+      var oe = nodeEls[old].el;
+      if (oe && oe.parentNode) { oe.parentNode.removeChild(oe); }
+      delete nodeEls[old];
+    }
+  }
+
+  renderBand(bandBox, tree, st, lay, ansSet);
+  renderAxis(axisBox, lay);
+
+  /* 查询线 */
+  if (st.q !== null && st.q !== undefined) {
+    var qx = lay.valToX(st.q);
+    var line = document.createElement('div');
+    line.className = 'qline';
+    line.style.left = (qx - 1) + 'px';
+    line.style.top = '0px';
+    line.style.height = lay.h + 'px';
+    qBox.appendChild(line);
+    var tag = document.createElement('div');
+    tag.className = 'qtag';
+    tag.textContent = 'q = ' + st.q;
+    tag.style.left = qx + 'px';
+    tag.style.top = '4px';
+    qBox.appendChild(tag);
+  }
+  return lay;
+}
+
+/* 区间轴：每个区间一条，标出与 q 相交的那些 */
+function renderBand(box, tree, st, lay, ansSet) {
+  box.style.top = lay.treeH + 'px';
+  box.style.height = lay.bandH + 'px';
+  if (!showBand) { box.innerHTML = ''; return; }
+  var rows = st.an.inorder;
+  for (var i = 0; i < rows.length; i++) {
+    var nd = tree.nodes[rows[i]];
+    var row = document.createElement('div');
+    row.className = 'brow';
+    row.style.top = (i * ROW_H + 3) + 'px';
+    var lab = document.createElement('span');
+    lab.className = 'blab';
+    lab.textContent = '[' + nd.low + ',' + nd.high + ']';
+    var bar = document.createElement('div');
+    bar.className = 'bbar';
+    var x1 = lay.valToX(nd.low), x2 = lay.valToX(nd.high);
+    if (x2 < x1) { x2 = x1; }
+    if (x2 - x1 < 3) { x2 = x1 + 3; }
+    bar.style.left = x1 + 'px';
+    bar.style.width = (x2 - x1) + 'px';
+    if (ansSet[nd.id]) { bar.className = 'bbar hit'; }
+    row.appendChild(lab);
+    row.appendChild(bar);
+    box.appendChild(row);
+  }
+}
+
+/* 值轴刻度 */
+function renderAxis(box, lay) {
+  box.style.top = (lay.treeH + lay.bandH) + 'px';
+  box.style.height = AXIS_H + 'px';
+  var span = lay.vhi - lay.vlo;
+  var step = Math.max(1, Math.round(span / 10));
+  var v = lay.vlo;
+  while (v <= lay.vhi + 0.0001) {
+    var x = lay.valToX(v);
+    var t = document.createElement('div');
+    t.className = 'tick';
+    t.style.left = x + 'px';
+    var lb = document.createElement('div');
+    lb.className = 'tlab';
+    lb.textContent = String(v);
+    lb.style.left = x + 'px';
+    box.appendChild(t);
+    box.appendChild(lb);
+    v += step;
+  }
+}
+
+/* ---------- 伪代码高亮 ---------- */
+function renderCode(st) {
+  var lines = document.querySelectorAll('.ln');
+  var ids = {};
+  if (st.line) { ids[st.line] = true; }
+  if (st.also) {
+    for (var i = 0; i < st.also.length; i++) { ids[st.also[i]] = true; }
+  }
+  for (var j = 0; j < lines.length; j++) {
+    var id = lines[j].getAttribute('data-line');
+    lines[j].classList.toggle('active', !!ids[id]);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', Object.keys(ids).length > 0 && !has);
+  }
+}
+
+/* ---------- 状态 / 信息片 ---------- */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var an = st.an;
+  var chips = [];
+  if (st.op) { chips.push(pill('cp', '当前操作', st.op)); }
+  if (st.caseName) { chips.push(pill('cx', '分支', st.caseName)); }
+  chips.push(pill('', '节点数', an.count));
+  chips.push(pill('', '树高 h', an.height));
+  chips.push(pill('', '黑高 bh', an.bh));
+  chips.push(pill('cp', '查询点 q', st.q === null || st.q === undefined ? '—' : st.q));
+  chips.push(pill('ci', '已访问', st.visited.length));
+  chips.push(pill('cj', '已跳过子树', st.skipped.length));
+  chips.push(pill('cx', '答案个数 k', st.answers.length));
+  var curTxt = '—';
+  var lastVisited = st.visited.length ? st.visited[st.visited.length - 1] : null;
+  if (lastVisited !== null && lastVisited !== undefined) {
+    var ln = idxOfId(st.tree, lastVisited);
+    if (ln !== null) {
+      curTxt = '[' + st.tree.nodes[ln].low + ',' + st.tree.nodes[ln].high + ']';
+    }
+  }
+  chips.push(pill('', '当前节点', curTxt));
+  if (an.augOk) {
+    chips.push('<span class="chip ci">增广字段 <b>全部 ✓</b></span>');
+  } else {
+    chips.push('<span class="chip cj">增广字段 <b>' + an.augBad.length + ' 处 ✗</b></span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ---------- 查询递归栈 ---------- */
+function renderStack(st) {
+  var el = $('stack');
+  var fr = st.stack || [];
+  if (!fr.length) {
+    el.innerHTML = '<span class="arrow">（空）</span>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < fr.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === fr.length - 1 ? ' top' : '') + '">' + fr[i] + '</span>';
+  }
+  el.innerHTML = html;
+}
+
+/* ---------- 复杂度面板 ---------- */
+function renderComplexity(st) {
+  var an = st.an;
+  var visited = st.visited.length;
+  var naive = st.naive;
+  var k = st.answers.length;
+  var searching = (st.q !== null && st.q !== undefined);
+
+  var html = '';
+  if (!searching) {
+    html += '<div class="pnote">当前处于插入 / 删除阶段，还没有执行查询。' +
+      '把查询点 q 填进工具栏后点「执行查询」，就能看到带增广剪枝的区间查找。</div>';
+  } else {
+    html += '<div class="kvrow">' +
+      '<span>增广做法访问节点数<i>INTERVAL-SEARCH-AUG</i><b>' + visited + '</b></span>' +
+      '<span>朴素做法访问节点数<i>无增广，逐个检查</i><b>' + naive + '</b></span>' +
+      '<span>答案个数 k<i>与 q 相交的区间</i><b>' + k + '</b></span>' +
+      '<span>总复杂度<i>Θ(lg n + k)</i><b>Θ(lg ' + Math.max(2, an.count) + ' + ' + k + ')</b></span>' +
+      '</div>';
+    var ratio = naive > 0 ? (visited / naive) : 0;
+    html += '<div class="meterwrap">' +
+      '<div class="meter"><div class="fill' + (ratio > 0.5 ? ' over' : '') + '" style="width:' +
+      Math.min(100, Math.max(2, ratio * 100)).toFixed(1) + '%"></div></div>' +
+      '<div class="meterlbl"><span>增广 ' + visited + ' / 朴素 ' + naive + ' 个节点</span>' +
+      '<span>省下 ' + Math.max(0, naive - visited) + ' 次节点访问（' +
+      (naive > 0 ? (100 - ratio * 100).toFixed(0) : 0) + '%）</span></div>' +
+      '<div class="pnote' + (ratio < 0.5 ? ' ok' : ' warn') + '">' +
+      (ratio < 0.5
+        ? '✓ 增广字段让查询只碰了少数几个节点：整棵被跳过的子树一次比较就砍掉了。'
+        : '提示：答案很多时（k 接近 n）本来就必须逐个输出，省不下多少；答案少时优势最明显。') +
+      '</div></div>';
+  }
+  $('cxList').innerHTML = html;
+  $('cxState').textContent = searching ? ('访问 ' + visited + ' / ' + naive + ' 个节点') : '待查询';
+  $('cxState').style.color = searching && visited <= naive ? '#63dcc2' : '#8298b8';
+}
+
+/* ---------- 增广正确性自检 ---------- */
+function renderAugCheck(st) {
+  var tree = st.tree;
+  var an = st.an;
+  var html = '';
+  if (tree.count === 0) {
+    html += '<div class="pnote">树是空的，没有任何节点需要校验。</div>';
+  } else {
+    for (var i = 0; i < tree.nodes.length; i++) {
+      var nd = tree.nodes[i];
+      var ok = an.augOk && an.augBad.indexOf(nd.id) < 0;
+      var src = an.srcOf[i] || { who: 'self', tie: false };
+      html += '<div class="prow ' + (ok ? 'ok' : 'bad') + '">' +
+        '<span class="pmark">' + (ok ? '✓' : '✗') + '</span>' +
+        '<span class="ptext">[' + nd.low + ',' + nd.high + '] 的 high = <b>' + nd.augHigh + '</b>' +
+        (ok ? '' : '（独立复算应为 ' + src.max + '）') +
+        '<br><i>来源：' + srcText(src.who) + (src.tie ? '（有并列）' : '') +
+        ' · 子树 ' + (an.sizeOf[i] || 1) + ' 个节点 · 独立复算 = max(自己 ' + nd.high +
+        ', 左 ' + (nd.left !== null ? tree.nodes[nd.left].augHigh : '—') +
+        ', 右 ' + (nd.right !== null ? tree.nodes[nd.right].augHigh : '—') + ')</i></span></div>';
+    }
+  }
+  $('augList').innerHTML = html;
+  $('augState').textContent = an.augOk ? ('全部 ' + tree.count + ' 个节点 ✓') : (an.augBad.length + ' 处不一致 ✗');
+  $('augState').style.color = an.augOk ? '#63dcc2' : '#ff9dab';
+}
+
+/* ---------- 节点对照表 ---------- */
+function renderTable(st) {
+  var tree = st.tree;
+  var an = st.an;
+  var html = '<table class="tbl"><thead><tr>' +
+    '<th>节点</th><th>区间 [low,high]</th><th>增广 high</th><th>颜色</th><th>子树</th><th>high 的来源</th>' +
+    '</tr></thead><tbody>';
+  var rows = an.inorder;
+  for (var i = 0; i < rows.length; i++) {
+    var nd = tree.nodes[rows[i]];
+    var src = an.srcOf[rows[i]] || { who: 'self', tie: false };
+    var ok = an.augBad.indexOf(nd.id) < 0;
+    html += '<tr' + (ok ? '' : ' class="bad"') + '>' +
+      '<td class="k">' + nd.low + '</td>' +
+      '<td>[' + nd.low + ',' + nd.high + ']</td>' +
+      '<td class="' + (ok ? 'ok' : 'no') + '">' + nd.augHigh + (ok ? ' ✓' : ' ✗') + '</td>' +
+      '<td class="' + (nd.color === 'R' ? 'no' : 'ok') + '">' + (nd.color === 'R' ? '红' : '黑') + '</td>' +
+      '<td>' + (an.sizeOf[rows[i]] || 1) + ' 个节点</td>' +
+      '<td class="src">' + srcText(src.who) + (src.tie ? '（并列）' : '') + '</td>' +
+      '</tr>';
+  }
+  html += '</tbody></table>';
+  $('tblList').innerHTML = html;
+  $('tblState').textContent = tree.count + ' 个节点';
+}
+
+/* ---------- 主渲染 ---------- */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderTree(st);
+  renderCode(st);
+  renderStatus(st);
+  renderStack(st);
+  renderComplexity(st);
+  renderAugCheck(st);
+  renderTable(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ---------- 播放控制 ---------- */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ---------- 数据生成 ---------- */
+function randInt(n) { return Math.floor(Math.random() * n); }
+
+/* 生成一组区间，并同时确定值轴范围 */
+function makeIntervals(kind, n) {
+  var ivs = [];
+  var i, a, b;
+  if (kind === 'disjoint') {
+    /* 全部不相交：每个区间长度 2，彼此错开 */
+    for (i = 0; i < n; i++) {
+      a = i * 9 + 3;
+      b = a + 2;
+      ivs.push([a, b]);
+    }
+  } else if (kind === 'overlap') {
+    /* 全部相交：全部覆盖同一个点 */
+    for (i = 0; i < n; i++) {
+      a = i * 3 + 1;
+      b = 60 + i * 4;
+      ivs.push([a, b]);
+    }
+  } else if (kind === 'nested') {
+    /* 嵌套：区间互相包含 */
+    for (i = 0; i < n; i++) {
+      a = i * 3 + 1;
+      b = 100 - i * 4;
+      ivs.push([a, b]);
+    }
+  } else if (kind === 'del') {
+    /* 先插几个，再删掉中间的一个（演示删除 + 增广字段重算） */
+    for (i = 0; i < n; i++) {
+      a = i * 8 + 4;
+      b = a + 6;
+      ivs.push([a, b]);
+    }
+    var mid = Math.floor(n / 2);
+    ivs.push([mid * 8 + 4, mid * 8 + 10, 'del']);
+  } else if (kind === 'mixed') {
+    /* 随机重叠 */
+    for (i = 0; i < n; i++) {
+      a = randInt(70) + 1;
+      b = a + randInt(28) + 3;
+      ivs.push([a, b]);
+    }
+  } else {
+    /* 完全随机 */
+    for (i = 0; i < n; i++) {
+      a = randInt(95) + 2;
+      b = a + randInt(20) + 1;
+      ivs.push([a, b]);
+    }
+  }
+  /* 打乱插入顺序，让树形不那么规整（删除操作保持在最后执行） */
+  var ins = [];
+  var dels = [];
+  for (i = 0; i < ivs.length; i++) {
+    if (isDeleteOp(ivs[i])) { dels.push(ivs[i]); } else { ins.push(ivs[i]); }
+  }
+  for (i = ins.length - 1; i > 0; i--) {
+    var j = randInt(i + 1);
+    var tmp = ins[i]; ins[i] = ins[j]; ins[j] = tmp;
+  }
+  return ins.concat(dels);
+}
+
+function setDomain(ivs) {
+  var lo = Infinity, hi = -Infinity, i;
+  for (i = 0; i < ivs.length; i++) {
+    if (isDeleteOp(ivs[i])) { continue; }
+    if (ivs[i][0] < lo) { lo = ivs[i][0]; }
+    if (ivs[i][1] > hi) { hi = ivs[i][1]; }
+  }
+  if (!isFinite(lo) || !isFinite(hi)) { lo = 0; hi = 100; }
+  if (hi - lo < 10) { hi = lo + 10; }
+  domain.lo = lo;
+  domain.hi = hi;
+}
+
+/* 解析自定义区间：1-5, 3-9, d:3, 8-12（d:3 = 删除左端点为 3 的区间，d:3-9 = 删除该区间） */
+function parseIntervals(raw) {
+  var out = [];
+  var parts = String(raw || '').split(/[^0-9\-a-zA-Z]+/);
+  for (var p = 0; p < parts.length; p++) {
+    var tok = parts[p];
+    if (!tok) { continue; }
+    var isDel = /^[dD]/.test(tok);
+    var body = tok.replace(/^[dD]/, '');
+    if (!/^\d+(-\d+)?$/.test(body)) { continue; }
+    var bits = body.split('-');
+    if (isDel) {
+      var dl = parseInt(bits[0], 10);
+      var dh = bits.length > 1 ? parseInt(bits[1], 10) : null;
+      if (dl >= 0 && dl <= 999) { out.push([dl, dh, 'del']); }
+    } else if (bits.length === 1) {
+      /* 只有一个数字：当作区间 [k, k] */
+      var k = parseInt(bits[0], 10);
+      if (k >= 0 && k <= 999) { out.push([k, k]); }
+    } else {
+      var a = parseInt(bits[0], 10), b = parseInt(bits[1], 10);
+      if (a > b) { var tmp = a; a = b; b = tmp; }
+      if (a >= 0 && b <= 999) { out.push([a, b]); }
+    }
+  }
+  return out;
+}
+
+function applyData(ivs, q) {
+  pause();
+  setDomain(ivs);
+  buildSteps(ivs, q);
+  cur = 0;
+  nodeEls = {};
+  $('nodes').innerHTML = '';
+  $('edges').innerHTML = '';
+  $('band').innerHTML = '';
+  $('axis').innerHTML = '';
+  $('qbox').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+function applyQuery(q) {
+  if (!lastTree) { return; }
+  pause();
+  rebuildSearch(q);
+  cur = Math.min(cur, steps.length - 1);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  render();
+}
+
+/* ---------- 事件绑定 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    var ivs = makeIntervals(kind, n);
+    var q = parseInt($('qInput').value, 10);
+    if (isNaN(q)) { q = Math.round((domain.lo + domain.hi) / 2); }
+    applyData(ivs, q);
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('btnQuery').addEventListener('click', function () {
+    var q = parseInt($('qInput').value, 10);
+    if (isNaN(q)) {
+      $('desc').textContent = '查询点 q 必须是一个整数。';
+      $('desc').className = 'desc t-warn';
+      return;
+    }
+    applyQuery(q);
+  });
+
+  $('qInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnQuery').click(); }
+  });
+
+  $('btnApply').addEventListener('click', function () {
+    var ivs = parseIntervals($('ivInput').value);
+    if (!ivs.length) {
+      $('desc').textContent = '请至少输入一个区间，格式形如 1-5, 3-9, 8-12。';
+      $('desc').className = 'desc t-warn';
+      return;
+    }
+    var q = parseInt($('qInput').value, 10);
+    if (isNaN(q)) { q = Math.round((domain.lo + domain.hi) / 2); }
+    applyData(ivs, q);
+  });
+
+  $('ivInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  $('ckBH').addEventListener('change', function () { showBH = this.checked; render(); });
+  $('ckSrc').addEventListener('change', function () { showSrc = this.checked; render(); });
+  $('ckBand').addEventListener('change', function () { showBand = this.checked; render(); });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  /* 首次进入 */
+  regenerate();
+});
+
+/* ===== 对外测试 API（便于外部独立实现交叉比对） ===== */
+var ITREE_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  buildTree: buildTree,
+  search: searchInterval
+};
+if (typeof globalThis !== 'undefined') { globalThis.ITREE_API = ITREE_API; }
+</script>
+</body>
+</html>

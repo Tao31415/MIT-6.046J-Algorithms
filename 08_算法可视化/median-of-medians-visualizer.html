@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中位数的中位数 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,monospace;font-size:12px;color:#9fc0e6}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .toolbar .hint{font-size:11px;color:#5f7699;font-family:ui-monospace,monospace}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput.num{width:96px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:14px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.75;
+  }
+  .code-note b{color:#a9c0dd}
+  .code-note .em{color:var(--pivot);font-style:normal;font-family:ui-monospace,monospace}
+  .code-note .acc{color:var(--accent);font-style:normal}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .sect{display:flex;align-items:baseline;gap:10px;margin:8px 0 6px;font-size:11.5px;color:var(--dim)}
+  .sect b{color:#b9ccea;font-size:12.5px}
+  .sect .hint{margin-left:auto;font-size:11px;color:#5f7699}
+
+  /* 分组带：每 5 个元素一段，段内标出该组中位数的位置 */
+  .groupbar{display:grid;gap:6px;margin:2px 0 4px;min-height:40px}
+  .gseg{
+    position:relative;border-bottom:3px solid var(--gc,#2b8fc9);
+    padding-bottom:3px;border-radius:5px 5px 0 0;background:transparent;color:var(--dim);
+  }
+  .gseg .gtop{
+    display:flex;align-items:baseline;justify-content:space-between;gap:4px;
+    font-size:10.5px;line-height:1.3;padding:0 3px;overflow:hidden;white-space:nowrap;
+  }
+  .gseg .gn{font-weight:800;color:var(--gc)}
+  .gseg .gmedv{font-family:ui-monospace,monospace;font-size:10px;color:#ffd76a}
+  .gseg .gmedv.wait{color:#5f7699}
+  .gseg .gtrack{position:relative;height:9px;margin-top:2px}
+  .gseg .gdot{
+    position:absolute;top:0;width:9px;height:9px;border-radius:50%;
+    background:var(--pivot);box-shadow:0 0 0 2px rgba(251,191,36,.3);transform:translateX(-50%);
+  }
+  .gseg.cur{box-shadow:0 0 0 1px rgba(255,255,255,.32)}
+  .gseg.stale{opacity:.38}
+  .gempty{
+    grid-column:1 / -1;text-align:center;font-size:11px;color:#4a6284;
+    padding:9px 0;border:1px dashed #1c2a41;border-radius:8px;
+  }
+
+  .bars{position:relative;height:270px;display:flex;gap:6px;align-items:stretch;padding-top:18px;margin-bottom:6px}
+  .cell{position:relative;flex:1 1 0;min-width:8px}
+  .markers{position:absolute;top:-15px;left:0;right:0;display:flex;justify-content:center;gap:4px;pointer-events:none;line-height:1}
+  .mk{font-size:10px;font-weight:800;opacity:0;transition:opacity .15s;line-height:1}
+  .mk-med{color:#ffd76a}
+  .mk-pivot{color:#fbbf24;font-size:11px}
+  .mk.on{opacity:1}
+  .bar{
+    position:absolute;bottom:0;left:0;right:0;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:4px;border-radius:7px 7px 3px 3px;
+    transition:height .32s cubic-bezier(.4,0,.2,1),background .22s,box-shadow .22s;
+    font-weight:700;overflow:hidden;
+  }
+  .bar .val{font-size:11px;font-variant-numeric:tabular-nums;line-height:1}
+  .cell.is-scan .bar{outline:2px solid rgba(255,255,255,.62);outline-offset:1px}
+  .c-pending{background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5}
+  .c-left{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f}
+  .c-right{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710}
+  .c-pivot{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 2px rgba(251,191,36,.35),0 10px 22px -12px rgba(251,191,36,.7)}
+  .c-placed{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2}
+  .c-outside{background:linear-gradient(180deg,#25344a,#1a2435);color:#5d7492}
+  .c-pivotout{background:linear-gradient(180deg,#25344a,#1a2435);color:#8b7a3d;box-shadow:inset 0 0 0 2px rgba(251,191,36,.55)}
+  .c-med{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700}
+  .c-less{background:linear-gradient(180deg,#2f8f82,#1c6157);color:#bff3ea}
+  .c-eqblk{background:linear-gradient(180deg,#7a5d17,#56410e);color:#ffe4a3}
+  .c-great{background:linear-gradient(180deg,#8a3b48,#61262f);color:#ffc9d1}
+
+  /* 组的配色：第 0~9 组各一色（--gc 主色 / --gl 浅色 / --gt 文字色） */
+  .g0{--gc:#2b8fc9;--gl:#5aade5;--gt:#042031}
+  .g1{--gc:#8b5cf6;--gl:#b18cf8;--gt:#1a0d3d}
+  .g2{--gc:#14b8a6;--gl:#4fd8c8;--gt:#04231f}
+  .g3{--gc:#f472b6;--gl:#fa9bcb;--gt:#3a0a25}
+  .g4{--gc:#a3e635;--gl:#bcee6f;--gt:#1e2a05}
+  .g5{--gc:#06b6d4;--gl:#4fd3e8;--gt:#04222a}
+  .g6{--gc:#d946ef;--gl:#e97df4;--gt:#2c0a31}
+  .g7{--gc:#fb923c;--gl:#fdb37c;--gt:#331705}
+  .g8{--gc:#34d399;--gl:#6ee7b7;--gt:#04231a}
+  .g9{--gc:#6366f1;--gl:#8f92f5;--gt:#0d1030}
+  .bar[class*=" g"]{background:linear-gradient(180deg,var(--gl),var(--gc));color:var(--gt)}
+  /* 分组带上的段只借用组色变量，不要整块填充（放在组色规则之后以覆盖背景） */
+  .gseg{background:transparent;color:var(--dim)}
+
+  .idx-row{display:flex;gap:6px;margin-bottom:10px}
+  .idx{flex:1 1 0;min-width:8px;text-align:center;font-size:10px;color:#5f7699;font-family:ui-monospace,monospace}
+
+  /* 划分结果条：小于 / 等于 / 大于 pivot 的三堆 */
+  .splitbar{display:flex;gap:4px;height:28px;margin:6px 0 2px}
+  .sb{
+    flex:1 1 0;min-width:0;border-radius:6px;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-family:ui-monospace,monospace;overflow:hidden;white-space:nowrap;
+    transition:flex-grow .3s,opacity .2s;
+  }
+  .sb.less{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f}
+  .sb.eq{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700}
+  .sb.great{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710}
+  .sb.drop{opacity:.3;filter:saturate(.35)}
+  .sb.keep{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+  .sbempty{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:#4a6284;border:1px dashed #1c2a41;border-radius:6px;
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-med{border-left-color:var(--pivot)}
+  .desc.t-part{border-left-color:#c084fc}
+  .desc.t-decide{border-left-color:#8aa3c2}
+  .desc.t-left{border-left-color:var(--leftc)}
+  .desc.t-right{border-left-color:var(--rightc)}
+  .desc.t-base,.desc.t-group{border-left-color:#a78bfa}
+  .desc.t-done{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;white-space:nowrap;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cg{border-color:#1e6a55;background:#0e2b22;color:#6ee7b7}
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+  /* ---------- 底部要点卡 ---------- */
+  .wide-card{margin-top:14px}
+  .points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pt{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:#0c1524}
+  .pt .ptt{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#dce9fb;margin-bottom:6px}
+  .pt .ptn{
+    width:20px;height:20px;flex:none;border-radius:6px;background:#13485c;border:1px solid #1e6a86;
+    color:#c8f0ff;font-size:11px;display:flex;align-items:center;justify-content:center;
+  }
+  .pt .ptb{font-size:12.5px;line-height:1.8;color:#9db3d0}
+  .pt .ptb b{color:#cfe0f5}
+  .pt .ptb .em{color:var(--pivot);font-style:normal;font-family:ui-monospace,monospace}
+  .pt .ptb .acc{color:var(--accent)}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .bars{height:230px}
+    .points{grid-template-columns:1fr}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>中位数的中位数 · <em>分步可视化</em></h1>
+    <p class="sub">
+      《算法导论》第 9 章 · <b>顺序统计</b> · <b>最坏情况仍为 O(n)</b> ·
+      每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      配套笔记：<a class="notelink" href="../07_算法专题笔记/08_比较排序.md"><code>07_算法专题笔记/08_比较排序.md</code></a>
+    <br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">长度</span>
+    <select id="sizeSel">
+      <option value="8">8</option><option value="12">12</option><option value="16" selected>16</option>
+      <option value="24">24</option><option value="32">32</option><option value="48">48</option>
+    </select>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="random" selected>随机排列</option>
+      <option value="nearly">接近有序</option>
+      <option value="reverse">逆序</option>
+      <option value="equal">全部相等</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <input class="txtinput" id="customInput" placeholder="自定义：5,3,8,1,9（最多 32 个）">
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">目标 k</span>
+    <input class="txtinput num" id="kInput" type="number" min="1" step="1" placeholder="中位数">
+    <span class="hint" id="kHint">= ⌈n/2⌉</span>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option><option value="1" selected>标准</option>
+      <option value="2">快</option><option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="sel">
+        <div class="fn">SELECT(A, p, r, i) <span>← 只递归一侧</span></div>
+        <div class="ln" data-line="sel1"><span class="no">1</span><span>if p == r</span></div>
+        <div class="ln" data-line="sel2"><span class="no">2</span><span>    return A[p]</span></div>
+        <div class="ln" data-line="sel3"><span class="no">3</span><span>q = MEDIAN-OF-MEDIANS(A, p, r)</span></div>
+        <div class="ln" data-line="sel4"><span class="no">4</span><span>(lt, gt) = PARTITION-BY-VALUE(A, p, r, A[q])</span></div>
+        <div class="ln" data-line="sel5"><span class="no">5</span><span>if i &lt; lt            <span style="color:#5f7799">// 目标在 "&lt; A[q]" 区</span></span></div>
+        <div class="ln" data-line="sel6"><span class="no">6</span><span>    return SELECT(A, p, lt − 1, i)</span></div>
+        <div class="ln" data-line="sel7"><span class="no">7</span><span>else if i ≤ gt       <span style="color:#5f7799">// 目标在 "= A[q]" 区</span></span></div>
+        <div class="ln" data-line="sel8"><span class="no">8</span><span>    return A[q]</span></div>
+        <div class="ln" data-line="sel9"><span class="no">9</span><span>else                <span style="color:#5f7799">// 目标在 "&gt; A[q]" 区</span></span></div>
+        <div class="ln" data-line="sel10"><span class="no">10</span><span>    return SELECT(A, gt + 1, r, i)</span></div>
+      </div>
+
+      <div class="blk" data-blk="mom">
+        <div class="fn">MEDIAN-OF-MEDIANS(A, p, r)</div>
+        <div class="ln" data-line="mom1"><span class="no">1</span><span>把 A[p..r] 按每 5 个一组划分</span></div>
+        <div class="ln" data-line="mom2"><span class="no">2</span><span>for 每一组 G</span></div>
+        <div class="ln" data-line="mom3"><span class="no">3</span><span>    m[G] = MEDIAN(G)</span></div>
+        <div class="ln" data-line="mom4"><span class="no">4</span><span>return MEDIAN(所有组中位数)</span></div>
+      </div>
+
+      <div class="blk" data-blk="md">
+        <div class="fn">MEDIAN(A, p, r) <span>← 第 ⌈n/2⌉ 小的元素</span></div>
+        <div class="ln" data-line="md1"><span class="no">1</span><span>return A[p + ⌈(r − p + 1)/2⌉ − 1]</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>为什么不能用"所有元素的中位数"当 pivot</b>：<br>
+        · CLRS 明确指出，那样做<b>最坏会退化成 Θ(n²)</b> —— 划分只花 Θ(n)，但最坏情况下每轮几乎排除不掉任何元素，问题规模不缩。<br>
+        · 中位数的中位数有<b>结构性保证</b>：把 n 个元素分成 g = ⌈n/5⌉ 组，组中位数里至少一半 ≥ pivot，这些组<b>每组至少 3 个元素 ≥ pivot</b>，于是至少 <span class="em">3g/2 ≈ 3n/10</span> 个元素 ≥ pivot；对称地也至少 3n/10 个元素 ≤ pivot。<span class="acc">⇒ 每轮至少排除 30% − O(1)。</span>
+      </div>
+
+      <div class="code-note">
+        <b>递归式（最坏 O(n)）</b>：<br>
+        · 每层代价：分组 Θ(n) + 求各组中位数 Θ(n) + 划分 Θ(n) = <span class="em">cn</span>；<br>
+        · 递归规模 ≤ <span class="em">3n/4</span>（CLRS 更精确的界是 7n/10 + O(1)）：<span class="em">T(n) ≤ T(3n/4) + cn = O(n)</span>；<br>
+        · 深度 O(log n)，总代价 c·n·(1 + 3/4 + (3/4)² + …) = O(n)。
+      </div>
+
+      <div class="code-note">
+        <b>实现说明</b>：CLRS 原文用"划分后 pivot 的下标"与 i 比较；为了正确处理<b>重复元素</b>，本页改用<b>三路划分</b>（&lt; / = / &gt; 三堆）：局部名次落在「&lt;」区就递归左边、落在「=」区答案就是 pivot、否则递归右边。<br>
+        伪代码里的 i 是<b>子问题内的局部名次</b>；全局名次 = 已排除数 + i（见信息片）。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="sect">
+        <b>分组带</b>
+        <span>每 5 个元素一组，金点 = 该组中位数</span>
+        <span class="hint" id="groupHint"></span>
+      </div>
+      <div class="groupbar" id="groupBar"></div>
+
+      <div class="bars" id="bars"></div>
+      <div class="idx-row" id="idxRow"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#2b8fc9"></i>第 0 组</span>
+        <span class="lg"><i class="dot" style="background:#8b5cf6"></i>第 1 组</span>
+        <span class="lg"><i class="dot" style="background:#14b8a6"></i>第 2 组</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>第 3 组</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>组中位数 / pivot</span>
+        <span class="lg"><i class="dot" style="background:#1a2435;box-shadow:inset 0 0 0 2px rgba(251,191,36,.6)"></i>pivot（已被排除）</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>保留：左边（&lt; pivot）</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>保留：右边（&gt; pivot）</span>
+        <span class="lg"><i class="dot" style="background:#1a2435"></i>已排除</span>
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>答案</span>
+      </div>
+
+      <div class="sect">
+        <b>本轮划分结果</b>
+        <span>按与 pivot 的比较分成三堆</span>
+        <span class="hint" id="splitHint"></span>
+      </div>
+      <div class="splitbar" id="splitBar"></div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>递归栈</span>
+        <span id="stack"></span>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== 四个要点 ===== -->
+  <section class="card wide-card">
+    <div class="sect">
+      <b>这一页想讲清楚的四件事</b>
+      <span>中位数的中位数存在的唯一理由，就是下面这四条</span>
+    </div>
+    <div class="points">
+      <div class="pt">
+        <div class="ptt"><span class="ptn">1</span>别直接取"所有元素的中位数"</div>
+        <div class="ptb">
+          直觉上"取全体中位数当 pivot"最平衡，但 CLRS 指出它<b>最坏会退化成 Θ(n²)</b>：每轮分组划分是 Θ(n)，可如果 pivot 没给出任何"至少排除多少"的保证，递归规模可能几乎不缩小，n 轮下来就是 Θ(n²)。<br>
+          关键区别：<b>好的 pivot 需要的是"结构性保证"，而不是"看起来均衡"</b>。
+        </div>
+      </div>
+      <div class="pt">
+        <div class="ptt"><span class="ptn">2</span>为什么是"中位数的中位数"</div>
+        <div class="ptb">
+          按 5 个一组分成 <span class="em">g = ⌈n/5⌉</span> 组，取各组中位数的中位数 x 当 pivot。组中位数里至少有一半 ≥ x，这些组每组<b>至少 3 个元素 ≥ x</b> ⇒ 至少 <span class="em">3g/2 ≈ 3n/10</span> 个元素 ≥ x；对称地也至少 3n/10 个元素 ≤ x。<br>
+          所以<b>无论答案落在哪一侧，每轮都能一次性排除 ≥ 30% − O(1) 的元素</b> —— 右侧信息片里的"本轮排除"就是实时统计的这个比例。
+        </div>
+      </div>
+      <div class="pt">
+        <div class="ptt"><span class="ptn">3</span>递归的三步</div>
+        <div class="ptb">
+          ① <b>分组求各组中位数</b>（每 5 个一组，代价 Θ(n)）；<br>
+          ② <b>取这些中位数的中位数当 pivot</b>（这一步才是"中位数的中位数"这个名字的来源）；<br>
+          ③ <b>只递归到包含目标的那一侧</b>：pivot 所在的等值区已经就位，另一侧的元素一次性排除，<b>不递归</b>。这就是快排"递归两侧"与 SELECT"只递归一侧"的分水岭。
+        </div>
+      </div>
+      <div class="pt">
+        <div class="ptt"><span class="ptn">4</span>为什么最坏也是 O(n)</div>
+        <div class="ptb">
+          每层（分组 + 求组中位数 + 划分）代价 <span class="em">Θ(n)</span>；递归规模至多 <span class="em">3n/4</span>（CLRS 更精确的界是 7n/10 + O(1)），<span class="em">T(n) ≤ T(3n/4) + cn = O(n)</span>。<br>
+          递归深度 O(log n)，等比数列求和 <span class="em">c·n·(1 + 3/4 + (3/4)² + …) = O(n)</span>。对比：快排最坏 Θ(n²)，而 SELECT 在<b>任何输入</b>上都是 Θ(n)。
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var cells = [];          /* 柱子 DOM 缓存 */
+
+/* 生成步骤时使用的可变状态 */
+var Awork = [];          /* 工作数组（值） */
+var roleArr = [];        /* 每个下标在当前时刻的角色 */
+var cmpCount = 0;        /* 比较次数 */
+var totalN = 0;          /* 数组长度 */
+var answerIdx = null;    /* 答案下标 */
+var answerVal = null;    /* 答案值 */
+var targetK = 1;         /* 全局目标阶数（1 基） */
+var exclTotal = 0;       /* 累计被排除的元素数 */
+var stackFrames = [];    /* 递归栈 */
+var curArr = [];         /* 当前数据集 */
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    arr: Awork.slice(),
+    roles: roleArr.slice(),
+    groups: o.groups ? o.groups.map(function (g) { return [g[0], g[1]]; }) : null,
+    groupsStale: !!o.groupsStale,
+    gmed: o.gmed ? o.gmed.map(function (m) { return [m[0], m[1]]; }) : [],
+    curGroup: o.curGroup === undefined ? null : o.curGroup,
+    scanIdx: o.scanIdx === undefined ? null : o.scanIdx,
+    pivotIdx: o.pivotIdx === undefined ? null : o.pivotIdx,
+    counts: o.counts ? { less: o.counts.less, eq: o.counts.eq, great: o.counts.great } : null,
+    keepSide: o.keepSide || null,
+    keepRange: o.keepRange ? [o.keepRange[0], o.keepRange[1]] : null,
+    eqBlock: o.eqBlock ? [o.eqBlock[0], o.eqBlock[1]] : null,
+    lo: o.lo === undefined ? null : o.lo,
+    hi: o.hi === undefined ? null : o.hi,
+    kLocal: o.kLocal === undefined ? null : o.kLocal,
+    kGlobal: o.kGlobal === undefined ? null : o.kGlobal,
+    depth: o.depth === undefined ? 0 : o.depth,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    cmps: cmpCount,
+    exclCount: o.exclCount || 0,
+    exclPct: o.exclPct || 0,
+    exclTotal: o.exclTotal === undefined ? exclTotal : o.exclTotal,
+    totalN: totalN,
+    answerIdx: o.answerIdx === undefined ? answerIdx : o.answerIdx,
+    stack: stackFrames.map(function (f) { return { lo: f.lo, hi: f.hi, k: f.k }; })
+  });
+}
+
+/* ===== 小工具 ===== */
+function pctTxt(x) { return (Math.round(x * 1000) / 10) + '%'; }
+
+/* 带比较计数的插入排序（用于求中位数，计数是真实比较次数） */
+function countedSort(a) {
+  var cnt = 0;
+  var i, j, v;
+  for (i = 1; i < a.length; i++) {
+    v = a[i];
+    j = i - 1;
+    while (j >= 0) {
+      cnt++;
+      if (a[j] <= v) { break; }
+      a[j + 1] = a[j];
+      j--;
+    }
+    a[j + 1] = v;
+  }
+  return cnt;
+}
+
+/* 把区间里的元素按"每 5 个一组"重新着色（组 0 起算，循环用 10 种颜色） */
+function markRangeRoles(lo, hi) {
+  var i;
+  for (i = 0; i < Awork.length; i++) { roleArr[i] = 'outside'; }
+  for (i = lo; i <= hi; i++) { roleArr[i] = 'grp' + Math.floor((i - lo) / 5); }
+}
+
+/* 把一段区间标成"已排除" */
+function setRoleRange(a, b, role) {
+  var i;
+  for (i = a; i <= b; i++) { roleArr[i] = role; }
+}
+
+/* ===== 仪器化的 SELECT（中位数的中位数） ===== */
+/* lo..hi：当前子问题（0 基闭区间）；lowCount：已知比子问题内所有元素都小的元素个数
+   kLocal：目标在子问题内的名次（1 基） */
+function selectRange(lo, hi, lowCount, kLocal, depth) {
+  var m = hi - lo + 1;
+  var kGlobal = lowCount + kLocal;
+
+  stackFrames.push({ lo: lo, hi: hi, k: kLocal });
+  markRangeRoles(lo, hi);
+
+  snap({
+    lo: lo, hi: hi, kLocal: kLocal, kGlobal: kGlobal, depth: depth,
+    line: 'sel1', tag: 'call',
+    desc: '进入 SELECT(A, ' + (lo + 1) + ', ' + (hi + 1) + ', ' + kGlobal + ')：子问题规模 n = ' + m +
+      '，要找其中第 ' + kLocal + ' 小的元素（也就是全体第 ' + kGlobal + ' 小）。' +
+      '这一层分三步走：分组求中位数 → 取中位数的中位数当 pivot → 只递归到包含目标的那一侧。'
+  });
+
+  if (m === 1) {
+    answerIdx = lo;
+    answerVal = Awork[lo];
+    roleArr[lo] = 'placed';
+    snap({
+      lo: lo, hi: hi, kLocal: kLocal, kGlobal: kGlobal, depth: depth,
+      line: 'sel2', tag: 'done',
+      desc: 'SELECT 第 1～2 行：p == r，子问题只剩 1 个元素 ' + Awork[lo] +
+        '，它就是全体第 ' + kGlobal + ' 小的元素 —— 答案确定。'
+    });
+    stackFrames.pop();
+    return;
+  }
+
+  /* ① 分组并求各组中位数 */
+  var groups = [];
+  var s;
+  for (s = lo; s <= hi; s += 5) { groups.push([s, Math.min(s + 4, hi)]); }
+  var mom = medianOfMedians(lo, hi, groups, kLocal, kGlobal, depth);
+
+  /* ② 按 pivot 值做三路划分 */
+  var part = partitionByValue(lo, hi, mom.pivotVal, mom.pivotIdx, groups, mom.gmed, depth);
+  var pivotIdx = part.pivotIdx;          /* 归位后 pivot 的新下标 */
+  var pivotVal = mom.pivotVal;
+
+  /* ③ 决策：只递归到包含目标的那一侧 */
+  var less = part.less, eq = part.eq, great = part.great;
+
+  if (kLocal <= less) {
+    /* 目标落在 "< pivot" 区：等值区与大于区整体排除 */
+    var dropped = eq + great;
+    exclTotal += dropped;
+    snap({
+      lo: lo, hi: hi, pivotIdx: pivotIdx, counts: part.counts, keepSide: 'less',
+      keepRange: [lo, part.lt - 1], eqBlock: [part.lt, part.gt],
+      groups: null, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+      exclCount: dropped, exclPct: dropped / m, exclTotal: exclTotal,
+      line: 'sel5', tag: 'decide',
+      desc: '第 ⑤ 行 · 决策：目标（局部第 ' + kLocal + ' 小）落在「< ' + pivotVal + '」的 ' + less + ' 个里 → 「=」区 ' + eq + ' 个与「>」区 ' + great + ' 个共 ' + dropped +
+        ' 个一次性排除（占本轮 ' + pctTxt(dropped / m) + '，CLRS 保证 ≥ 30% − O(1)），只有左边还要继续递归。'
+    });
+    snap({
+      lo: lo, hi: hi, pivotIdx: pivotIdx, counts: part.counts, keepSide: 'less',
+      keepRange: [lo, part.lt - 1], eqBlock: [part.lt, part.gt],
+      groups: null, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+      exclCount: dropped, exclPct: dropped / m, exclTotal: exclTotal,
+      line: 'sel6', tag: 'left',
+      desc: '第 ⑥ 行 · 只递归左边：SELECT(A, ' + (lo + 1) + ', ' + part.lt + ', ' + kGlobal + ')。子问题从 ' + m + ' 个缩到 ' + less + ' 个（剩 ' + pctTxt(less / m) + '），' +
+        '右边的 ' + dropped + ' 个再也用不到了。'
+    });
+    selectRange(lo, part.lt - 1, lowCount, kLocal, depth + 1);
+  } else if (kLocal <= less + eq) {
+    /* 目标落在 "= pivot" 区：答案就是 pivot，递归结束 */
+    var dropped2 = less + great;
+    exclTotal += dropped2;
+    answerIdx = pivotIdx;
+    answerVal = pivotVal;
+    roleArr[pivotIdx] = 'placed';
+    setRoleRange(lo, part.lt - 1, 'outside');
+    setRoleRange(part.gt + 1, hi, 'outside');
+    snap({
+      lo: lo, hi: hi, pivotIdx: pivotIdx, counts: part.counts, keepSide: 'eq',
+      keepRange: [part.lt, part.gt], eqBlock: [part.lt, part.gt],
+      groups: null, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+      exclCount: dropped2, exclPct: dropped2 / m, exclTotal: exclTotal,
+      line: 'sel8', tag: 'done',
+      desc: '第 ⑦～⑧ 行 · 决策：目标（局部第 ' + kLocal + ' 小）正好落在「= ' + pivotVal + '」的 ' + eq + ' 个里 —— 答案就是 ' + pivotVal + '，递归到此结束。左右两边共 ' + dropped2 +
+        ' 个一次性排除（占本轮 ' + pctTxt(dropped2 / m) + '）。'
+    });
+  } else {
+    /* 目标落在 "> pivot" 区：小于区与等值区整体排除 */
+    var dropped3 = less + eq;
+    exclTotal += dropped3;
+    snap({
+      lo: lo, hi: hi, pivotIdx: pivotIdx, counts: part.counts, keepSide: 'great',
+      keepRange: [part.gt + 1, hi], eqBlock: [part.lt, part.gt],
+      groups: null, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+      exclCount: dropped3, exclPct: dropped3 / m, exclTotal: exclTotal,
+      line: 'sel7', tag: 'decide',
+      desc: '第 ⑦ 行 · 决策：目标（局部第 ' + kLocal + ' 小）落在「> ' + pivotVal + '」的 ' + great + ' 个里 → 「<」区 ' + less + ' 个与「=」区 ' + eq + ' 个共 ' + dropped3 +
+        ' 个一次性排除（占本轮 ' + pctTxt(dropped3 / m) + '，CLRS 保证 ≥ 30% − O(1)），只有右边还要继续递归。'
+    });
+    snap({
+      lo: lo, hi: hi, pivotIdx: pivotIdx, counts: part.counts, keepSide: 'great',
+      keepRange: [part.gt + 1, hi], eqBlock: [part.lt, part.gt],
+      groups: null, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+      exclCount: dropped3, exclPct: dropped3 / m, exclTotal: exclTotal,
+      line: 'sel10', tag: 'right',
+      desc: '第 ⑩ 行 · 只递归右边：SELECT(A, ' + (part.gt + 2) + ', ' + (hi + 1) + ', ' + kGlobal + ')。子问题从 ' + m + ' 个缩到 ' + great + ' 个（剩 ' + pctTxt(great / m) + '），' +
+        '左边的 ' + dropped3 + ' 个再也用不到了。'
+    });
+    selectRange(part.gt + 1, hi, lowCount + less + eq, kLocal - less - eq, depth + 1);
+  }
+
+  stackFrames.pop();
+}
+
+/* ===== 第 ① 步：分组 + 求各组中位数 ===== */
+function medianOfMedians(lo, hi, groups, kLocal, kGlobal, depth) {
+  var gmed = [];
+  var gi, g, len, i, vals, copy, midIdx, medVal;
+
+  snap({
+    lo: lo, hi: hi, groups: groups, gmed: [], depth: depth, kLocal: kLocal, kGlobal: kGlobal,
+    line: 'mom1', tag: 'group',
+    desc: '第 ① 步 · 分组：把 A[' + (lo + 1) + '..' + (hi + 1) + '] 的 ' + (hi - lo + 1) + ' 个元素按每 5 个一组切成 ' + groups.length + ' 组（最后一组可能不足 5 个）。' +
+      '分组本身只要 Θ(n)，但它换来的正是"每轮至少排除 30%"这个保证。'
+  });
+
+  for (gi = 0; gi < groups.length; gi++) {
+    g = groups[gi];
+    len = g[1] - g[0] + 1;
+    vals = [];
+    for (i = g[0]; i <= g[1]; i++) { vals.push(Awork[i]); }
+
+    snap({
+      lo: lo, hi: hi, groups: groups, gmed: gmed.slice(), curGroup: gi, depth: depth,
+      kLocal: kLocal, kGlobal: kGlobal, line: ['mom2', 'mom3'], tag: 'group',
+      desc: '第 ②～③ 行 · 对第 ' + (gi + 1) + ' 组求中位数：这一组是 ' + vals.join('、') +
+        '（共 ' + len + ' 个）。'
+    });
+
+    copy = vals.slice();
+    cmpCount += countedSort(copy);
+    /* 关键：中位数是"排好序后的第 ⌈len/2⌉ 小"，必须先排序再取值，
+       然后回到原数组里把这个值的位置找出来（重复值取第一个）。 */
+    medVal = copy[Math.floor((len - 1) / 2)];
+    midIdx = -1;
+    for (i = g[0]; i <= g[1]; i++) { if (Awork[i] === medVal) { midIdx = i; break; } }
+    roleArr[midIdx] = 'med';
+    gmed.push([midIdx, medVal]);
+
+    snap({
+      lo: lo, hi: hi, groups: groups, gmed: gmed.slice(), curGroup: gi, depth: depth,
+      kLocal: kLocal, kGlobal: kGlobal, line: ['mom2', 'mom3', 'md1'], tag: 'med',
+      desc: '第 ' + (gi + 1) + ' 组排好序是 ' + copy.join('、') + '，中位数 = ' + medVal + '（第 ' + (Math.floor((len - 1) / 2) + 1) + ' 小），记进「组中位数」集合。' +
+        '注意：每组取中位数而不是取最值，是为了让 pivot 两侧都留得住足够多的元素。'
+    });
+  }
+
+  /* 第 ④ 行：取"中位数的中位数" —— 也就是这些组中位数的中位数 */
+  var meds = gmed.map(function (m) { return { idx: m[0], v: m[1] }; });
+  cmpCount += countedSort(meds.map(function (x) { return x.v; }));
+  var sorted = meds.slice().sort(function (x, y) { return x.v - y.v || x.idx - y.idx; });
+  var pick = sorted[Math.floor((sorted.length - 1) / 2)];
+  roleArr[pick.idx] = 'pivot';
+
+  snap({
+    lo: lo, hi: hi, groups: groups, gmed: gmed.slice(), pivotIdx: pick.idx, depth: depth,
+    kLocal: kLocal, kGlobal: kGlobal, line: 'mom4', tag: 'pivot',
+    desc: '第 ④ 行 · 取中位数的中位数：' + gmed.length + ' 个组中位数是 ' +
+      meds.map(function (x) { return x.v; }).join('、') + '，它们的中位数 = ' + pick.v +
+      '，就拿它当 pivot。因为 pivot 是"组中位数的中位数"，它至少能把 3n/10 ≈ ' +
+      (Math.round(0.3 * (hi - lo + 1) * 10) / 10) + ' 个元素甩到某一侧去。'
+  });
+
+  return { pivotIdx: pick.idx, pivotVal: pick.v, gmed: gmed };
+}
+
+/* ===== 第 ② 步：按 pivot 值做三路划分 ===== */
+function partitionByValue(lo, hi, x, pivotIdx, groups, gmed, depth) {
+  var less = [], eq = [], great = [];
+  var i, t, v, bucket;
+
+  snap({
+    lo: lo, hi: hi, groups: groups, gmed: gmed, pivotIdx: pivotIdx, depth: depth,
+    line: 'sel4', tag: 'part',
+    desc: '第 ④ 行 · 划分：按 pivot = ' + x + ' 把区间切成三堆 —— 小于 x、等于 x、大于 x。' +
+      '（CLRS 原文用"划分后 pivot 的下标"比较；这里改成三路划分是为了正确处理重复元素。）'
+  });
+
+  for (i = lo; i <= hi; i++) {
+    cmpCount++;
+    v = Awork[i];
+    bucket = (v < x) ? 'less' : ((v > x) ? 'great' : 'eq');
+    if (i !== pivotIdx) { roleArr[i] = bucket; }
+    if (bucket === 'less') { less.push(i); }
+    else if (bucket === 'eq') { eq.push(i); }
+    else { great.push(i); }
+
+    snap({
+      lo: lo, hi: hi, groups: groups, gmed: gmed, pivotIdx: pivotIdx, scanIdx: i, depth: depth,
+      counts: { less: less.length, eq: eq.length, great: great.length },
+      line: 'sel4', tag: 'part',
+      desc: '比较 A[' + (i + 1) + '] = ' + v + ' 与 pivot = ' + x + ' → 归入「' +
+        (bucket === 'less' ? '小于' : (bucket === 'eq' ? '等于' : '大于')) + '」区。' +
+        '目前：小于 ' + less.length + ' 个，等于 ' + eq.length + ' 个，大于 ' + great.length + ' 个。'
+    });
+  }
+
+  /* 归位：小于 | 等于 | 大于（保持组内相对次序） */
+  var order = less.concat(eq, great);
+  var newArr = [], newRoles = [], pivotNew = pivotIdx;
+  for (t = 0; t < order.length; t++) {
+    newArr.push(Awork[order[t]]);
+    newRoles.push(roleArr[order[t]]);
+    if (order[t] === pivotIdx) { pivotNew = lo + t; }
+  }
+  for (t = 0; t < order.length; t++) {
+    Awork[lo + t] = newArr[t];
+    roleArr[lo + t] = newRoles[t];
+  }
+
+  var lt = lo + less.length;
+  var gt = lt + eq.length - 1;
+
+  snap({
+    lo: lo, hi: hi, groups: null, gmed: [], pivotIdx: pivotNew, groupsStale: true,
+    counts: { less: less.length, eq: eq.length, great: great.length },
+    eqBlock: [lt, gt], depth: depth, line: 'sel4', tag: 'part',
+    desc: '归位完成：A[' + (lo + 1) + '..' + lt + '] 全部 < ' + x + '（' + less.length + ' 个），' +
+      'A[' + (lt + 1) + '..' + (gt + 1) + '] 全部 = ' + x + '（' + eq.length + ' 个），' +
+      'A[' + (gt + 2) + '..' + (hi + 1) + '] 全部 > ' + x + '（' + great.length + ' 个）。' +
+      '注意：数组被重排了，上一步的分组边界随之失效 —— 下一层会重新分组。'
+  });
+
+  return {
+    less: less.length, eq: eq.length, great: great.length,
+    counts: { less: less.length, eq: eq.length, great: great.length },
+    lt: lt, gt: gt, pivotIdx: pivotNew
+  };
+}
+
+/* ===== 组装步骤 ===== */
+function buildSteps(input, k) {
+  steps = [];
+  Awork = input.slice();
+  roleArr = [];
+  cmpCount = 0;
+  exclTotal = 0;
+  answerIdx = null;
+  answerVal = null;
+  totalN = Awork.length;
+  targetK = k;
+  stackFrames = [];
+  var i;
+  for (i = 0; i < totalN; i++) { roleArr.push('pending'); }
+
+  snap({
+    tag: 'init', line: null,
+    desc: '准备求全体第 ' + k + ' 小的元素（n = ' + totalN + '，中位数 = ⌈n/2⌉ = ' +
+      Math.ceil(totalN / 2) + '）。SELECT 的核心只有三步：① 按 5 个一组分组并求各组中位数；' +
+      '② 取「中位数的中位数」当 pivot；③ 只递归到包含目标的那一侧，另一侧整体排除。'
+  });
+
+  selectRange(0, totalN - 1, 0, k, 0);
+
+  snap({
+    tag: 'done', line: null,
+    desc: '完成：全体第 ' + k + ' 小的元素是 ' + answerVal + '（下标 ' + (answerIdx + 1) + '）。' +
+      '全程 ' + steps.length + ' 步、' + cmpCount + ' 次比较，累计排除 ' + exclTotal + ' 个元素（' +
+      pctTxt(exclTotal / totalN) + '）。'
+  });
+}
+
+/* ===== 渲染 ===== */
+function classify(k, st) {
+  if (st.answerIdx !== null && k === st.answerIdx) { return 'c-placed'; }
+  if (st.keepRange) {
+    /* 已经做出决策：只保留的一侧上色，其余一律暗色（被排除） */
+    if (k >= st.keepRange[0] && k <= st.keepRange[1]) {
+      if (st.keepSide === 'less') { return 'c-left'; }
+      if (st.keepSide === 'great') { return 'c-right'; }
+      return 'c-med';
+    }
+    /* 被排除的一侧；pivot 用金色描边标记出来 */
+    if (st.pivotIdx !== null && k === st.pivotIdx) { return 'c-pivotout'; }
+    return 'c-outside';
+  }
+  /* 还没决策：pivot 是当前的主角 */
+  if (st.pivotIdx !== null && k === st.pivotIdx) { return 'c-pivot'; }
+  var role = st.roles[k];
+  if (role === 'med') { return 'c-med'; }
+  if (role === 'less') { return 'c-less'; }
+  if (role === 'eq') { return 'c-eqblk'; }
+  if (role === 'great') { return 'c-great'; }
+  if (role === 'outside') { return 'c-outside'; }
+  if (role === 'pending') { return 'c-pending'; }
+  if (role.indexOf('grp') === 0) { return 'g' + role.slice(3); }
+  return 'c-pending';
+}
+
+function ensureCells(n) {
+  if (cells.length === n) { return; }
+  var bars = $('bars');
+  var row = $('idxRow');
+  bars.innerHTML = '';
+  row.innerHTML = '';
+  cells = [];
+  for (var k = 0; k < n; k++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+
+    var mk = document.createElement('div');
+    mk.className = 'markers';
+    var mmed = document.createElement('span');
+    mmed.className = 'mk mk-med';
+    mmed.textContent = '中';
+    var mpv = document.createElement('span');
+    mpv.className = 'mk mk-pivot';
+    mpv.textContent = '★';
+    mk.appendChild(mmed);
+    mk.appendChild(mpv);
+
+    var bar = document.createElement('div');
+    bar.className = 'bar c-pending';
+    var val = document.createElement('span');
+    val.className = 'val';
+    bar.appendChild(val);
+    cell.appendChild(mk);
+    cell.appendChild(bar);
+    bars.appendChild(cell);
+    cells.push({ cell: cell, bar: bar, val: val, mmed: mmed, mpv: mpv });
+
+    var ix = document.createElement('div');
+    ix.className = 'idx';
+    ix.textContent = String(k + 1);
+    row.appendChild(ix);
+  }
+}
+
+function renderBars(st) {
+  var n = st.arr.length;
+  var max = 1;
+  var m;
+  for (m = 0; m < n; m++) { if (st.arr[m] > max) { max = st.arr[m]; } }
+  ensureCells(n);
+
+  for (var k = 0; k < n; k++) {
+    var c = cells[k];
+    c.bar.style.height = ((st.arr[k] / max) * 82 + 8).toFixed(1) + '%';
+    c.val.textContent = String(st.arr[k]);
+    c.bar.className = 'bar ' + classify(k, st);
+    c.cell.classList.toggle('is-scan', st.scanIdx !== null && k === st.scanIdx);
+
+    var isMed = false;
+    for (var t = 0; t < st.gmed.length; t++) { if (st.gmed[t][0] === k) { isMed = true; break; } }
+    c.mmed.classList.toggle('on', isMed);
+    c.mpv.classList.toggle('on', st.pivotIdx !== null && k === st.pivotIdx);
+  }
+}
+
+/* 分组带：每组一段，段上标出组号与该组中位数的位置 */
+function renderGroups(st) {
+  var bar = $('groupBar');
+  var n = st.arr.length;
+  bar.style.gridTemplateColumns = 'repeat(' + n + ', 1fr)';
+  $('groupHint').textContent = '';
+
+  if (!st.groups || !st.groups.length) {
+    bar.innerHTML = '<div class="gempty">' + (st.groupsStale
+      ? '—— 数组已重排，本层分组边界失效；下一层会重新分组 ——'
+      : '—— 当前不在分组阶段（等下一层重新分组）——') + '</div>';
+    return;
+  }
+
+  var html = '';
+  for (var gi = 0; gi < st.groups.length; gi++) {
+    var g = st.groups[gi];
+    var len = g[1] - g[0] + 1;
+    var cls = 'gseg g' + (gi % 10) + (st.curGroup === gi ? ' cur' : '') + (st.groupsStale ? ' stale' : '');
+    var mid = -1, midVal = 0;
+    for (var t = 0; t < st.gmed.length; t++) {
+      if (st.gmed[t][0] >= g[0] && st.gmed[t][0] <= g[1]) { mid = st.gmed[t][0]; midVal = st.gmed[t][1]; break; }
+    }
+    var medTxt = (mid >= 0) ? '<span class="gmedv">中=' + midVal + '</span>' : '<span class="gmedv wait">求中位数…</span>';
+    var dot = (mid >= 0) ? '<i class="gdot" style="left:' + (((mid - g[0]) + 0.5) / len * 100).toFixed(2) + '%"></i>' : '';
+    html += '<div class="' + cls + '" style="grid-column:' + (g[0] + 1) + ' / span ' + len + '">' +
+      '<div class="gtop"><span class="gn">组' + gi + '</span>' + medTxt + '</div>' +
+      '<div class="gtrack">' + dot + '</div></div>';
+  }
+  bar.innerHTML = html;
+  $('groupHint').textContent = st.groups.length + ' 组 × 每组 5 个';
+}
+
+/* 划分结果条：小于 / 等于 / 大于 pivot 的三堆，被丢弃的那堆变暗 */
+function renderSplit(st) {
+  var el = $('splitBar');
+  $('splitHint').textContent = '';
+  if (!st.counts) {
+    el.innerHTML = '<div class="sbempty">还没划分 —— 先分组选出 pivot</div>';
+    return;
+  }
+  var c = st.counts;
+  var x = (st.pivotIdx !== null) ? st.arr[st.pivotIdx] : '?';
+  var html = '';
+  function seg(cls, txt, n, keep) {
+    if (n <= 0) { return ''; }
+    return '<div class="sb ' + cls + (keep ? ' keep' : ' drop') + '" style="flex-grow:' + n + '">' +
+      txt + ' 个 ' + (cls === 'less' ? '&lt; ' : (cls === 'eq' ? '= ' : '&gt; ')) + x + '</div>';
+  }
+  var keep = st.keepSide;
+  html += seg('less', c.less, c.less, keep === 'less');
+  html += seg('eq', c.eq, c.eq, keep === 'eq');
+  html += seg('great', c.great, c.great, keep === 'great');
+  el.innerHTML = html;
+  if (keep) {
+    $('splitHint').textContent = '变暗的一堆 = 本轮一次性排除';
+  }
+}
+
+function renderCode(line) {
+  var list = (line === null || line === undefined) ? [] : (Array.isArray(line) ? line : [line]);
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    var key = lines[i].getAttribute('data-line');
+    lines[i].classList.toggle('active', list.indexOf(key) >= 0);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', list.length > 0 && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  var m = (st.lo !== null && st.hi !== null) ? (st.hi - st.lo + 1) : st.totalN;
+  chips.push(pill('', '子问题 n', m));
+  if (st.groups) { chips.push(pill('', '组数 g', st.groups.length)); }
+  if (st.pivotIdx !== null) { chips.push(pill('cx', 'pivot', st.arr[st.pivotIdx])); }
+  if (st.kGlobal !== null) {
+    chips.push(pill('ci', '目标 k', st.kGlobal));
+    chips.push(pill('', '局部名次', st.kLocal));
+  }
+  chips.push(pill('', '递归深度', st.depth));
+  chips.push(pill('', '比较次数', st.cmps));
+  if (st.exclCount > 0) {
+    var cls = (st.exclPct >= 0.29) ? 'cg' : 'cx';
+    chips.push('<span class="chip ' + cls + '">本轮排除 <b>' + st.exclCount + ' 个（' +
+      pctTxt(st.exclPct) + '）</b></span>');
+  }
+  chips.push(pill('', '累计排除', st.exclTotal + ' / ' + st.totalN));
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderStack(frames) {
+  var el = $('stack');
+  if (!frames.length) { el.innerHTML = '<span class="arrow">（空）</span>'; return; }
+  var html = '';
+  for (var i = 0; i < frames.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === frames.length - 1 ? ' top' : '') + '">[' +
+      (frames[i].lo + 1) + '..' + (frames[i].hi + 1) + '] 第' + frames[i].k + '小</span>';
+  }
+  el.innerHTML = html;
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBars(st);
+  renderGroups(st);
+  renderSplit(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderStack(st.stack);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function makeArray(kind, n) {
+  var a = [];
+  var i;
+  for (i = 0; i < n; i++) { a.push(i + 1); }
+  if (kind === 'reverse') { return a.slice().reverse(); }
+  if (kind === 'equal') {
+    var mid = Math.floor(n / 2) + 1;
+    for (i = 0; i < n; i++) { a[i] = mid; }
+    return a;
+  }
+  if (kind === 'nearly') {
+    var swaps = 2 + (n >= 16 ? 1 : 0);
+    for (var t = 0; t < swaps; t++) {
+      var x = Math.floor(Math.random() * n);
+      var y = Math.floor(Math.random() * n);
+      if (x !== y) { var tmp = a[x]; a[x] = a[y]; a[y] = tmp; }
+    }
+    return a;
+  }
+  for (i = n - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp2 = a[i]; a[i] = a[j]; a[j] = tmp2;
+  }
+  return a;
+}
+
+/* 目标阶数：留空 = 中位数 ⌈n/2⌉；越界也回落到中位数 */
+function currentK() {
+  var n = curArr.length;
+  var raw = $('kInput').value;
+  var k = parseInt(raw, 10);
+  if (!raw || isNaN(k) || k < 1 || k > n) { return Math.ceil(n / 2); }
+  return k;
+}
+
+function updateKHint() {
+  var n = curArr.length;
+  var med = Math.ceil(n / 2);
+  var raw = $('kInput').value;
+  var k = parseInt(raw, 10);
+  if (!raw || isNaN(k) || k < 1 || k > n) {
+    $('kHint').textContent = '= ⌈n/2⌉ = ' + med + '（中位数）';
+  } else {
+    $('kHint').textContent = '= 第 ' + k + ' 小（共 ' + n + ' 个）';
+  }
+}
+
+function applyDataset(arr) {
+  pause();
+  curArr = arr.slice();
+  buildSteps(curArr, currentK());
+  cur = 0;
+  cells = [];
+  $('bars').innerHTML = '';
+  $('idxRow').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  updateKHint();
+  render();
+}
+
+/* 只改 k：沿用当前数组重跑 */
+function applyK() {
+  if (curArr.length) { applyDataset(curArr); }
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    applyDataset(makeArray(kind, n));
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+  $('btnApply').addEventListener('click', function () {
+    var raw = $('customInput').value || '';
+    var nums = raw.split(/[^0-9]+/).filter(function (s) { return s.length > 0; })
+      .map(function (s) { return parseInt(s, 10); })
+      .filter(function (v) { return v >= 1 && v <= 200; })
+      .slice(0, 32);
+    if (nums.length < 2) {
+      $('desc').textContent = '请输入至少 2 个 1–200 之间的数字，用逗号或空格分隔。';
+      $('desc').className = 'desc t-pivot';
+      return;
+    }
+    applyDataset(nums);
+  });
+  $('customInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+  $('kInput').addEventListener('change', function () { updateKHint(); applyK(); });
+  $('sizeSel').addEventListener('change', regenerate);
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () { pause(); go(parseInt($('scrub').value, 10)); });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var MOM_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.MOM_API = MOM_API; }
+</script>
+</body>
+</html>

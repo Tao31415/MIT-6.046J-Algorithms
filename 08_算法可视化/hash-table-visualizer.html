@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>哈希表 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+    --tomb:#a78bfa; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);
+    border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:290px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+  .col{display:flex;flex-direction:column;gap:14px}
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;max-height:calc(100vh - 30px);overflow:auto;overflow-x:auto;max-width:100%}
+  .code-card::-webkit-scrollbar{width:8px}
+  .code-card::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln .cmt{color:#6b82a3;font-style:italic}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* 桶数组 */
+  .buckets{
+    display:flex;gap:6px;align-items:flex-start;overflow:auto;padding:12px 10px 10px;min-height:150px;max-height:280px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 220px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .buckets::-webkit-scrollbar{height:8px}
+  .buckets::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .bk{flex:1 1 0;min-width:52px;display:flex;flex-direction:column;gap:5px}
+  .bk .bh{
+    text-align:center;font-family:ui-monospace,monospace;font-size:10.5px;color:#6f87aa;
+    padding:2px 0;border-radius:6px;background:#0d1626;border:1px solid #1a2740;
+  }
+  .bk.home .bh{color:#04231f;background:linear-gradient(180deg,#5fe3c6,#22b39a);border-color:#22b39a}
+  .bk.focus .bh{box-shadow:0 0 0 2px rgba(56,189,248,.6)}
+  .slot{
+    min-height:30px;border-radius:8px;border:1px solid #22314c;background:#111c2e;
+    display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:12.5px;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s;
+  }
+  .slot.s-empty{color:#3f5474;background:#0d1524;border-style:dashed}
+  .slot.s-used{background:linear-gradient(180deg,#359470,#1d5741);color:#d6f7e8;border-color:#3f8f70}
+  .slot.s-del{background:linear-gradient(180deg,#6d4bb5,#42276f);color:#ece2fd;border-color:#8b6ad0}
+  .slot.cur{box-shadow:0 0 0 2px var(--accent),0 10px 20px -10px rgba(56,189,248,.85)}
+  .slot.hit{box-shadow:0 0 0 2px var(--leftc),0 10px 20px -10px rgba(45,212,191,.85)}
+  .slot.conflict{box-shadow:0 0 0 2px var(--rightc),0 10px 20px -12px rgba(251,113,133,.8)}
+  .chain{display:flex;flex-direction:column;align-items:stretch}
+  .node{
+    min-height:26px;border-radius:7px;border:1px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:12px;font-weight:700;
+    transition:background .2s,box-shadow .2s;
+  }
+  .node.new{background:linear-gradient(180deg,#5cb8ef,#2a7fb8);color:#06202f;box-shadow:0 0 0 2px var(--accent)}
+  .node.hit{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;box-shadow:0 0 0 2px var(--leftc)}
+  .node.conflict{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710;box-shadow:0 0 0 2px var(--rightc)}
+  .nxt{text-align:center;font-size:9px;color:#556e91;line-height:1.25;padding:1px 0}
+  .warnbadge{margin-top:4px;text-align:center;font-size:9px;line-height:1.2;padding:2px 2px;border-radius:5px;background:#3a1d08;border:1px solid #8a4a12;color:#ffb066}
+
+  /* 探查序列条 */
+  .prow-wrap{margin-top:10px}
+  .prow-lbl{font-size:11.5px;color:#7e94b4;margin-bottom:5px}
+  .prow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px;padding:7px 9px;border-radius:10px;background:#0b1524;border:1px solid #1b2942}
+  .pk{font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .pk.occ{background:#123028;border-color:#1d5f57;color:#63dcc2}
+  .pk.hot{background:#13485c;border-color:#38bdf8;color:#c8f0ff;box-shadow:0 0 0 2px rgba(56,189,248,.35)}
+  .arrow{color:#43587a;font-size:12px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;
+    border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-conflict{border-left-color:var(--rightc)}
+  .desc.t-hit{border-left-color:var(--leftc)}
+  .desc.t-tomb{border-left-color:var(--tomb)}
+  .desc.t-warn{border-left-color:var(--warn)}
+  .desc.t-fail{border-left-color:#64748b}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return,.desc.t-resize{border-left-color:var(--accent)}
+  .desc.t-finish{border-left-color:#34d399}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 负载因子 / 教学要点 ---------- */
+  .sect{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:12px;color:#7e94b4}
+  .sect b{color:#b9ccea;font-weight:600;font-size:12.5px}
+  .sect .hint{font-size:11px;color:#5f7699;margin-left:auto}
+  .abar{height:9px;border-radius:9px;background:#0d1626;border:1px solid #1c2a41;overflow:hidden;margin-bottom:9px}
+  .afill{display:block;height:100%;width:0;background:linear-gradient(90deg,#22b39a,#5fe3c6);transition:width .3s}
+  .afill.warn{background:linear-gradient(90deg,#c98a1c,#fbbf24)}
+  .afill.danger{background:linear-gradient(90deg,#b8324a,#fb7185)}
+  .formulas{font-size:12px;line-height:1.85;color:#a9c0dd}
+  .formulas b{color:#eaf3ff;font-family:ui-monospace,monospace}
+  .muted{color:#6b82a3;font-size:11.5px}
+  .alert{margin-top:9px;padding:8px 10px;border-radius:9px;font-size:11.5px;line-height:1.7;background:#2a1a08;border:1px solid #6b5113;color:#ffd76a}
+  .alert.bad{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .pts{margin:0;padding-left:20px;font-size:12.5px;line-height:1.85;color:#9db3d1}
+  .pts li{margin-bottom:7px}
+  .pts b{color:#dce9fb}
+  .pts em{font-style:normal;color:#7dd3fc;font-family:ui-monospace,monospace}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .code-card{max-height:none;max-width:100%}
+    .buckets{min-height:130px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>哈希表 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 11 章 · <b>哈希表</b> · 链接法与开放寻址 · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a>（本目录暂无哈希表专篇；本页按 CLRS 第 3 版 §11.1–§11.4 自制，属讲义 L07–L08 Hashing）
+    <br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">表长 m</span>
+    <select id="mSel">
+      <option value="5">5</option><option value="7">7</option><option value="8">8</option>
+      <option value="11" selected>11</option><option value="13">13</option><option value="16">16</option>
+      <option value="17">17</option><option value="23">23</option>
+    </select>
+    <span class="lbl">哈希函数</span>
+    <select id="hashSel">
+      <option value="mod" selected>除法哈希 h(k)=k mod m</option>
+      <option value="mul">乘法哈希 h(k)=⌊m·((a/m)·k mod 1)⌋</option>
+    </select>
+    <span class="lbl">冲突策略</span>
+    <select id="modeSel">
+      <option value="open" selected>开放寻址（线性探测）</option>
+      <option value="chain">链接法（链地址）</option>
+    </select>
+    <span class="lbl">α 上限</span>
+    <select id="alphaSel">
+      <option value="0" selected>自动（不扩容）</option><option value="0.5">0.50（超则扩容）</option>
+      <option value="0.65">0.65（超则扩容）</option><option value="0.75">0.75（超则扩容）</option>
+      <option value="0.85">0.85（超则扩容）</option>
+    </select>
+    <input class="txtinput" id="opsInput" placeholder="操作序列：insert 5, insert 16, search 5, delete 16">
+    <button class="btn primary" id="btnApply">应用</button>
+    <button class="btn" id="btnNew">重新生成</button>
+    <button class="btn" id="btnClear">清空</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+  <div class="grid">
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="hi">
+        <div class="fn">HASH-INSERT(T, k) <span>← 开放寻址 · 线性探测</span></div>
+        <div class="ln" data-line="hi1"><span class="no">1</span><span>i = h(k)</span></div>
+        <div class="ln" data-line="hi2"><span class="no">2</span><span>while T[i].state ≠ EMPTY</span></div>
+        <div class="ln" data-line="hi3"><span class="no">3</span><span>    if T[i].state = USED and T[i].key = k</span></div>
+        <div class="ln" data-line="hi4"><span class="no">4</span><span>        error "键已存在"</span></div>
+        <div class="ln" data-line="hi5"><span class="no">5</span><span>    i = (i + 1) mod m</span></div>
+        <div class="ln" data-line="hi6"><span class="no">6</span><span>T[i] = {USED, k};  n = n + 1</span></div>
+      </div>
+      <div class="blk" data-blk="hs">
+        <div class="fn">HASH-SEARCH(T, k) <span>← 开放寻址</span></div>
+        <div class="ln" data-line="hs1"><span class="no">1</span><span>i = h(k)</span></div>
+        <div class="ln" data-line="hs2"><span class="no">2</span><span>while T[i].state ≠ EMPTY</span></div>
+        <div class="ln" data-line="hs3"><span class="no">3</span><span>    if T[i].state = USED and T[i].key = k</span></div>
+        <div class="ln" data-line="hs4"><span class="no">4</span><span>        return 成功</span></div>
+        <div class="ln" data-line="hs5"><span class="no">5</span><span>    if T[i].state = DELETED then continue</span></div>
+        <div class="ln" data-line="hs6"><span class="no">6</span><span>    i = (i + 1) mod m</span></div>
+        <div class="ln" data-line="hs7"><span class="no">7</span><span>return 失败</span></div>
+      </div>
+      <div class="blk" data-blk="hd">
+        <div class="fn">HASH-DELETE(T, k) <span>← 开放寻址</span></div>
+        <div class="ln" data-line="hd1"><span class="no">1</span><span>i = HASH-SEARCH(T, k)</span></div>
+        <div class="ln" data-line="hd2"><span class="no">2</span><span>if i = NOT-FOUND then error "不存在"</span></div>
+        <div class="ln" data-line="hd3"><span class="no">3</span><span>T[i] = {DELETED}   <span class="cmt">// 墓碑！不能置空</span></span></div>
+        <div class="ln" data-line="hd4"><span class="no">4</span><span>n = n - 1</span></div>
+      </div>
+      <div class="blk" data-blk="li">
+        <div class="fn">LIST-INSERT(T, k) <span>← 链接法</span></div>
+        <div class="ln" data-line="li1"><span class="no">1</span><span>i = h(k)</span></div>
+        <div class="ln" data-line="li2"><span class="no">2</span><span>if 链 T[i] 中已存在键 k</span></div>
+        <div class="ln" data-line="li3"><span class="no">3</span><span>    error "键已存在"</span></div>
+        <div class="ln" data-line="li4"><span class="no">4</span><span>x.key = k;  x.next = T[i].head</span></div>
+        <div class="ln" data-line="li5"><span class="no">5</span><span>T[i].head = x;  n = n + 1</span></div>
+      </div>
+      <div class="blk" data-blk="ls">
+        <div class="fn">LIST-SEARCH(T, k) <span>← 链接法</span></div>
+        <div class="ln" data-line="ls1"><span class="no">1</span><span>i = h(k);  p = T[i].head</span></div>
+        <div class="ln" data-line="ls2"><span class="no">2</span><span>while p ≠ NIL</span></div>
+        <div class="ln" data-line="ls3"><span class="no">3</span><span>    if p.key = k then return 成功</span></div>
+        <div class="ln" data-line="ls4"><span class="no">4</span><span>    p = p.next</span></div>
+        <div class="ln" data-line="ls5"><span class="no">5</span><span>return 失败</span></div>
+      </div>
+      <div class="blk" data-blk="ld">
+        <div class="fn">LIST-DELETE(T, k) <span>← 链接法</span></div>
+        <div class="ln" data-line="ld1"><span class="no">1</span><span>i = h(k);  p = T[i].head;  prev = NIL</span></div>
+        <div class="ln" data-line="ld2"><span class="no">2</span><span>while p ≠ NIL and p.key ≠ k</span></div>
+        <div class="ln" data-line="ld3"><span class="no">3</span><span>    prev = p;  p = p.next</span></div>
+        <div class="ln" data-line="ld4"><span class="no">4</span><span>if p ≠ NIL then prev.next = p.next</span></div>
+        <div class="ln" data-line="ld5"><span class="no">5</span><span>else error "不存在"</span></div>
+      </div>
+
+      <div class="code-note">
+        符号约定：m = 桶数，n = 表中元素个数，α = n/m；开放寻址槽状态 = EMPTY（空）/ USED（占用）/ DELETED（墓碑）；<br>
+        线性探测：i ← (i + 1) mod m，逐格向右绕回；冲突 = 两个不同键落在同一个桶（或同一条探查链上）。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <div class="col">
+      <section class="card">
+        <div class="transport">
+          <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+          <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+          <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+          <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+          <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+          <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+          <span class="counter" id="counter">1 / 1</span>
+        </div>
+        <div class="buckets" id="buckets"></div>
+        <div class="prow-wrap">
+          <div class="prow-lbl" id="prowLbl">探查序列</div>
+          <div class="prow" id="prow"></div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="desc" id="desc">准备开始…</div>
+        <div class="chips" id="chips"></div>
+      </section>
+
+      <section class="card">
+        <div class="sect"><b>负载因子 α = n / m</b><span class="hint" id="alphaVal">α = 0 / 11</span></div>
+        <div class="abar"><i class="afill" id="alphaFill"></i></div>
+        <div class="formulas" id="formulaBox"></div>
+        <div id="alphaAlert"></div>
+      </section>
+
+      <section class="card">
+        <div class="sect"><b>教学要点</b><span class="hint">CLRS 第 3 版 · 第 11 章</span></div>
+        <ol class="pts">
+          <li><b>哈希函数的作用</b>：把键 k 通过 <em>h(k)</em> 映射到 m 个桶之一。好的哈希函数让冲突的期望为 <em>Θ(n/m)</em>——n 个键随机撒到 m 个桶，平均每桶 n/m 个。m 取质数（除法哈希）能让分布更均匀。</li>
+          <li><b>期望查找代价</b>：链接法成功 <em>1 + α/2</em>、失败 <em>1 + α</em>；开放寻址成功 <em>½(1 + 1/(1−α))</em>、失败 <em>½(1 + 1/(1−α)²)</em>。α 越大越慢，线性探测尤其致命。</li>
+          <li><b>主聚集 clustering</b>：线性探测中连续被占用的槽会互相"连成串"，把探查序列拉长；α 越大串越长，插入与查找的探查次数越多，甚至退化成 <em>O(m)</em>。</li>
+          <li><b>删除为什么必须用墓碑</b>：开放寻址里的后继键是靠"从 h(k) 起一路探查"被找到的。若把删除的槽直接置空，探查链会被<b>截断</b>，后面的键再也查不到。所以只能标记为 <em>DELETED</em>：查找跳过墓碑继续探测，插入把墓碑当作"已占用"。链接法则没有这个问题——直接把结点从链上摘掉即可。</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var bucketsDom = [];     /* 桶 DOM 缓存 */
+var curM = -1;           /* 已渲染的桶数 */
+
+/* 生成步骤时使用的可变状态 */
+var Twork = null;        /* 当前哈希表（可变） */
+var opsList = [];        /* 操作序列 */
+var confTotal = 0;       /* 累计冲突次数 */
+var stat = { probesTotal: 0, searchCount: 0, opsDone: 0 };
+
+/* ===== CORE-START —— 纯数据结构的哈希表核心，不含任何 DOM 依赖，可单独抽出做随机对拍 ===== */
+
+/* 哈希函数：mod = 除法哈希 k mod m；mul = 乘法哈希 ⌊m·((a/m)·k mod 1)⌋ */
+function htHash(k, m, fn) {
+  if (fn === 'mul') {
+    var A = 0.618034;                 /* 黄金比例近似 */
+    var x = (A / m) * k;
+    x = x - Math.floor(x);            /* 取小数部分 */
+    var idx = Math.floor(m * x);
+    if (idx < 0) { idx = 0; }
+    if (idx >= m) { idx = m - 1; }
+    return idx;
+  }
+  var r = k % m;
+  if (r < 0) { r += m; }
+  return r;
+}
+
+/* 新建空表：chain 模式每个桶挂一条链；open 模式每桶只有一个槽 */
+function htNewTable(m, mode) {
+  var b = [], i;
+  for (i = 0; i < m; i++) {
+    b.push(mode === 'chain' ? { items: [] } : { state: 'empty', key: null });
+  }
+  return { m: m, mode: mode, hfn: 'mod', buckets: b, n: 0 };
+}
+
+/* 深拷贝（快照必须是不可变的） */
+function htCloneTable(t) {
+  var b = [], i, s;
+  for (i = 0; i < t.buckets.length; i++) {
+    s = t.buckets[i];
+    if (t.mode === 'chain') { b.push({ items: s.items.slice() }); }
+    else { b.push({ state: s.state, key: s.key }); }
+  }
+  return { m: t.m, mode: t.mode, hfn: t.hfn, buckets: b, n: t.n };
+}
+
+/* 表中所有键（按桶序） */
+function htKeys(t) {
+  var out = [], i, j;
+  if (t.mode === 'chain') {
+    for (i = 0; i < t.buckets.length; i++) {
+      for (j = 0; j < t.buckets[i].items.length; j++) { out.push(t.buckets[i].items[j]); }
+    }
+  } else {
+    for (i = 0; i < t.buckets.length; i++) {
+      if (t.buckets[i].state === 'used') { out.push(t.buckets[i].key); }
+    }
+  }
+  return out;
+}
+
+/* ---------- 链接法 ---------- */
+
+/* LIST-INSERT：头插法，冲突时把新结点挂到链头 */
+function htChainInsert(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var list = t.buckets[h].items;
+  var i, len;
+
+  onStep({ line: 'li1', tag: 'init', bucket: h, hk: h, key: k, chainPos: null, probes: 0, conflicts: 0,
+    desc: '第一步：算哈希值 h(' + k + ') = ' + k + ' mod ' + t.m + ' = ' + h + '，所以这个键只能挂到第 ' + h + ' 号桶上（桶一旦确定，就只能在这一桶里解决冲突）。' });
+
+  for (i = 0; i < list.length; i++) {
+    if (list[i] === k) {
+      onStep({ line: 'li2', tag: 'conflict', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0, other: k,
+        desc: '沿链查重：第 ' + (i + 1) + ' 个结点的键就是 ' + k + '，与要插入的键重复。哈希表通常要求键唯一，于是拒绝这次插入（表不会被改动）。' });
+      onStep({ line: 'li3', tag: 'fail', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0,
+        desc: '插入被拒绝：表内容不变，n 仍为 ' + t.n + '。' });
+      return { ok: false, dup: true, h: h, probes: i + 1, conflicts: 0 };
+    }
+  }
+
+  len = list.length;
+  onStep({ line: 'li2', tag: 'compare', bucket: h, hk: h, key: k, chainPos: len, probes: len, conflicts: len > 0 ? 1 : 0,
+    desc: '沿链查重：把链上 ' + len + ' 个结点的键都和 ' + k + ' 比过一遍，没有重复。' + (len > 0
+      ? '这里发生了一次「冲突」——' + k + ' 和链上的键哈希到了同一个桶 ' + h + '（h(' + k + ') = h(' + list[0] + ') = ' + h + '）。链接法的做法是把冲突的键串成一条链，而不是丢掉任何一个。'
+      : '桶 ' + h + ' 本来是空的，没有冲突。') });
+
+  list.unshift(k);
+  t.n++;
+  onStep({ line: 'li4', tag: 'compare', bucket: h, hk: h, key: k, chainPos: 0, probes: len, conflicts: len > 0 ? 1 : 0,
+    desc: '新建结点 x：x.key = ' + k + '，x.next = 原来的链头（头插法，只需 O(1) 时间）。' });
+  onStep({ line: 'li5', tag: 'place', bucket: h, hk: h, key: k, chainPos: 0, probes: len, conflicts: len > 0 ? 1 : 0,
+    desc: '把链头指向 x：T[' + h + '].head = x。桶 ' + h + ' 现在有 ' + list.length + ' 个结点，表中共有 n = ' + t.n + ' 个键，α = ' + (t.n / t.m).toFixed(2) + '。' });
+  return { ok: true, h: h, probes: len, conflicts: len > 0 ? 1 : 0 };
+}
+
+/* LIST-SEARCH：顺着 next 指针逐个比较 */
+function htChainSearch(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var list = t.buckets[h].items;
+  var i;
+
+  onStep({ line: 'ls1', tag: 'init', bucket: h, hk: h, key: k, chainPos: null, probes: 0, conflicts: 0,
+    desc: '第一步：算哈希值 h(' + k + ') = ' + h + '，到第 ' + h + ' 号桶去查（不用看其它桶，这是哈希表快的原因）。' });
+
+  for (i = 0; i < list.length; i++) {
+    if (list[i] === k) {
+      onStep({ line: 'ls3', tag: 'hit', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0,
+        desc: '比较链上第 ' + (i + 1) + ' 个结点：它的键正是 ' + k + '，查找成功！一共做了 ' + (i + 1) + ' 次键比较。' });
+      return { ok: true, found: true, h: h, probes: i + 1, conflicts: 0 };
+    }
+    onStep({ line: 'ls3', tag: 'compare', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0, other: list[i],
+      desc: '比较链上第 ' + (i + 1) + ' 个结点：它的键是 ' + list[i] + '，不是 ' + k + '，顺着 next 指针往后走一步。' });
+  }
+
+  onStep({ line: 'ls5', tag: 'fail', bucket: h, hk: h, key: k, chainPos: null, probes: list.length, conflicts: 0,
+    desc: '整条链都走完了（共 ' + list.length + ' 个结点），没有找到键 ' + k + '：查找失败。' });
+  return { ok: false, found: false, h: h, probes: list.length, conflicts: 0 };
+}
+
+/* LIST-DELETE：找到后用 prev.next = p.next 把结点摘下来 */
+function htChainDelete(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var list = t.buckets[h].items;
+  var i;
+
+  onStep({ line: 'ld1', tag: 'init', bucket: h, hk: h, key: k, chainPos: null, probes: 0, conflicts: 0,
+    desc: '第一步：算 h(' + k + ') = ' + h + '，准备在第 ' + h + ' 号桶的链上找键 ' + k + '，同时用 prev 记住前驱结点（删除时要用它把链接起来）。' });
+
+  for (i = 0; i < list.length; i++) {
+    if (list[i] === k) { break; }
+    onStep({ line: 'ld2', tag: 'compare', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0, other: list[i],
+      desc: '第 ' + (i + 1) + ' 个结点的键是 ' + list[i] + '，不是 ' + k + '，prev 前移、p 顺着 next 后移，继续找。' });
+  }
+
+  if (i >= list.length) {
+    onStep({ line: 'ld5', tag: 'fail', bucket: h, hk: h, key: k, chainPos: null, probes: list.length, conflicts: 0,
+      desc: '整条链都找过了，没有键 ' + k + '，删除失败，表不变（n = ' + t.n + '）。' });
+    return { ok: false, found: false, h: h, probes: list.length, conflicts: 0 };
+  }
+
+  onStep({ line: 'ld4', tag: 'place', bucket: h, hk: h, key: k, chainPos: i, probes: i + 1, conflicts: 0,
+    desc: '找到啦：键 ' + k + ' 是链上第 ' + (i + 1) + ' 个结点，接下来把它从链上摘掉。' });
+
+  list.splice(i, 1);
+  t.n--;
+  onStep({ line: 'ld4', tag: 'place', bucket: h, hk: h, key: k, chainPos: null, probes: i + 1, conflicts: 0,
+    desc: '摘除结点：让前驱的 next 直接跨过它（prev.next = p.next）。桶 ' + h + ' 现在有 ' + list.length + ' 个结点，n = ' + t.n + '。' +
+      (i === 0 ? '这次删的是链头，所以链头直接变成原来的第二个结点。' : '') +
+      '注意：链接法删除不会破坏其它键的查找路径，不需要墓碑。' });
+  return { ok: true, found: true, h: h, probes: i + 1, conflicts: 0 };
+}
+
+/* ---------- 开放寻址（线性探测） ---------- */
+
+/* HASH-INSERT：沿 i, i+1, i+2, ... 逐格尝试，遇到第一个 EMPTY 才停 */
+function htOpenInsert(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var i = h, probes = 0, conflicts = 0;
+  var probe = [];
+
+  onStep({ line: 'hi1', tag: 'init', bucket: h, hk: h, key: k, probe: probe, cur: -1, probes: 0, conflicts: 0,
+    desc: '第一步：算哈希值 h(' + k + ') = ' + h + '，从第 ' + h + ' 号槽开始探查（探查序列是 h, h+1, h+2, … 绕回 m）。' });
+
+  while (t.buckets[i].state !== 'empty' && probes < t.m) {
+    probe.push(i);
+    probes++;
+    var s = t.buckets[i];
+
+    if (s.state === 'used' && s.key === k) {
+      onStep({ line: 'hi3', tag: 'conflict', bucket: i, hk: h, key: k, other: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：里面已经是键 ' + k + '，键已存在，拒绝插入（表不变）。' });
+      onStep({ line: 'hi4', tag: 'fail', bucket: i, hk: h, key: k, other: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '插入被拒绝：n 仍为 ' + t.n + '。' });
+      return { ok: false, dup: true, h: h, probes: probes, conflicts: conflicts, probe: probe };
+    }
+
+    conflicts++;
+    if (s.state === 'deleted') {
+      onStep({ line: 'hi2', tag: 'tomb', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：这里是墓碑（DELETED，之前删除留下的）。墓碑不等于空槽，它算「已被占用」，不能停也不能用，换下一格继续探查。' });
+    } else {
+      onStep({ line: 'hi2', tag: 'conflict', bucket: i, hk: h, key: k, other: s.key, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：被键 ' + s.key + ' 占了——为什么冲突？因为 h(' + k + ') = h(' + s.key + ') = ' + h + '，两者落在同一条探查链上。这一格被占了，换下一格！' });
+    }
+
+    onStep({ line: 'hi5', tag: 'compare', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+      desc: '线性探测：i ← (i + 1) mod m，从槽 ' + i + ' 挪到槽 ' + ((i + 1) % t.m) + ' 继续试。' });
+    i = (i + 1) % t.m;
+  }
+
+  if (probes >= t.m) {           /* 表已满：没有空槽可放 */
+    onStep({ line: 'hi2', tag: 'fail', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+      desc: '探查了全部 ' + t.m + ' 个槽都没有遇到空槽——表已经满了（α = 1），插入失败。请扩容或删除一些键。' });
+    return { ok: false, full: true, h: h, probes: probes, conflicts: conflicts, probe: probe };
+  }
+
+  probe.push(i);
+  probes++;
+  onStep({ line: 'hi2', tag: 'compare', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+    desc: '探查到槽 ' + i + '：它是空槽（EMPTY），探查停止，可以把键 ' + k + ' 放进去。一共探查了 ' + probes + ' 格。' });
+
+  t.buckets[i].state = 'used';
+  t.buckets[i].key = k;
+  t.n++;
+  onStep({ line: 'hi6', tag: 'place', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+    desc: '写入槽 ' + i + '：T[' + i + '] = {USED, ' + k + '}。表中共有 n = ' + t.n + ' 个键，α = ' + (t.n / t.m).toFixed(2) + '。' });
+  return { ok: true, h: h, probes: probes, conflicts: conflicts, probe: probe, slot: i };
+}
+
+/* HASH-SEARCH：遇空槽才算失败，遇墓碑要跳过继续探 */
+function htOpenSearch(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var i = h, probes = 0, conflicts = 0;
+  var probe = [];
+
+  onStep({ line: 'hs1', tag: 'init', bucket: h, hk: h, key: k, probe: probe, cur: -1, probes: 0, conflicts: 0,
+    desc: '第一步：算哈希值 h(' + k + ') = ' + h + '，从第 ' + h + ' 号槽开始探查。' });
+
+  while (probes < t.m) {
+    var s = t.buckets[i];
+    probe.push(i);
+    probes++;
+
+    if (s.state === 'empty') {
+      onStep({ line: 'hs2', tag: 'fail', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：它是空槽（EMPTY）。查找失败——键 ' + k + ' 不在表中（空槽说明这条探查链到此为止，后面不可能再有它了）。' });
+      return { ok: false, found: false, h: h, probes: probes, conflicts: conflicts, probe: probe };
+    }
+
+    if (s.state === 'used' && s.key === k) {
+      onStep({ line: 'hs3', tag: 'hit', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：正是键 ' + k + '，查找成功！一共探查了 ' + probes + ' 格。' });
+      onStep({ line: 'hs4', tag: 'hit', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '返回成功。查找代价 = 探查次数 = ' + probes + ' 次。' });
+      return { ok: true, found: true, h: h, probes: probes, conflicts: conflicts, probe: probe, slot: i };
+    }
+
+    conflicts++;
+    if (s.state === 'deleted') {
+      onStep({ line: 'hs5', tag: 'tomb', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：这是墓碑（DELETED）。墓碑只说明「这里曾有键被删掉」，后面可能还藏着别的键——所以必须跳过它继续探查，不能在这里停！' });
+    } else {
+      onStep({ line: 'hs3', tag: 'compare', bucket: i, hk: h, key: k, other: s.key, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+        desc: '探查到槽 ' + i + '：它的键是 ' + s.key + '，不是 ' + k + '，换下一格继续。' });
+    }
+
+    onStep({ line: 'hs6', tag: 'compare', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+      desc: '线性探测：i ← (i + 1) mod m，从槽 ' + i + ' 挪到槽 ' + ((i + 1) % t.m) + '。' });
+    i = (i + 1) % t.m;
+  }
+
+  onStep({ line: 'hs7', tag: 'fail', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: conflicts,
+    desc: '已经探查了全部 ' + t.m + ' 个槽（表满了）仍未找到键 ' + k + '，查找失败。' });
+  return { ok: false, found: false, h: h, probes: probes, conflicts: conflicts, probe: probe };
+}
+
+/* HASH-DELETE：标记墓碑而不是置空 */
+function htOpenDelete(t, k, onStep) {
+  onStep = onStep || function () {};
+  var h = htHash(k, t.m, t.hfn);
+  var i = h, probes = 0;
+  var probe = [];
+  var found = -1;
+
+  onStep({ line: 'hd1', tag: 'init', bucket: h, hk: h, key: k, probe: probe, cur: -1, probes: 0, conflicts: 0,
+    desc: '第一步：先做一次 HASH-SEARCH，从第 ' + h + ' 号槽起沿探查链找键 ' + k + '。' });
+
+  while (probes < t.m) {
+    var s = t.buckets[i];
+    probe.push(i);
+    probes++;
+
+    if (s.state === 'empty') {
+      onStep({ line: 'hd2', tag: 'fail', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+        desc: '探查到空槽 ' + i + '，键 ' + k + ' 不在表中，删除失败，表不变（n = ' + t.n + '）。' });
+      return { ok: false, found: false, h: h, probes: probes, conflicts: 0, probe: probe };
+    }
+
+    if (s.state === 'used' && s.key === k) { found = i; break; }
+
+    onStep({ line: 'hd1', tag: 'compare', bucket: i, hk: h, key: k, other: s.state === 'used' ? s.key : null, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+      desc: s.state === 'deleted'
+        ? '探查到槽 ' + i + ' 的墓碑，跳过它继续往后找。'
+        : '探查到槽 ' + i + '，里面是键 ' + s.key + '，不是 ' + k + '，继续往后找。' });
+    i = (i + 1) % t.m;
+  }
+
+  if (found < 0) {
+    onStep({ line: 'hd2', tag: 'fail', bucket: i, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+      desc: '探查了全部 ' + t.m + ' 个槽仍未找到键 ' + k + '，删除失败，表不变（n = ' + t.n + '）。' });
+    return { ok: false, found: false, h: h, probes: probes, conflicts: 0, probe: probe };
+  }
+
+  onStep({ line: 'hd1', tag: 'place', bucket: found, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+    desc: '找到啦：键 ' + k + ' 就放在槽 ' + found + ' 里（探查了 ' + probes + ' 格）。' });
+
+  /* 保存删除前的表，用于「直接置空」的反例对照 */
+  var pre = htCloneTable(t);
+  t.buckets[found].state = 'deleted';
+  t.buckets[found].key = null;
+  t.n--;
+
+  onStep({ line: 'hd3', tag: 'tomb', bucket: found, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+    desc: '把槽 ' + found + ' 标记为墓碑 DELETED（而不是置成 EMPTY）。为什么不能置空？因为其它键是靠「从 h(k) 开始一路探查」被找到的，一旦这里变成空槽，探查链就被截断了。墓碑的约定：查找遇到它要跳过继续探测，插入把它当作「已占用」。' });
+
+  onStep({ line: 'hd4', tag: 'place', bucket: found, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+    desc: 'n = n − 1 = ' + t.n + '，删除完成（槽本身还留着墓碑，占着位置不回收）。' });
+
+  /* 反例对照：如果这一步直接把槽置空，会发生什么？ */
+  var alt = htCloneTable(pre);
+  alt.buckets[found].state = 'empty';
+  alt.buckets[found].key = null;
+  var vkeys = htKeys(alt);
+  var victim = null, vslot = -1, q;
+  for (q = 0; q < vkeys.length; q++) {
+    var rr = htOpenSearch(alt, vkeys[q], null);
+    if (!rr.found) {
+      victim = vkeys[q];
+      vslot = rr.probe.length ? rr.probe[rr.probe.length - 1] : found;
+      break;
+    }
+  }
+  if (victim !== null) {
+    onStep({ line: 'hd3', tag: 'warn', bucket: found, hk: h, key: k, probe: probe, cur: probe.length - 1, probes: probes, conflicts: 0,
+      alt: { slot: vslot, victim: victim },
+      desc: '反例对照：如果这一步把槽 ' + found + ' 直接置成 EMPTY（而不是打墓碑），那么键 ' + victim + ' 的查找在槽 ' + vslot + ' 处就会遇到空槽而误判「不存在」——探查链被截断，键 ' + victim + ' 再也找不到了！这就是开放寻址删除必须用墓碑的原因。' });
+  }
+
+  return { ok: true, found: true, h: h, probes: probes, conflicts: 0, probe: probe };
+}
+
+/* ===== CORE-END ===== */
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    tbl: htCloneTable(Twork), m: Twork.m, mode: Twork.mode, hfn: Twork.hfn,
+    line: o.line || null, desc: o.desc || '', tag: o.tag || 'init',
+    op: o.op ? { type: o.op.type, key: o.op.key } : null,
+    key: o.key === undefined ? null : o.key,
+    hk: o.hk === undefined ? null : o.hk,
+    bucket: o.bucket === undefined ? null : o.bucket,
+    chainPos: o.chainPos === undefined ? null : o.chainPos,
+    probe: o.probe ? o.probe.slice() : [],
+    cur: (o.cur === undefined || o.cur === null || o.cur < 0) ? null : o.cur,
+    other: o.other === undefined ? null : o.other,
+    alt: o.alt || null,
+    probes: o.probes || 0, conflicts: o.conflicts || 0,
+    confTotal: confTotal + (o.conflicts || 0), ops: stat.opsDone, n: Twork.n,
+    avg: stat.searchCount ? (stat.probesTotal / stat.searchCount) : 0
+  });
+}
+
+/* ===== 操作序列解析 ===== */
+function parseOps(text) {
+  var ops = [];
+  var re = /([A-Za-z一-龥]+)\s*[:=]?\s*(\d+)|(\d+)/g;
+  var mm;
+  while ((mm = re.exec(text)) !== null) {
+    if (mm[3] !== undefined) { ops.push({ type: 'insert', key: parseInt(mm[3], 10) }); continue; }
+    var w = mm[1].toLowerCase();
+    var key = parseInt(mm[2], 10);
+    var type = null;
+    if (/^(insert|ins|add|put|set|i|插入|添加|加入)$/.test(w)) { type = 'insert'; }
+    else if (/^(delete|del|remove|rm|d|删除|移除)$/.test(w)) { type = 'delete'; }
+    else if (/^(search|find|lookup|query|s|查找|搜索|查询)$/.test(w)) { type = 'search'; }
+    if (type) { ops.push({ type: type, key: key }); }
+  }
+  return ops;
+}
+
+function opsToText(ops) {
+  var out = [], i;
+  for (i = 0; i < ops.length; i++) { out.push(ops[i].type + ' ' + ops[i].key); }
+  return out.join(', ');
+}
+
+/* 随机生成一条能体现冲突 / 删除 / 查找的操作序列 */
+function makeOps() {
+  var pool = [], seen = {}, i;
+  while (pool.length < 14) {
+    var v = 1 + Math.floor(Math.random() * 45);
+    if (!seen[v]) { seen[v] = 1; pool.push(v); }
+  }
+  var nIns = 4 + Math.floor(Math.random() * 3);
+  var ops = [];
+  for (i = 0; i < nIns; i++) { ops.push({ type: 'insert', key: pool[i] }); }
+  var r1 = Math.floor(Math.random() * nIns);
+  ops.push({ type: 'search', key: pool[r1] });
+  var r2 = Math.floor(Math.random() * nIns);
+  if (r2 !== r1) { ops.push({ type: 'delete', key: pool[r2] }); }
+  var r3 = Math.floor(Math.random() * nIns);
+  ops.push({ type: 'search', key: pool[r3] });
+  ops.push({ type: 'insert', key: pool[nIns] });
+  return ops;
+}
+
+/* ===== 运行操作序列，生成全部步骤 ===== */
+function runOp(op, onStep) {
+  var r = null;
+  if (op.type === 'insert') {
+    maybeResize(op, onStep);
+    r = (Twork.mode === 'chain') ? htChainInsert(Twork, op.key, onStep) : htOpenInsert(Twork, op.key, onStep);
+  } else if (op.type === 'search') {
+    r = (Twork.mode === 'chain') ? htChainSearch(Twork, op.key, onStep) : htOpenSearch(Twork, op.key, onStep);
+    stat.searchCount++;
+    stat.probesTotal += r.probes;
+  } else if (op.type === 'delete') {
+    r = (Twork.mode === 'chain') ? htChainDelete(Twork, op.key, onStep) : htOpenDelete(Twork, op.key, onStep);
+  }
+  confTotal += r ? (r.conflicts || 0) : 0;
+}
+
+/* α 超过上限时扩容并重哈希 */
+function maybeResize(op, onStep) {
+  if (op.type !== 'insert') { return; }
+  var lim = parseFloat($('alphaSel').value);
+  if (!lim) { return; }
+  if ((Twork.n + 1) / Twork.m <= lim) { return; }
+
+  var oldM = Twork.m;
+  var nm = oldM * 2;
+  var nt = htNewTable(nm, Twork.mode);
+  nt.hfn = Twork.hfn;
+  var keys = htKeys(Twork);
+  var i;
+  for (i = 0; i < keys.length; i++) {
+    if (Twork.mode === 'chain') { htChainInsert(nt, keys[i], null); }
+    else { htOpenInsert(nt, keys[i], null); }
+  }
+  var movers = [];
+  for (i = 0; i < keys.length; i++) { movers.push(keys[i] + '→' + htHash(keys[i], nm, Twork.hfn)); }
+  Twork = nt;
+  onStep({ line: null, tag: 'resize', bucket: null, hk: null, key: op.key, probes: 0, conflicts: 0,
+    desc: '负载因子即将超过上限（n = ' + (nt.n + 1) + '，若表长还是 ' + oldM + ' 则 α = ' + ((nt.n + 1) / oldM).toFixed(2) + ' > ' + lim.toFixed(2) + '）：把表长从 ' + oldM + ' 翻倍到 ' + nm + '，再把全部 ' + nt.n + ' 个键重新插入一遍（重哈希 rehashing）。新位置：' + movers.join('、') + '。' });
+}
+
+function buildSteps() {
+  steps = [];
+  var m = parseInt($('mSel').value, 10);
+  var mode = $('modeSel').value;
+  var hfn = $('hashSel').value;
+
+  Twork = htNewTable(m, mode);
+  Twork.hfn = hfn;
+  confTotal = 0;
+  stat.probesTotal = 0;
+  stat.searchCount = 0;
+  stat.opsDone = 0;
+
+  snap({ line: null, tag: 'init',
+    desc: '建立一张空哈希表：m = ' + m + ' 个桶，冲突策略 = ' + (mode === 'chain' ? '链接法（每个桶挂一条链）' : '开放寻址 · 线性探测（每个桶只有一个槽）') +
+      '，哈希函数 = ' + (hfn === 'mod' ? '除法哈希 h(k) = k mod ' + m : '乘法哈希 h(k) = ⌊' + m + '·((0.618/' + m + ')·k mod 1)⌋') + '。接下来逐步执行操作序列。' });
+
+  var i;
+  for (i = 0; i < opsList.length; i++) {
+    stat.opsDone++;
+    (function (op) {
+      var onStep = function (info) { info.op = op; snap(info); };
+      runOp(op, onStep);
+    })(opsList[i]);
+  }
+
+  snap({ line: null, tag: 'finish',
+    desc: '全部 ' + opsList.length + ' 个操作演示完毕：表中 n = ' + Twork.n + ' 个键，m = ' + Twork.m + ' 个桶，α = ' +
+      (Twork.n / Twork.m).toFixed(2) + '，累计冲突 ' + confTotal + ' 次，查找操作实测平均探查 ' +
+      (stat.searchCount ? (stat.probesTotal / stat.searchCount).toFixed(2) : '0.00') + ' 次。' });
+}
+
+/* ===== 渲染 ===== */
+function ensureBuckets(m) {
+  if (curM === m && bucketsDom.length === m) { return; }
+  curM = m;
+  bucketsDom = [];
+  var host = $('buckets');
+  host.innerHTML = '';
+  for (var i = 0; i < m; i++) {
+    var bk = document.createElement('div');
+    bk.className = 'bk';
+    var bh = document.createElement('div');
+    bh.className = 'bh';
+    bh.textContent = String(i);
+    var body = document.createElement('div');
+    body.className = 'chain';
+    bk.appendChild(bh);
+    bk.appendChild(body);
+    host.appendChild(bk);
+    bucketsDom.push({ root: bk, head: bh, body: body });
+  }
+}
+
+function isHomeBucket(tbl, i) {
+  if (tbl.mode === 'chain') {
+    var items = tbl.buckets[i].items;
+    if (!items.length) { return false; }
+    return htHash(items[0], tbl.m, tbl.hfn) === i;
+  }
+  var s = tbl.buckets[i];
+  return s.state === 'used' && htHash(s.key, tbl.m, tbl.hfn) === i;
+}
+
+function renderBuckets(st) {
+  var tbl = st.tbl;
+  ensureBuckets(tbl.m);
+  var probeMap = {}, i;
+  for (i = 0; i < st.probe.length; i++) { probeMap[st.probe[i]] = i; }
+  var curBucket = (st.cur !== null && st.probe.length) ? st.probe[st.cur] : null;
+
+  for (i = 0; i < tbl.m; i++) {
+    var d = bucketsDom[i];
+    var html = '';
+
+    if (tbl.mode === 'chain') {
+      var items = tbl.buckets[i].items;
+      for (var j = 0; j < items.length; j++) {
+        if (j > 0) { html += '<div class="nxt">↓ next</div>'; }
+        var cls = 'node';
+        if (st.chainPos === j) {
+          if (st.tag === 'hit') { cls += ' hit'; }
+          else if (st.other === items[j] && st.other !== st.key) { cls += ' conflict'; }
+          else { cls += ' new'; }
+        }
+        html += '<div class="' + cls + '">' + items[j] + '</div>';
+      }
+      if (items.length === 0) { html += '<div class="slot s-empty">∅</div>'; }
+    } else {
+      var s = tbl.buckets[i];
+      var sc = 'slot ';
+      var txt;
+      if (s.state === 'empty') { sc += 's-empty'; txt = '∅'; }
+      else if (s.state === 'deleted') { sc += 's-del'; txt = '墓碑'; }
+      else { sc += 's-used'; txt = String(s.key); }
+      if (curBucket === i) { sc += ' cur'; }
+      else if (st.tag === 'hit' && st.bucket === i) { sc += ' hit'; }
+      if (st.other !== null && st.other !== st.key && s.state === 'used' && s.key === st.other) { sc += ' conflict'; }
+      html = '<div class="' + sc + '">' + txt + '</div>';
+      if (st.alt && st.alt.slot === i) { html += '<div class="warnbadge">⚠ 若置空</div>'; }
+    }
+
+    d.body.innerHTML = html;
+    d.root.classList.toggle('focus', st.bucket === i);
+    d.root.classList.toggle('probe', probeMap.hasOwnProperty(i));
+    d.root.classList.toggle('home', isHomeBucket(tbl, i));
+  }
+}
+
+function renderProbe(st) {
+  var el = $('prow');
+  var lbl = $('prowLbl');
+  var html = '', i;
+
+  if (st.mode === 'chain') {
+    lbl.textContent = '查找路径（链上逐个比较）';
+    if (st.bucket === null) { el.innerHTML = '<span class="arrow">（尚未开始）</span>'; return; }
+    var items = st.tbl.buckets[st.bucket].items;
+    if (!items.length) { el.innerHTML = '<span class="arrow">桶 ' + st.bucket + ' 是空的，没有链可走</span>'; return; }
+    for (i = 0; i < items.length; i++) {
+      if (i > 0) { html += '<span class="arrow">→</span>'; }
+      html += '<span class="pk' + (st.chainPos === i ? ' hot' : '') + '">' + items[i] + '</span>';
+    }
+    el.innerHTML = html;
+    return;
+  }
+
+  lbl.textContent = '探查序列（h, h+1, h+2, … 逐格尝试）';
+  if (!st.probe.length) { el.innerHTML = '<span class="arrow">（尚未开始探查）</span>'; return; }
+  for (i = 0; i < st.probe.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    var idx = st.probe[i];
+    var s = st.tbl.buckets[idx];
+    var lblTxt = idx + ':' + (s.state === 'used' ? s.key : (s.state === 'deleted' ? '墓碑' : '∅'));
+    var cls = 'pk' + (st.cur === i ? ' hot' : '') + (s.state === 'used' ? ' occ' : '');
+    html += '<span class="' + cls + '">' + lblTxt + '</span>';
+  }
+  el.innerHTML = html;
+}
+
+function renderLegend(st) {
+  var items = [];
+  if (st.mode === 'chain') {
+    items.push('<span class="lg"><i class="dot" style="background:#5cb8ef"></i>新结点（头插）</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#22b39a"></i>命中的结点</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#e85c6d"></i>造成冲突的结点</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#41566f"></i>链上其它结点</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#2dd4bf"></i>「家桶」（键的哈希值所在桶）</span>');
+  } else {
+    items.push('<span class="lg"><i class="dot" style="background:#359470"></i>占用 USED</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#6d4bb5"></i>墓碑 DELETED</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#1a2435"></i>空槽 EMPTY</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#38bdf8"></i>当前探查的槽</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#fb7185"></i>冲突：被别的键占了</span>');
+    items.push('<span class="lg"><i class="dot" style="background:#2dd4bf"></i>「家槽」（键的哈希值所在槽）</span>');
+  }
+  $('legend').innerHTML = items.join('');
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function opName(t) {
+  if (t === 'insert') { return 'INSERT 插入'; }
+  if (t === 'search') { return 'SEARCH 查找'; }
+  return 'DELETE 删除';
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  if (st.op) { chips.push(pill('', '操作', opName(st.op.type))); }
+  if (st.key !== null) { chips.push(pill('', '键 k', st.key)); }
+  if (st.hk !== null) { chips.push(pill('cx', 'h(k)', st.hk)); }
+  chips.push(pill('ci', '探查次数', st.probes));
+  chips.push(pill('', 'n（元素数）', st.n));
+  chips.push(pill('', 'm（桶数）', st.m));
+  chips.push(pill('', 'α', (st.n / st.m).toFixed(2)));
+  chips.push(pill('', '冲突（累计）', st.confTotal));
+  if (st.other !== null && st.other !== st.key && st.hk !== null) {
+    chips.push(pill('cj', '为什么冲突', 'h(' + st.key + ') = h(' + st.other + ') = ' + st.hk));
+  }
+  if (st.alt) { chips.push(pill('cj', '⚠ 若直接置空', '键 ' + st.alt.victim + ' 将查不到')); }
+  $('chips').innerHTML = chips.join('');
+}
+
+/* 线性探测里最长的连续占用段（主聚集） */
+function longestRun(tbl) {
+  if (tbl.mode !== 'open') { return 0; }
+  var best = 0, s, j, cur, idx;
+  for (s = 0; s < tbl.m; s++) {
+    cur = 0;
+    for (j = 0; j < tbl.m; j++) {
+      idx = (s + j) % tbl.m;
+      if (tbl.buckets[idx].state === 'empty') { cur = 0; }
+      else { cur++; if (cur > best) { best = cur; } }
+    }
+  }
+  return best;
+}
+
+function renderAlpha(st) {
+  var a = st.n / st.m;
+  var full = a >= 1;
+  $('alphaVal').textContent = 'α = ' + st.n + ' / ' + st.m + ' = ' + a.toFixed(2);
+  var fill = $('alphaFill');
+  fill.style.width = Math.min(100, a * 100).toFixed(1) + '%';
+  fill.className = 'afill' + (a > 0.85 ? ' danger' : (a > 0.5 ? ' warn' : ''));
+
+  var f;
+  if (st.mode === 'chain') {
+    f = '链接法期望代价：成功 <b>1 + α/2 = ' + (1 + a / 2).toFixed(2) + '</b>；失败 <b>1 + α = ' + (1 + a).toFixed(2) + '</b>';
+  } else if (full) {
+    f = '开放寻址期望代价：表已满（α = 1），查找代价退化为 <b>O(m)</b>，公式分母 (1−α) = 0。';
+  } else {
+    f = '开放寻址期望代价：成功 <b>½(1 + 1/(1−α)) = ' + (0.5 * (1 + 1 / (1 - a))).toFixed(2) +
+      '</b>；失败 <b>½(1 + 1/(1−α)²) = ' + (0.5 * (1 + 1 / Math.pow(1 - a, 2))).toFixed(2) + '</b>';
+  }
+  f += '<br><span class="muted">实测平均探查次数（只统计查找操作）：<b>' + st.avg.toFixed(2) + '</b> 次</span>';
+  $('formulaBox').innerHTML = f;
+
+  var html = '';
+  if (st.mode === 'open') {
+    var run = longestRun(st.tbl);
+    if (a > 0.5) {
+      html += '<div class="alert bad">⚠ α = ' + a.toFixed(2) + ' > 0.5：线性探测在 α 接近 1 时会退化成 <b>O(n)</b>。目前最长的一段连续占用（主聚集 primary clustering）有 <b>' + run + '</b> 个槽，落在这一串里的键都要探查很多格才能被找到。</div>';
+    } else {
+      html += '<div class="alert">线性探测的主聚集：目前最长连续占用段 <b>' + run + '</b> 个槽。α 越大，这种「一串连着的占用格」越常见，探查序列被拉得越长。</div>';
+    }
+  } else {
+    html += '<div class="alert">链接法不怕聚集：冲突的键都串在同一个桶的链上，链长平均只有 <b>α</b>，所以代价随 α 线性增长（成功 1+α/2，失败 1+α），比开放寻址温和得多。</div>';
+  }
+  $('alphaAlert').innerHTML = html;
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBuckets(st);
+  renderProbe(st);
+  renderLegend(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderAlpha(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据装载 ===== */
+function applyOps(ops) {
+  pause();
+  opsList = ops;
+  buildSteps();
+  cur = 0;
+  curM = -1;
+  bucketsDom = [];
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function rebuild() { applyOps(parseOps($('opsInput').value)); }
+
+  $('btnApply').addEventListener('click', function () {
+    var ops = parseOps($('opsInput').value);
+    if (!ops.length) {
+      $('desc').textContent = '没有解析到任何操作。请按「insert 5, delete 3, search 7」的格式输入（也支持「插入 5」「删除 3」「查找 7」）。';
+      $('desc').className = 'desc t-warn';
+      return;
+    }
+    applyOps(ops);
+  });
+
+  $('opsInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnNew').addEventListener('click', function () {
+    var ops = makeOps();
+    $('opsInput').value = opsToText(ops);
+    applyOps(ops);
+  });
+
+  $('btnClear').addEventListener('click', function () {
+    $('opsInput').value = '';
+    applyOps([]);
+  });
+
+  $('mSel').addEventListener('change', rebuild);
+  $('hashSel').addEventListener('change', rebuild);
+  $('modeSel').addEventListener('change', rebuild);
+  $('alphaSel').addEventListener('change', rebuild);
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  /* 默认操作序列：刻意制造冲突（h(5)=h(16)=h(27)=h(38)=5），再演示删除与墓碑 */
+  $('opsInput').value = 'insert 5, insert 16, insert 27, search 5, insert 38, delete 16, search 27, insert 49';
+  applyOps(parseOps($('opsInput').value));
+});
+
+/* ===== 对外测试接口 ===== */
+var HASH_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.HASH_API = HASH_API; }
+</script>
+</body>
+</html>

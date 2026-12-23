@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二分查找 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;
+    color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px;
+  }
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  /* 写法切换（分段按钮） */
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .segbtn{border:0;border-radius:0;background:#111c30;padding:8px 11px;font-size:12.5px}
+  .segbtn:hover{background:#1b2c48}
+  .segbtn + .segbtn{border-left:1px solid var(--line)}
+  .segbtn.on{background:#13485c;color:#c8f0ff;font-weight:700}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.75;
+  }
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* 区间收缩条：已排除 | 搜索区间 | 已排除 */
+  .zones{display:flex;gap:4px;margin:4px 0 2px;font-size:11px}
+  .zl,.zm,.zr{
+    flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+    text-align:center;padding:4px 6px;border-radius:7px;
+    transition:flex-grow .3s ease,background .2s,color .2s;
+  }
+  .zl{background:#15272e;color:#5f8b96;border:1px solid #22434a}
+  .zm{background:#12324a;color:#8fd8ff;border:1px solid #1e6a86;font-weight:700}
+  .zr{background:#2a1c24;color:#a37789;border:1px solid #4a2c38}
+
+  .bars{position:relative;height:308px;display:flex;gap:6px;align-items:stretch;padding-top:40px;margin-bottom:6px}
+  .cell{position:relative;flex:1 1 0;min-width:8px}
+  .markers{position:absolute;top:-34px;left:-4px;right:-4px;height:34px;pointer-events:none}
+  .mk{
+    position:absolute;left:50%;transform:translateX(-50%);
+    font-size:10px;font-weight:800;opacity:0;transition:opacity .15s;
+    line-height:11px;white-space:nowrap;
+  }
+  .mk.on{opacity:1}
+  .mk-lo{color:#5eead4}
+  .mk-mid{color:#fbbf24}
+  .mk-hi{color:#fda4af}
+  .bar{
+    position:absolute;bottom:0;left:0;right:0;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:4px;border-radius:7px 7px 3px 3px;
+    transition:height .32s cubic-bezier(.4,0,.2,1),background .22s,box-shadow .22s;
+    font-weight:700;overflow:hidden;
+  }
+  .bar .val{font-size:11px;font-variant-numeric:tabular-nums;line-height:1}
+  .cell.is-mid .bar{outline:2px solid rgba(251,191,36,.55);outline-offset:1px}
+  .c-pending{background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5}
+  .c-range{background:linear-gradient(180deg,#2b7ea6,#1c5877);color:#d8f1ff}
+  .c-outlow{background:linear-gradient(180deg,#1c2f38,#14232b);color:#547a86}
+  .c-outhigh{background:linear-gradient(180deg,#332530,#241a23);color:#8a6474}
+  .c-pivot{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 2px rgba(251,191,36,.35),0 10px 22px -12px rgba(251,191,36,.7)}
+  .c-hit{background:linear-gradient(180deg,#3f7f68,#255243);color:#d8f6ea;box-shadow:0 0 0 2px rgba(52,211,153,.35)}
+  .c-found{background:linear-gradient(180deg,#4ade80,#16a34a);color:#04240f;box-shadow:0 0 0 2px rgba(74,222,128,.45),0 10px 22px -12px rgba(74,222,128,.7)}
+
+  .idx-row{display:flex;gap:6px;margin-bottom:10px}
+  .idx{flex:1 1 0;min-width:8px;text-align:center;font-size:10px;color:#5f7699;font-family:ui-monospace,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-mid{border-left-color:var(--pivot)}
+  .desc.t-cmp{border-left-color:#8aa3c2}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-dec{border-left-color:var(--rightc)}
+  .desc.t-shrink{border-left-color:#a78bfa}
+  .desc.t-eqkeep{border-left-color:var(--pivot)}
+  .desc.t-found{border-left-color:#34d399}
+  .desc.t-miss{border-left-color:var(--rightc)}
+  .desc.t-probe{border-left-color:#38bdf8}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#1e6a86;background:#0d2b3a;color:#8fd8ff}
+  .chip.cf{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cm{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+
+  /* ---------- 砍半面板 ---------- */
+  .panel{
+    margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524;
+  }
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .hpill{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:3px 10px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4;
+  }
+  .hpill.first{background:#16233a}
+  .hpill.on{background:#13485c;border-color:#1e6a86;color:#c8f0ff;font-weight:700}
+  .harrow{color:#3f5375;font-size:11px}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{
+    font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;
+    background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .bars{height:260px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>二分查找 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 2 章 · <b>有序表查找</b> · <b>每次砍掉一半</b> —— 比较次数 Θ(lg n)，可达下界<br>
+      配套笔记：<a class="notelink" href="../07_算法专题笔记/03_二分查找.md"><code>07_算法专题笔记/03_二分查找.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">长度</span>
+    <select id="sizeSel">
+      <option value="8">8</option>
+      <option value="12" selected>12</option>
+      <option value="16">16</option>
+      <option value="24">24</option>
+      <option value="32">32</option>
+    </select>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="random" selected>随机升序</option>
+      <option value="sparse">稀疏</option>
+      <option value="equal">全部相等</option>
+      <option value="strict">严格递增</option>
+    </select>
+    <span class="lbl">目标</span>
+    <select id="targetSel"></select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">写法</span>
+    <span class="seg" id="variantSeg">
+      <button class="btn segbtn on" data-v="le">lo ≤ hi</button>
+      <button class="btn segbtn" data-v="lt">lo &lt; hi</button>
+    </span>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">BINARY-SEARCH(A, v) <span>← lo ≤ hi（标准写法）</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>lo = 1</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>hi = A.length</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>while lo ≤ hi</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    mid = ⌊(lo + hi) / 2⌋</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    if A[mid] == v</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        return mid</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    elseif A[mid] &lt; v</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>        lo = mid + 1</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>    else</span></div>
+        <div class="ln" data-line="a10"><span class="no">10</span><span>        hi = mid − 1</span></div>
+        <div class="ln" data-line="a11"><span class="no">11</span><span>return NIL</span></div>
+      </div>
+
+      <div class="blk" data-blk="b">
+        <div class="fn">BINARY-SEARCH(A, v) <span>← lo &lt; hi（变体：命中也不返回）</span></div>
+        <div class="ln" data-line="b1"><span class="no">1</span><span>lo = 1</span></div>
+        <div class="ln" data-line="b2"><span class="no">2</span><span>hi = A.length</span></div>
+        <div class="ln" data-line="b3"><span class="no">3</span><span>while lo &lt; hi</span></div>
+        <div class="ln" data-line="b4"><span class="no">4</span><span>    mid = ⌊(lo + hi) / 2⌋</span></div>
+        <div class="ln" data-line="b5"><span class="no">5</span><span>    if A[mid] &lt; v</span></div>
+        <div class="ln" data-line="b6"><span class="no">6</span><span>        lo = mid + 1</span></div>
+        <div class="ln" data-line="b7"><span class="no">7</span><span>    else</span></div>
+        <div class="ln" data-line="b8"><span class="no">8</span><span>        hi = mid</span></div>
+        <div class="ln" data-line="b9"><span class="no">9</span><span>if lo ≤ A.length and A[lo] == v</span></div>
+        <div class="ln" data-line="b10"><span class="no">10</span><span>    return lo</span></div>
+        <div class="ln" data-line="b11"><span class="no">11</span><span>return NIL</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>循环不变式</b>（每轮循环开始时都成立）：<br>
+        <span class="hl">若 v 存在于 A 中，则 v 必定落在 A[lo..hi] 内</span>。<br>
+        · <b>初始化</b>：lo = 1，hi = n，区间覆盖整个数组 ✔<br>
+        · <b>保持</b>：A[mid] &lt; v ⇒ A[1..mid] 全部 &lt; v ⇒ lo = mid+1 不丢解；
+        A[mid] &gt; v ⇒ A[mid+1..n] 全部 &gt; v ⇒ hi = mid−1 不丢解 ✔<br>
+        · <b>终止</b>：lo &gt; hi 时区间为空，若此前没返回，则 v 不在 A 中 ⇒ NIL ✔<br>
+        <span class="hl2">注</span>：CLRS 第 3 版 §2.3.1 给的是递归版 BINARY-SEARCH，
+        习题 2.3-5 要求写迭代版，两者等价；本页用迭代版，方便单步观察。
+        本页下标一律 <b>1 基</b>（A[1..n]），与伪代码保持一致。
+      </div>
+
+      <div class="code-note">
+        <b>边界写法：lo ≤ hi 还是 lo &lt; hi？</b><br>
+        · <span class="hl">lo ≤ hi</span>：区间是<b>闭区间</b> A[lo..hi]，mid 被比较后就丢弃，
+        所以更新写 hi = mid − 1；命中时立刻 return mid。<br>
+        · <span class="hl2">lo &lt; hi</span>：区间是<b>半开区间</b> A[lo..hi−1]，mid 自己仍可能是答案，
+        所以更新必须写 hi = mid（不是 mid−1）；命中时<b>不能立刻返回</b>，
+        继续往左缩，最终锁定<span class="hl2">最左边</span>的那个 v（lower_bound 语义），
+        退出时 lo = hi 还剩 1 个候选，<b>必须再查一次 A[lo]</b>。<br>
+        · <span class="hl3">经典易错点</span>：把两种约定混用会漏解。
+        例如写 <span class="hl3">while lo &lt; hi</span> 却用 <span class="hl3">hi = mid − 1</span>，
+        在 A = [1,2,3,4]、v = 2 时会一路缩到 lo = hi = 0，把下标 1 上的答案丢掉。<br>
+        · 所以不变式该写 A[lo..hi] 还是 A[lo..hi−1]，<b>取决于更新语句怎么写</b>：
+        配 hi = mid − 1 就写 A[lo..hi]，配 hi = mid 就写 A[lo..hi−1]。
+      </div>
+
+      <div class="code-note">
+        <b>为什么是 Θ(lg n)</b>？<br>
+        每轮比较后候选区间长度至多变成原来的一半（⌈L/2⌉），
+        所以 n → n/2 → n/4 → … → 1 共 ⌈lg(n+1)⌉ 层，每层只做 Θ(1) 次比较，
+        递推式 T(n) = T(n/2) + Θ(1) ⇒ <span class="hl">T(n) = Θ(lg n)</span>。<br>
+        决策树模型还能证明：任何<b>基于比较</b>的查找都不可能快于 Ω(lg n)，
+        所以二分查找在常数因子上也是最优的。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="zones">
+        <span class="zl" id="zoneL">已排除 &lt; 目标</span>
+        <span class="zm" id="zoneM">搜索区间</span>
+        <span class="zr" id="zoneR">已排除 &gt; 目标</span>
+      </div>
+
+      <div class="bars" id="bars"></div>
+      <div class="idx-row" id="idxRow"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>mid（正在比较的中点）</span>
+        <span class="lg"><i class="dot" style="background:#1c5877"></i>当前搜索区间 A[lo..hi]</span>
+        <span class="lg"><i class="dot" style="background:#14232b"></i>已排除：全部 &lt; 目标</span>
+        <span class="lg"><i class="dot" style="background:#241a23"></i><span id="lgRight">已排除：全部 &gt; 目标</span></span>
+        <span class="lg"><i class="dot" style="background:#255243"></i>已命中但继续缩（lo &lt; hi 变体）</span>
+        <span class="lg"><i class="dot" style="background:#16a34a"></i>找到的目标</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">区间收缩轨迹 · 每次砍掉一半</span>
+          <span class="ph-s">n → n/2 → n/4 → … → 1 ⇒ 比较次数 Θ(lg n)</span>
+        </div>
+        <div class="hrow" id="trail"></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var cells = [];          /* 柱子 DOM 缓存 */
+
+var variant = 'le';      /* 'le' = lo ≤ hi（标准）；'lt' = lo < hi（变体） */
+var Awork = [];          /* 当前数组 */
+var curTarget = 0;       /* 当前解析出来的目标值 */
+var targetPref = 'v:rand';/* 目标下拉框的原始选择 */
+
+/* 生成步骤时使用的可变状态 */
+var cmps = 0;            /* 已比较次数 */
+var trail = [];          /* 每轮开始时的候选区间长度 */
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    arr: Awork.slice(),
+    lo: o.lo === undefined ? null : o.lo,
+    hi: o.hi === undefined ? null : o.hi,
+    mid: o.mid === undefined ? null : o.mid,
+    hitIdx: o.hitIdx === undefined ? null : o.hitIdx,
+    result: o.result === undefined ? null : o.result,
+    done: !!o.done,
+    found: o.found === undefined ? null : o.found,
+    target: o.target === undefined ? 0 : o.target,
+    len: o.len === undefined ? 0 : o.len,
+    cmps: o.cmps === undefined ? 0 : o.cmps,
+    trail: (o.trail || []).slice(),
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+/* 区间显示：内部用 0 基，展示时一律 +1（CLRS 风格 A[1..n]） */
+function rng(lo, hi) {
+  if (lo === null || hi === null) { return '—'; }
+  if (lo > hi) { return '空'; }
+  return 'A[' + (lo + 1) + '..' + (hi + 1) + ']';
+}
+
+/* 理论上界：⌈lg(n+1)⌉ 次比较（lo < hi 变体还要多一次收尾查询） */
+function cmpBound(n, mode) {
+  var b = Math.ceil(Math.log(n + 1) / Math.LN2);
+  return mode === 'lt' ? b + 1 : b;
+}
+
+/* 右侧被排除区间的严格程度在两种写法下不同：
+   lo ≤ hi 写 hi = mid − 1 ⇒ 右侧全部严格 > v；
+   lo <  hi 写 hi = mid   ⇒ 右侧只能保证 ≥ v（可能还留着等于 v 的副本）。 */
+function rightSign() {
+  return variant === 'lt' ? '≥' : '>';
+}
+
+/* ===== 仪器化的二分查找 ===== */
+/* mode = 'le'：while lo ≤ hi，相等立刻返回（CLRS 迭代版）
+   mode = 'lt'：while lo <  hi，相等也继续缩区间，退出后收尾查询一次     */
+function binarySearch(v, mode) {
+  var n = Awork.length;
+  var lo = 0, hi = n - 1;
+  var round = 0;
+  var hitIdx = null;          /* lo < hi 变体里"已经撞见过 v"的位置 */
+  var lastLine = mode === 'le' ? 'a1' : 'b1';
+
+  cmps = 0;
+  trail = [n];
+
+  snap({
+    lo: lo, hi: hi, len: n, target: v, trail: trail, line: lastLine, tag: 'init',
+    desc: '在有序数组 A[1..' + n + '] 中查找目标 v = ' + v + '。先把 lo 置为 1（候选区间的左端点）。'
+  });
+  lastLine = mode === 'le' ? 'a2' : 'b2';
+  snap({
+    lo: lo, hi: hi, len: n, target: v, trail: trail, line: lastLine, tag: 'init',
+    desc: '再把 hi 置为 A.length = ' + n + '。此时候选区间 ' + rng(lo, hi) +
+      ' 覆盖整个数组，<b>循环不变式成立</b>：若 v 在 A 中，它必定落在 A[lo..hi] 内。'
+  });
+
+  if (mode === 'le') {
+    /* ---------------- 标准写法：while lo ≤ hi ---------------- */
+    while (lo <= hi) {
+      var oldLo = lo, oldHi = hi;
+      var mid = lo + Math.floor((hi - lo) / 2);
+      var am = Awork[mid];
+      var oldLen = hi - lo + 1;
+      round++;
+
+      lastLine = 'a4';
+      snap({
+        lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'mid',
+        desc: '第 ' + round + ' 轮：候选区间 ' + rng(lo, hi) + '，长度 ' + oldLen +
+          '。取中点 mid = ⌊(lo + hi) / 2⌋ = ⌊(' + (lo + 1) + ' + ' + (hi + 1) + ') / 2⌋ = ' +
+          (mid + 1) + '，指向 A[' + (mid + 1) + '] = ' + am + '。'
+      });
+
+      cmps++;
+      lastLine = 'a5';
+      snap({
+        lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'cmp',
+        desc: '比较 A[' + (mid + 1) + '] = ' + am + ' 与目标 v = ' + v + '：' +
+          (am === v ? '两者<b>相等</b>' : (am < v ? am + ' < v（偏小）' : am + ' > v（偏大）')) + '。'
+      });
+
+      if (am === v) {
+        lastLine = 'a6';
+        snap({
+          lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine,
+          tag: 'found', done: true, found: true, result: mid,
+          desc: 'A[' + (mid + 1) + '] = ' + am + ' 正好等于目标 v = ' + v +
+            '，<b>立刻返回下标 ' + (mid + 1) + '</b>。共比较 ' + cmps + ' 次。'
+        });
+        pushFinish(v, mode, n, mid, cmps, mid, mid);
+        return mid;
+      }
+
+      if (am < v) {
+        lastLine = 'a7';
+        snap({
+          lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'cmp',
+          desc: 'A[' + (mid + 1) + '] = ' + am + ' < 目标 ' + v + '，它不是答案。'
+        });
+        lastLine = 'a8';
+        snap({
+          lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'inc',
+          desc: '由有序性，A[1..' + (mid + 1) + '] 全部 < ' + v + '，<b>x 不可能在左半段</b>。' +
+            '把 lo 抬到 mid + 1 = ' + (mid + 2) + '。'
+        });
+        lo = mid + 1;
+      } else {
+        lastLine = 'a9';
+        snap({
+          lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'cmp',
+          desc: 'A[' + (mid + 1) + '] = ' + am + ' > 目标 ' + v + '，它不是答案。'
+        });
+        lastLine = 'a10';
+        snap({
+          lo: lo, hi: hi, mid: mid, len: oldLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'dec',
+          desc: '由有序性，A[' + (mid + 2) + '..' + n + '] 全部 > ' + v + '，<b>x 不可能在右半段</b>。' +
+            '把 hi 压到 mid − 1 = ' + mid + '。'
+        });
+        hi = mid - 1;
+      }
+
+      var newLen = Math.max(0, hi - lo + 1);
+      trail.push(newLen);
+      lastLine = 'a3';
+      snap({
+        lo: lo, hi: hi, mid: null, len: newLen, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'shrink',
+        desc: '候选区间从 ' + rng(oldLo, oldHi) + '（长度 ' + oldLen + '）缩到 ' + rng(lo, hi) +
+          '（长度 ' + newLen + '）：<b>一次比较砍掉了一半</b>。回到循环条件继续判断。'
+      });
+    }
+
+    lastLine = 'a11';
+    snap({
+      lo: lo, hi: hi, mid: null, len: 0, target: v, cmps: cmps, trail: trail, line: lastLine,
+      tag: 'miss', done: true, found: false,
+      desc: '循环条件 lo ≤ hi 不再成立（lo = ' + (lo + 1) + ' > hi = ' + (hi + 1) + '），候选区间已空：' +
+        '整个数组里都没有 ' + v + '，返回 <b>NIL</b>。共比较 ' + cmps + ' 次。'
+    });
+    pushFinish(v, mode, n, -1, cmps, lo, hi);
+    return -1;
+  }
+
+  /* ---------------- 变体写法：while lo < hi ---------------- */
+  while (lo < hi) {
+    var oldLo2 = lo, oldHi2 = hi;
+    var mid2 = lo + Math.floor((hi - lo) / 2);
+    var am2 = Awork[mid2];
+    var oldLen2 = hi - lo + 1;
+    round++;
+
+    lastLine = 'b4';
+    snap({
+      lo: lo, hi: hi, mid: mid2, len: oldLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'mid',
+      desc: '第 ' + round + ' 轮：候选区间 ' + rng(lo, hi) + '，长度 ' + oldLen2 +
+        '。取中点 mid = ⌊(lo + hi) / 2⌋ = ⌊(' + (lo + 1) + ' + ' + (hi + 1) + ') / 2⌋ = ' +
+        (mid2 + 1) + '，指向 A[' + (mid2 + 1) + '] = ' + am2 + '。'
+    });
+
+    cmps++;
+    lastLine = 'b5';
+    snap({
+      lo: lo, hi: hi, mid: mid2, len: oldLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'cmp',
+      desc: '比较 A[' + (mid2 + 1) + '] = ' + am2 + ' 与目标 v = ' + v + '：' +
+        (am2 === v ? '两者<b>相等</b>' : (am2 < v ? am2 + ' < v（偏小）' : am2 + ' > v（偏大）')) + '。'
+    });
+
+    if (am2 < v) {
+      lastLine = 'b6';
+      snap({
+        lo: lo, hi: hi, mid: mid2, len: oldLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'inc',
+        desc: '由有序性，A[1..' + (mid2 + 1) + '] 全部 < ' + v + '，<b>x 不可能在左半段</b>。' +
+          '把 lo 抬到 mid + 1 = ' + (mid2 + 2) + '。'
+      });
+      lo = mid2 + 1;
+    } else {
+      if (am2 === v) {
+        hitIdx = mid2;
+        lastLine = 'b8';
+        snap({
+          lo: lo, hi: hi, mid: mid2, hitIdx: hitIdx, len: oldLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'eqkeep',
+          desc: 'A[' + (mid2 + 1) + '] = ' + am2 + ' 正好等于目标！但这个写法里<b>不能立刻返回</b>：' +
+            '把 hi = mid 继续往左缩，目标是把<b>最左边</b>的那个 ' + v + ' 找出来' +
+            '（lo &lt; hi 写法退出时 lo = hi，只剩 1 个候选）。'
+        });
+      } else {
+        lastLine = 'b8';
+        snap({
+          lo: lo, hi: hi, mid: mid2, hitIdx: hitIdx, len: oldLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'dec',
+          desc: '由有序性，A[' + (mid2 + 2) + '..' + n + '] 全部 > ' + v + '，<b>x 不可能在右半段</b>。' +
+            '把 hi 压到 mid = ' + (mid2 + 1) + '（<b>注意不是 mid − 1</b>：mid 自己仍可能是答案，必须留在候选里）。'
+        });
+      }
+      hi = mid2;
+    }
+
+    var newLen2 = Math.max(0, hi - lo + 1);
+    trail.push(newLen2);
+    lastLine = 'b3';
+    snap({
+      lo: lo, hi: hi, mid: null, hitIdx: hitIdx, len: newLen2, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'shrink',
+      desc: '候选区间从 ' + rng(oldLo2, oldHi2) + '（长度 ' + oldLen2 + '）缩到 ' + rng(lo, hi) +
+        '（长度 ' + newLen2 + '）：<b>一次比较砍掉了一半</b>。回到循环条件继续判断。'
+    });
+  }
+
+  /* 退出时 lo == hi，候选区间只剩 1 个元素，必须再查一次 */
+  lastLine = 'b9';
+  snap({
+    lo: lo, hi: hi, mid: null, hitIdx: hitIdx, len: 1, target: v, cmps: cmps, trail: trail, line: lastLine, tag: 'probe',
+    desc: '循环条件 lo &lt; hi 不再成立，此时 lo = hi = ' + (lo + 1) + '，候选区间只剩这 1 个元素。' +
+      '注意：<b>退出后还要再查一次 A[' + (lo + 1) + ']</b>，否则会漏掉最后一个候选。'
+  });
+
+  cmps++;
+  if (Awork[lo] === v) {
+    lastLine = 'b10';
+    snap({
+      lo: lo, hi: hi, mid: null, hitIdx: null, len: 1, target: v, cmps: cmps, trail: trail, line: lastLine,
+      tag: 'found', done: true, found: true, result: lo,
+      desc: 'A[' + (lo + 1) + '] = ' + v + ' 等于目标，返回下标 <b>' + (lo + 1) + '</b>。' +
+        '共比较 ' + cmps + ' 次（最后一次是循环后的收尾查询）。'
+    });
+    pushFinish(v, mode, n, lo, cmps, lo, lo);
+    return lo;
+  }
+
+  lastLine = 'b11';
+  snap({
+    lo: lo, hi: hi, mid: null, hitIdx: null, len: 1, target: v, cmps: cmps, trail: trail, line: lastLine,
+    tag: 'miss', done: true, found: false,
+    desc: 'A[' + (lo + 1) + '] = ' + Awork[lo] + ' ≠ ' + v + '，而其它位置早已被排除，' +
+      '所以数组中没有 ' + v + '，返回 <b>NIL</b>。共比较 ' + cmps + ' 次。'
+  });
+  pushFinish(v, mode, n, -1, cmps, lo, hi);
+  return -1;
+}
+
+/* 收尾快照：把复杂度与收缩轨迹总结一遍。
+ * 保留终态的 lo / hi，这样最后一步仍然能看到"哪些被排除、为什么被排除"。 */
+function pushFinish(v, mode, n, result, c, lo, hi) {
+  var b = cmpBound(n, mode);
+  var head = (result >= 0)
+    ? '查找结束：v = ' + v + ' 出现在下标 <b>' + (result + 1) + '</b>。'
+    : '查找结束：数组中<b>不存在</b> ' + v + '，返回 NIL。';
+  snap({
+    lo: lo, hi: hi,
+    mid: null, hitIdx: null, result: result, done: true, found: result >= 0,
+    target: v, len: result >= 0 ? 1 : 0, cmps: c, trail: trail,
+    line: result >= 0 ? (mode === 'le' ? 'a6' : 'b10') : (mode === 'le' ? 'a11' : 'b11'),
+    tag: result >= 0 ? 'found' : 'miss',
+    desc: head + '共比较 <b>' + c + '</b> 次，n = ' + n + '，理论上界 ⌈lg(' + n + '+1)⌉' +
+      (mode === 'lt' ? ' + 1（多一次收尾查询）' : '') + ' = <b>' + b + '</b> 次。' +
+      '候选区间长度依次为 ' + trail.join(' → ') + ' —— 每次砍掉一半，所以是 Θ(lg n)。'
+  });
+}
+
+/* ===== 构建步骤 ===== */
+function buildSteps(arr, v, mode) {
+  steps = [];
+  Awork = arr.slice();
+  binarySearch(v, mode);
+}
+
+/* ===== 渲染 ===== */
+function classify(k, st) {
+  if (st.done && st.found && k === st.result) { return 'found'; }
+  if (st.mid !== null && k === st.mid) { return 'pivot'; }
+  if (st.hitIdx !== null && k === st.hitIdx) { return 'hit'; }
+  if (st.lo === null) { return 'pending'; }
+  if (k < st.lo) { return 'outlow'; }
+  if (k > st.hi) { return 'outhigh'; }
+  return 'range';
+}
+
+function ensureCells(n) {
+  if (cells.length === n) { return; }
+  var bars = $('bars');
+  var row = $('idxRow');
+  bars.innerHTML = '';
+  row.innerHTML = '';
+  cells = [];
+  for (var k = 0; k < n; k++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+
+    var mk = document.createElement('div');
+    mk.className = 'markers';
+    var mLo = document.createElement('span');
+    mLo.className = 'mk mk-lo';
+    mLo.textContent = 'lo';
+    var mMid = document.createElement('span');
+    mMid.className = 'mk mk-mid';
+    mMid.textContent = 'mid';
+    var mHi = document.createElement('span');
+    mHi.className = 'mk mk-hi';
+    mHi.textContent = 'hi';
+    mk.appendChild(mLo);
+    mk.appendChild(mMid);
+    mk.appendChild(mHi);
+
+    var bar = document.createElement('div');
+    bar.className = 'bar c-pending';
+    var val = document.createElement('span');
+    val.className = 'val';
+    bar.appendChild(val);
+
+    cell.appendChild(mk);
+    cell.appendChild(bar);
+    bars.appendChild(cell);
+    cells.push({ cell: cell, bar: bar, val: val, mks: [mLo, mMid, mHi] });
+
+    var ix = document.createElement('div');
+    ix.className = 'idx';
+    ix.textContent = String(k + 1);
+    row.appendChild(ix);
+  }
+}
+
+function renderBars(st) {
+  var n = st.arr.length;
+  var max = 1;
+  for (var m = 0; m < n; m++) { if (st.arr[m] > max) { max = st.arr[m]; } }
+  ensureCells(n);
+
+  for (var k = 0; k < n; k++) {
+    var c = cells[k];
+    var v = st.arr[k];
+    c.bar.style.height = ((v / max) * 82 + 8).toFixed(1) + '%';
+    c.val.textContent = String(v);
+    c.bar.className = 'bar c-' + classify(k, st);
+    c.cell.classList.toggle('is-mid', st.mid !== null && k === st.mid);
+
+    /* 三个指针标记：lo / mid / hi，落在同一个格子里时向下堆叠 */
+    var act = [];
+    if (st.lo !== null && k === st.lo) { act.push(0); }
+    if (st.mid !== null && k === st.mid) { act.push(1); }
+    if (st.hi !== null && k === st.hi) { act.push(2); }
+    for (var t = 0; t < 3; t++) {
+      var sp = c.mks[t];
+      var idx = act.indexOf(t);
+      if (idx >= 0) {
+        sp.classList.add('on');
+        sp.style.top = ((act.length - 1 - idx) * 11) + 'px';
+      } else {
+        sp.classList.remove('on');
+      }
+    }
+  }
+}
+
+function renderZones(st) {
+  var n = st.arr.length;
+  var left = 0, midc = n, right = 0;
+  var lo = st.lo, hi = st.hi;
+  if (lo !== null) {
+    left = lo;
+    midc = Math.max(0, hi - lo + 1);
+    right = Math.max(0, n - 1 - hi);
+  }
+  var zl = $('zoneL'), zm = $('zoneM'), zr = $('zoneR');
+  zl.style.flexGrow = String(Math.max(left, 0.001));
+  zm.style.flexGrow = String(Math.max(midc, 0.001));
+  zr.style.flexGrow = String(Math.max(right, 0.001));
+
+  if (lo === null) {
+    zl.textContent = '已排除 < 目标（空）';
+    zm.textContent = '搜索区间 A[1..' + n + ']，长度 ' + n;
+    zr.textContent = '已排除 ' + rightSign() + ' 目标（空）';
+  } else {
+    zl.textContent = left === 0
+      ? '已排除 < 目标（空）'
+      : '已排除 < 目标：A[1..' + left + ']';
+    zm.textContent = midc === 0
+      ? '搜索区间（空）'
+      : '搜索区间 ' + rng(lo, hi) + '，长度 ' + midc;
+    zr.textContent = right === 0
+      ? '已排除 ' + rightSign() + ' 目标（空）'
+      : '已排除 ' + rightSign() + ' 目标：A[' + (hi + 2) + '..' + n + ']';
+  }
+}
+
+/* 图例：右侧排除区间的符号随写法变化 */
+function renderLegend() {
+  $('lgRight').textContent = variant === 'lt'
+    ? '已排除：全部 ≥ 目标（lo < hi 写 hi = mid）'
+    : '已排除：全部 > 目标（lo ≤ hi 写 hi = mid − 1）';
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill(st.lo === null ? '' : 'ci', 'lo', st.lo === null ? '—' : st.lo + 1));
+  chips.push(pill(st.hi === null ? '' : 'cj', 'hi', st.hi === null ? '—' : st.hi + 1));
+  chips.push(pill(st.mid === null ? '' : 'cx', 'mid', st.mid === null ? '—' : st.mid + 1));
+  chips.push(pill('cr', 'v', st.target));
+  chips.push(pill('cr', '区间长度', st.len));
+  chips.push(pill('', '比较次数', st.cmps));
+  if (st.done) {
+    chips.push(st.found
+      ? '<span class="chip cf">找到 · 下标 <b>' + (st.result + 1) + '</b></span>'
+      : '<span class="chip cm">未找到 · NIL</span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderTrail(st) {
+  var t = st.trail || [];
+  var html = '';
+  for (var i = 0; i < t.length; i++) {
+    if (i > 0) { html += '<span class="harrow">→</span>'; }
+    var cls = 'hpill' + (i === t.length - 1 ? ' on' : (i === 0 ? ' first' : ''));
+    html += '<span class="' + cls + '">' + t[i] + '</span>';
+  }
+  if (!t.length) { html = '<span class="hpill">—</span>'; }
+  $('trail').innerHTML = html;
+
+  var n = st.arr.length;
+  var b = cmpBound(n, variant);
+  $('hnote').innerHTML =
+    '候选区间长度：<b>' + st.len + '</b>　·　已比较：<b>' + st.cmps + '</b> 次　·　' +
+    '理论上界 ⌈lg(' + n + '+1)⌉' + (variant === 'lt' ? ' + 1' : '') + ' = <b>' + b + '</b> 次<br>' +
+    '每轮比较后区间长度至多变成原来的一半（⌈L/2⌉），共 ⌈lg n⌉ 层，每层 Θ(1) 次比较 ⇒ <b>Θ(lg n)</b>。';
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBars(st);
+  renderZones(st);
+  renderLegend();
+  renderCode(st.line);
+  renderStatus(st);
+  renderTrail(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function makeArray(kind, n) {
+  var a = [], i;
+  if (kind === 'strict') {          /* 严格递增：等差数列 */
+    var base = 1 + Math.floor(Math.random() * 20);
+    var step = 1 + Math.floor(Math.random() * 3);
+    for (i = 0; i < n; i++) { a.push(base + i * step); }
+    return a;
+  }
+  if (kind === 'equal') {           /* 全部相等 */
+    var same = 1 + Math.floor(Math.random() * 90);
+    for (i = 0; i < n; i++) { a.push(same); }
+    return a;
+  }
+  if (kind === 'sparse') {          /* 稀疏：步长很大 */
+    var b = 1 + Math.floor(Math.random() * 20);
+    var s = 7 + Math.floor(Math.random() * 20);
+    for (i = 0; i < n; i++) { a.push(b + i * s); }
+    return a;
+  }
+  /* random：随机升序（允许重复） */
+  for (i = 0; i < n; i++) { a.push(1 + Math.floor(Math.random() * n * 2)); }
+  a.sort(function (x, y) { return x - y; });
+  return a;
+}
+
+function distinctValues(a) {
+  var seen = {}, out = [];
+  for (var i = 0; i < a.length; i++) {
+    if (!seen[a[i]]) { seen[a[i]] = true; out.push(a[i]); }
+  }
+  out.sort(function (x, y) { return x - y; });
+  return out;
+}
+
+/* 挑一个确实不在数组里的值 */
+function pickMissing(vals) {
+  if (!vals.length) { return 1; }
+  var min = vals[0], max = vals[vals.length - 1];
+  var tries = 0;
+  while (tries < 300) {
+    tries++;
+    var cand = min - 1 + Math.floor(Math.random() * (max - min + 3));
+    if (cand < 0) { cand = 0; }
+    if (vals.indexOf(cand) < 0) { return cand; }
+  }
+  return max + 1;
+}
+
+/* 下拉框重建：列出数组中的每个值 + 不存在 + 随机 */
+function refreshTargets() {
+  var sel = $('targetSel');
+  var vals = distinctValues(Awork);
+  var html = '';
+  for (var i = 0; i < vals.length; i++) {
+    html += '<option value="v:' + vals[i] + '">' + vals[i] + '（数组中）</option>';
+  }
+  html += '<option value="v:none">不存在的值（自动挑一个）</option>';
+  html += '<option value="v:rand">随机目标（命中 / 落空 各半）</option>';
+  sel.innerHTML = html;
+
+  var opts = sel.getElementsByTagName('option');
+  var ok = false;
+  for (var j = 0; j < opts.length; j++) {
+    if (opts[j].value === targetPref) { sel.selectedIndex = j; ok = true; break; }
+  }
+  if (!ok) {
+    targetPref = 'v:rand';
+    sel.selectedIndex = opts.length - 1;
+  }
+}
+
+function resolveTarget() {
+  var vals = distinctValues(Awork);
+  if (targetPref === 'v:none') { return pickMissing(vals); }
+  if (targetPref === 'v:rand') {
+    return Math.random() < 0.5
+      ? vals[Math.floor(Math.random() * vals.length)]
+      : pickMissing(vals);
+  }
+  return parseInt(targetPref.slice(2), 10);
+}
+
+/* ===== 重建与事件绑定 ===== */
+function rebuild() {
+  pause();
+  buildSteps(Awork.slice(), curTarget, variant);
+  cur = 0;
+  cells = [];
+  $('bars').innerHTML = '';
+  $('idxRow').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+function setVariant(v) {
+  if (v === variant) { return; }
+  variant = v;
+  var btns = document.querySelectorAll('.segbtn');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('on', btns[i].getAttribute('data-v') === variant);
+  }
+  rebuild();
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    Awork = makeArray(kind, n);
+    refreshTargets();
+    curTarget = resolveTarget();
+    rebuild();
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('sizeSel').addEventListener('change', regenerate);
+  $('kindSel').addEventListener('change', regenerate);
+
+  $('targetSel').addEventListener('change', function () {
+    targetPref = $('targetSel').value;
+    curTarget = resolveTarget();
+    rebuild();
+  });
+
+  var segBtns = document.querySelectorAll('.segbtn');
+  for (var s = 0; s < segBtns.length; s++) {
+    segBtns[s].addEventListener('click', function (e) {
+      setVariant(e.currentTarget.getAttribute('data-v'));
+    });
+  }
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+    else if (e.key === 'Home') { e.preventDefault(); pause(); go(0); }
+    else if (e.key === 'End') { e.preventDefault(); pause(); go(steps.length - 1); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var BINSEARCH_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.BINSEARCH_API = BINSEARCH_API; }
+</script>
+</body>
+</html>

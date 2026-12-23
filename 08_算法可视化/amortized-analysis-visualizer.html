@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>摊还分析 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:150px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-left-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .panel{
+    background:#0b1524;border:1px solid #1b2942;border-radius:11px;
+    padding:10px 12px;margin-bottom:10px;
+  }
+  .ptitle{
+    font-size:11.5px;color:#7e94b4;letter-spacing:.4px;margin-bottom:8px;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .ptitle em{font-style:normal;color:#a9c0dd;font-family:ui-monospace,monospace;font-size:11px}
+
+  /* 数组槽位 */
+  .slots{display:flex;flex-wrap:wrap;gap:4px}
+  .slot{
+    min-width:34px;height:32px;padding:0 6px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:12px;
+    background:#16233a;border:1px solid #22324e;color:#d3e2f5;
+    transition:background .18s,border-color .18s,color .18s,transform .18s;
+  }
+  .slot.new{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2;border-color:#2e7d5c}
+  .slot.moved{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#f0a91c}
+  .slot.freed{background:linear-gradient(180deg,#25344a,#1a2435);color:#5d7492;border-color:#1f2d47}
+  .slot.cap{background:#14283c;border-color:#2c4267;color:#9fe0ff}
+  .slot.flash{box-shadow:0 0 0 2px rgba(56,189,248,.35);transform:translateY(-2px)}
+
+  /* 位 */
+  .bits{display:flex;gap:4px;flex-wrap:wrap}
+  .bit{
+    width:26px;height:32px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:14px;font-weight:700;
+    background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+    transition:all .18s;
+  }
+  .bit.one{background:#14324a;border-color:#1e6a86;color:#9fe0ff}
+  .bit.flipped{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710;border-color:#e85c6d}
+  .bit.carry{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#f0a91c}
+
+  /* 柱状图（势能 / 代价） */
+  .chart{
+    position:relative;height:118px;display:flex;align-items:flex-end;gap:2px;
+    padding:8px 0 18px;border-bottom:1px solid #1f2d47;
+  }
+  .chart .bar{
+    position:relative;flex:1 1 0;min-width:2px;border-radius:3px 3px 0 0;
+    background:linear-gradient(180deg,#3b82f6,#1e5f8f);
+    transition:height .25s cubic-bezier(.4,0,.2,1),background .2s;
+  }
+  .chart .bar.cur{background:linear-gradient(180deg,#ffd76a,#f0a91c)}
+  .chart .bar.cost{background:linear-gradient(180deg,#ff9dab,#c04a5c)}
+  .chart .bar.acc{background:linear-gradient(180deg,#5fe3c6,#22b39a)}
+  .chart .lbl{
+    position:absolute;bottom:-17px;left:0;right:0;text-align:center;
+    font-size:9px;color:#5f7699;font-family:ui-monospace,monospace;
+  }
+  .chartnote{
+    display:flex;justify-content:space-between;font-size:10.5px;color:#5f7699;
+    font-family:ui-monospace,monospace;margin-top:2px;
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .cmp{width:100%;border-collapse:collapse;font-size:12px;display:block;overflow-x:auto}
+  .cmp th,.cmp td{text-align:left;padding:6px 8px;border-bottom:1px dashed #1c2a41;vertical-align:top}
+  .cmp th{color:#5f7699;font-weight:600;font-size:11px}
+  .cmp td{color:#c8d7ee}
+  .cmp td.v{font-family:ui-monospace,monospace;color:#eaf3ff;white-space:nowrap}
+  .cmp tr.hi td{background:rgba(56,189,248,.07)}
+  .cmp tr.hi td.v{color:#9fe0ff}
+  .cmp .ok{color:#34d399;font-weight:700}
+  .cmp .warn{color:#fbbf24}
+
+  .footnote{
+    margin-top:14px;padding:11px 13px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid #a78bfa;
+    font-size:12px;line-height:1.8;color:#8ea6c5;
+  }
+  .footnote b{color:#c8d7ee}
+  .footnote code{font-family:ui-monospace,monospace;color:#9fe0ff}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>摊还分析 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 17 章 · <b>Amortized Analysis</b> · 用「记账法」与「势能法」把一串偶尔很贵的操作摊平成 Θ(1) 一次<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">算法</span>
+    <select id="algoSel">
+      <option value="dyn" selected>动态数组（倍增扩容）</option>
+      <option value="counter">二进制计数器</option>
+    </select>
+    <span class="lbl">操作次数 n</span>
+    <select id="sizeSel">
+      <option value="8">8</option>
+      <option value="12">12</option>
+      <option value="16" selected>16</option>
+      <option value="24">24</option>
+      <option value="32">32</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="da">
+        <div class="fn">DYNAMIC-ARRAY-INSERT <span>← 偶尔扩容</span></div>
+        <div class="ln" data-line="da1"><span class="no">1</span><span>if A.size == A.capacity</span></div>
+        <div class="ln" data-line="da2"><span class="no">2</span><span>    A.capacity = 2 · A.capacity</span></div>
+        <div class="ln" data-line="da3"><span class="no">3</span><span>    复制全部元素到新数组（O(size)）</span></div>
+        <div class="ln" data-line="da4"><span class="no">4</span><span>A[A.size] = x</span></div>
+        <div class="ln" data-line="da5"><span class="no">5</span><span>A.size = A.size + 1</span></div>
+      </div>
+      <div class="blk" data-blk="acc">
+        <div class="fn">记账法 <span>← Accounting Method</span></div>
+        <div class="ln" data-line="ac1"><span class="no">1</span><span>每次 INSERT 预付 3 元存入「信用」</span></div>
+        <div class="ln" data-line="ac2"><span class="no">2</span><span>扩容时从每个元素存的 2 元里扣 1 元</span></div>
+        <div class="ln" data-line="ac3"><span class="no">3</span><span>摊还代价 = 3 = 实际代价 + 预付 − 退还</span></div>
+      </div>
+      <div class="blk" data-blk="pot">
+        <div class="fn">势能法 <span>← Potential Method</span></div>
+        <div class="ln" data-line="pt1"><span class="no">1</span><span>Φ(D) = 2 · size − capacity</span></div>
+        <div class="ln" data-line="pt2"><span class="no">2</span><span>摊还代价 = 实际代价 + Φ_after − Φ_before</span></div>
+        <div class="ln" data-line="pt3"><span class="no">3</span><span>Φ ≥ 0 ⇒ Σ摊还 ≥ Σ实际（摊还是上界）</span></div>
+      </div>
+      <div class="blk" data-blk="bc">
+        <div class="fn">BINARY-COUNTER-INCREMENT <span>← 进位</span></div>
+        <div class="ln" data-line="bc1"><span class="no">1</span><span>i = 0</span></div>
+        <div class="ln" data-line="bc2"><span class="no">2</span><span>while i &lt; B.length and B[i] == 1</span></div>
+        <div class="ln" data-line="bc3"><span class="no">3</span><span>    B[i] = 0;  i = i + 1</span></div>
+        <div class="ln" data-line="bc4"><span class="no">4</span><span>if i &lt; B.length: B[i] = 1</span></div>
+      </div>
+      <div class="code-note">
+        循环不变式：<br>
+        · 势能 Φ = 2·size − capacity 始终 <b>≥ 0</b><br>
+        · 信用池里的钱永远 <b>够付</b>下一次扩容的复制开销<br>
+        · 每一次插入的摊还代价<b>不超过 3</b>（第一次是 2，因为空数组扩容时无元素可复制；其余每次都是 3）<br>
+        <span style="color:#5f7699">摊还代价是「平均到每次操作」的代价，不改变任何一次操作的实际代价。</span>
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle" id="stateTitle">当前状态</div>
+        <div id="stateBody"></div>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle">每一步的 <em>实际代价</em>（红）与 <em>摊还代价</em>（青）</div>
+        <div class="chart" id="costChart"></div>
+        <div class="chartnote"><span>左：第 1 次操作</span><span id="chartMax">右：第 n 次操作</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle">势能 Φ 随操作推进的变化</div>
+        <div class="chart" id="potChart"></div>
+        <div class="chartnote"><span id="potMin">Φ = 0</span><span id="potMax">Φ = 0</span></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#c04a5c"></i>实际代价</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>摊还代价</span>
+        <span class="lg"><i class="dot" style="background:#1e5f8f"></i>势能 Φ</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>当前步</span>
+        <span class="lg"><i class="dot" style="background:#359470"></i>新元素</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>被复制的元素</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel" style="margin-top:12px">
+        <div class="ptitle">对照：三种算法算同一个数</div>
+        <table class="cmp">
+          <thead><tr><th style="width:30%">方法</th><th style="width:40%">代价</th><th>本例实际</th></tr></thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+      </div>
+
+      <div class="footnote">
+        <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a>
+        （本目录暂无摊还分析专篇）。<br>
+        <b>出处</b>：CLRS 第 3 版 <b>§17.2 动态表</b>（记账法 / 势能法）、<b>§17.3 二进制计数器</b>；
+        本课讲义 <b>L13 Amortized Analysis</b>。斐波那契堆（CLRS §19）的摊还分析见
+        <code>fibonacci-heap-visualizer.html</code>。
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var ALGO = 'dyn';        /* 'dyn' | 'counter' */
+var NOPS = 16;
+
+/* ===== 快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    algo: o.algo || ALGO,
+    mode: o.mode || 'idle',        /* idle | insert | grow | flip | done */
+    arr: o.arr ? o.arr.slice() : [],
+    cap: o.cap === undefined ? 0 : o.cap,
+    size: o.size === undefined ? 0 : o.size,
+    bits: o.bits ? o.bits.slice() : [],
+    flipIdx: o.flipIdx === undefined ? -1 : o.flipIdx,
+    carryIdx: o.carryIdx === undefined ? -1 : o.carryIdx,
+    newIdx: o.newIdx === undefined ? -1 : o.newIdx,
+    movedIdx: o.moved ? o.moved.slice() : [],
+    actual: o.actual === undefined ? 0 : o.actual,
+    amortized: o.amortized === undefined ? 0 : o.amortized,
+    phi: o.phi === undefined ? 0 : o.phi,
+    phiBefore: o.phiBefore === undefined ? 0 : o.phiBefore,
+    credits: o.credits === undefined ? 0 : o.credits,
+    totActual: o.totActual === undefined ? 0 : o.totActual,
+    totAmort: o.totAmort === undefined ? 0 : o.totAmort,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    opIndex: o.opIndex === undefined ? 0 : o.opIndex,
+    nOps: o.nOps === undefined ? NOPS : o.nOps,
+    costSeries: o.costSeries ? o.costSeries.slice() : [],
+    amortSeries: o.amortSeries ? o.amortSeries.slice() : [],
+    phiSeries: o.phiSeries ? o.phiSeries.slice() : []
+  });
+}
+
+/* ===== 动态数组：倍增扩容 + 记账法 + 势能法 =====
+ * 势能取 Φ = 2·size − capacity。
+ *   · 初始 capacity = 0, size = 0 ⇒ Φ = 0（Φ ≥ 0 是势能法的前提）
+ *   · 不扩容时 size 加 1 ⇒ ΔΦ = +2，摊还代价 = 1 + 2 = 3
+ *   · 扩容时（size = capacity = m，扩成 2m，size 变 m+1）
+ *       Φ_before = 2m − m = m，Φ_after = 2(m+1) − 2m = 2 ⇒ ΔΦ = 2 − m
+ *       实际代价 = m + 1（复制 m 个 + 插入 1 个）
+ *       摊还代价 = (m + 1) + (2 − m) = 3   ← 与不扩容时一模一样
+ *   · 唯一的例外是**第一次**插入（数组还是空的，扩成容量 1 时无元素可复制），
+ *     此时实际代价 = 1、ΔΦ = 1，摊还代价 = 2。
+ * 所以**每次插入的摊还代价不超过 3 = O(1)**，总摊还代价 = 3n − 1 = O(n)。
+ * 同时 Σ 实际 = Σ 摊还 − (Φ_n − Φ_0) ≤ Σ 摊还 ⇒ 摊还是实际代价的**上界**。
+ *
+ * 记账法口径：每次插入预付 3 元（1 元当场花掉，2 元存在元素身上）；
+ * 扩容时复制 m 个元素，从每个元素存的 2 元里扣 1 元 ⇒ 每个元素还剩 1 元。
+ * 存下来的信用余额 = 3n − Σ(复制开销)，始终 ≥ 0。
+ */
+function buildDynamic(nOps) {
+  var arr = [];
+  var cap = 0;
+  var size = 0;
+  var credits = 0;           /* 记账法信用池 */
+  var phi = 0;               /* 势能 Φ = 2·size − cap */
+  var totActual = 0;
+  var totAmort = 0;
+  var costSeries = [];
+  var amortSeries = [];
+  var phiSeries = [];
+  var opIndex = 0;
+
+  snap({
+    algo: 'dyn', mode: 'idle', arr: arr.slice(), cap: cap, size: size,
+    actual: 0, amortized: 0, phi: phi, phiBefore: phi, credits: credits,
+    totActual: 0, totAmort: 0, line: null, tag: 'init', opIndex: 0, nOps: nOps,
+    costSeries: [], amortSeries: [], phiSeries: [],
+    desc: '初始：空数组，capacity = 0，size = 0，势能 Φ = 2·size − capacity = 0，信用池 = 0。' +
+      '接下来做 ' + nOps + ' 次插入。注意：**大多数插入只要 1 步，偶尔一次要把全部元素复制一遍**——' +
+      '摊还分析要说的就是「偶尔很贵」这件事。'
+  });
+
+  for (var i = 0; i < nOps; i++) {
+    opIndex = i;
+    var phiBefore = phi;
+    var actual = 1;
+    var grew = false;
+    var moved = [];
+
+    if (size === cap) {
+      grew = true;
+      var newCap = (cap === 0) ? 1 : 2 * cap;
+      actual = size + 1;                 /* 复制 size 个 + 插入 1 个 */
+      moved = [];
+      for (var m = 0; m < size; m++) { moved.push(m); }
+      snap({
+        algo: 'dyn', mode: 'grow', arr: arr.slice(), cap: cap, size: size,
+        movedIdx: moved, actual: actual, amortized: 0, phi: phi, phiBefore: phi,
+        credits: credits, totActual: totActual, totAmort: totAmort,
+        line: 'da1', tag: 'pivot', opIndex: opIndex, nOps: nOps,
+        costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+        desc: '第 ' + (i + 1) + ' 次插入：**size = capacity = ' + size + '，数组满了！**' +
+          '必须扩容（capacity 从 ' + cap + ' 改成 ' + newCap + '），并把已有的 ' + size +
+          ' 个元素全部复制过去 ⇒ 这一次的实际代价是 ' + actual + '。'
+      });
+      for (var mm = 0; mm < moved.length; mm++) {
+        snap({
+          algo: 'dyn', mode: 'grow', arr: arr.slice(), cap: cap, size: size,
+          movedIdx: [moved[mm]], actual: actual, amortized: 0, phi: phi, phiBefore: phi,
+          credits: credits, totActual: totActual, totAmort: totAmort,
+          line: 'da3', tag: 'swap', opIndex: opIndex, nOps: nOps,
+          costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+          desc: '复制第 ' + (mm + 1) + ' / ' + moved.length + ' 个元素…' +
+            '（每一帧就是 1 单位的实际代价，累积到这次插入上）'
+        });
+      }
+      credits -= size;                       /* 复制开销从信用池支付 */
+      cap = newCap;
+      snap({
+        algo: 'dyn', mode: 'grow', arr: arr.slice(), cap: cap, size: size,
+        actual: actual, amortized: 0, phi: phi, phiBefore: phi,
+        credits: credits, totActual: totActual, totAmort: totAmort,
+        line: 'ac2', tag: 'place', opIndex: opIndex, nOps: nOps,
+        costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+        desc: '扩容完成：capacity = ' + cap + '。记账法看，复制 ' + size +
+          ' 个元素花了 ' + size + ' 元（从信用池里扣），而扩容后每个元素又多出 1 元信用空间。' +
+          '信用池余额 = ' + credits + '。'
+      });
+    }
+
+    /* 插入新元素 */
+    arr.push(i + 1);
+    size = arr.length;
+    credits += 3;                           /* 每次插入预付 3 元（1 元当场花，2 元存着） */
+    actual = grew ? actual : 1;
+    phi = 2 * size - cap;                   /* 新势能 */
+    var dPhi = phi - phiBefore;
+
+    totActual += actual;
+    var amort = actual + dPhi;
+    totAmort += amort;
+    costSeries.push(actual);
+    amortSeries.push(amort);
+    phiSeries.push(phi);
+
+    snap({
+      algo: 'dyn', mode: 'insert', arr: arr.slice(), cap: cap, size: size,
+      newIdx: size - 1, actual: actual, amortized: amort, phi: phi, phiBefore: phiBefore,
+      credits: credits, totActual: totActual, totAmort: totAmort,
+      line: grew ? 'da5' : 'da4', tag: 'inc', opIndex: opIndex, nOps: nOps,
+      costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+      desc: '第 ' + (i + 1) + ' 次插入完成：size = ' + size + '，capacity = ' + cap + '。' +
+        '实际代价 = ' + actual + '，ΔΦ = ' + dPhi + '，摊还代价 = ' + actual + ' + (' + dPhi + ') = ' + amort + '。' +
+        '（累计：实际 ' + totActual + '，摊还 ' + totAmort + '）'
+    });
+  }
+
+  snap({
+    algo: 'dyn', mode: 'done', arr: arr.slice(), cap: cap, size: size,
+    actual: 0, amortized: 0, phi: phi, phiBefore: phi, credits: credits,
+    totActual: totActual, totAmort: totAmort, line: null, tag: 'finish',
+    opIndex: nOps, nOps: nOps,
+    costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+    desc: '完成 ' + nOps + ' 次插入。**总实际代价 = ' + totActual + '**，总摊还代价 = ' + totAmort +
+      '（≈ 3n）。除第一次为 2（空数组扩容时无元素可复制）外，每次插入的摊还代价恒为 3 = O(1)，' +
+      '而总实际代价是 Θ(n)（倍增，不是 Θ(n²)）。' +
+      '摊还分析**不改变任何一次操作的实际代价**，只是给出一个对所有操作都成立的平均保证。'
+  });
+}
+
+/* ===== 二进制计数器 =====
+ * B 是 1 基的位数组，B[1] 是最低位。INCREMENT 从低位开始把连续的 1 翻成 0，
+ * 直到遇到第一个 0 把它翻成 1。
+ * 实际代价 = 翻转次数；势能 Φ = B 中 1 的个数。
+ * 摊还代价 = 实际 + ΔΦ ≤ 2。
+ */
+function buildCounter(nOps) {
+  var B = [];                 /* B[0] 是最低位 */
+  var credits = 0;
+  var totActual = 0;
+  var totAmort = 0;
+  var costSeries = [];
+  var amortSeries = [];
+  var phiSeries = [];
+  var opIndex = 0;
+
+  function ones() { var c = 0; for (var i = 0; i < B.length; i++) if (B[i]) c++; return c; }
+
+  snap({
+    algo: 'counter', mode: 'idle', bits: B.slice(), actual: 0, amortized: 0,
+    phi: 0, phiBefore: 0, credits: 0, totActual: 0, totAmort: 0,
+    line: null, tag: 'init', opIndex: 0, nOps: nOps,
+    costSeries: [], amortSeries: [], phiSeries: [],
+    desc: '初始：二进制计数器 B = （空），值 = 0，势能 Φ = B 中 1 的个数 = 0，信用池 = 0。' +
+      '接下来做 ' + nOps + ' 次 INCREMENT。每加 1，低位连续的 1 要逐个翻成 0（进位），' +
+      '所以**偶尔一次要翻很多位**。'
+  });
+
+  for (var i = 0; i < nOps; i++) {
+    opIndex = i;
+    var phiBefore = ones();
+    var flips = 0;
+    var carry = 0;
+
+    snap({
+      algo: 'counter', mode: 'idle', bits: B.slice(), actual: 0, amortized: 0,
+      phi: phiBefore, phiBefore: phiBefore, credits: credits,
+      totActual: totActual, totAmort: totAmort, line: 'bc1', tag: 'compare',
+      opIndex: opIndex, nOps: nOps,
+      costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+      desc: '第 ' + (i + 1) + ' 次 INCREMENT：从最低位开始找进位位置。当前 B = ' +
+        bitsText(B) + '，势能 Φ = ' + phiBefore + '（B 里 1 的个数）。'
+    });
+
+    var j = 0;
+    while (j < B.length && B[j] === 1) {
+      B[j] = 0;
+      flips++;
+      carry = j;
+      snap({
+        algo: 'counter', mode: 'flip', bits: B.slice(), flipIdx: j, carryIdx: j,
+        actual: flips, amortized: 0, phi: ones(), phiBefore: phiBefore, credits: credits,
+        totActual: totActual, totAmort: totAmort, line: 'bc3', tag: 'swap',
+        opIndex: opIndex, nOps: nOps,
+        costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+        desc: '第 ' + (j + 1) + ' 位是 1 ⇒ 进位：把它翻成 0，继续往高位找。' +
+          '（这一位的一次翻转就是 1 单位的实际代价；势能也因此少了 1）'
+      });
+      j++;
+    }
+    if (j >= B.length) { B.push(0); }
+    B[j] = 1;
+    flips++;
+    var phiAfter = ones();
+    snap({
+      algo: 'counter', mode: 'flip', bits: B.slice(), flipIdx: j, carryIdx: -1,
+      actual: flips, amortized: 0, phi: phiAfter, phiBefore: phiBefore, credits: credits,
+      totActual: totActual, totAmort: totAmort, line: 'bc4', tag: 'place',
+      opIndex: opIndex, nOps: nOps,
+      costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+      desc: '第 ' + (j + 1) + ' 位是 0（或新增的最高位）⇒ 把它翻成 1，进位结束。' +
+        '本次共翻转 ' + flips + ' 位，实际代价 = ' + flips + '。'
+    });
+
+    /* 势能法：摊还代价 = 实际 + ΔΦ。翻 k 个 1 再翻 1 个 0 ⇒ ΔΦ = 1 − k，
+       摊还代价 = k + 1 + (1 − k) = 2，恒为 2 = O(1)。 */
+    var dPhi = phiAfter - phiBefore;
+    var amort = flips + dPhi;
+    totActual += flips;
+    totAmort += amort;
+    costSeries.push(flips);
+    amortSeries.push(amort);
+    phiSeries.push(phiAfter);
+    /* 记账法：每把一位从 0 翻成 1，就在这一位上存 1 元信用；
+       每把一位从 1 翻成 0，就花掉那一���存的 1 元。
+       ⇒ 信用余额 = 当前 B 中 1 的个数 = 势能 Φ，始终 ≥ 0。 */
+    credits = phiAfter;
+
+    snap({
+      algo: 'counter', mode: 'done', bits: B.slice(), actual: flips, amortized: amort,
+      phi: phiAfter, phiBefore: phiBefore, credits: credits,
+      totActual: totActual, totAmort: totAmort, line: null, tag: 'inc',
+      opIndex: opIndex, nOps: nOps,
+      costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+      desc: '第 ' + (i + 1) + ' 次 INCREMENT 完成：B = ' + bitsText(B) + '。' +
+        '实际代价 = ' + flips + '，ΔΦ = ' + dPhi + ' ⇒ 摊还代价 = ' + flips + ' + (' + dPhi + ') = ' + amort + '。' +
+        '（虽然这一次翻了 ' + flips + ' 位，摊还代价却几乎总是 2）'
+    });
+  }
+
+  snap({
+    algo: 'counter', mode: 'done', bits: B.slice(), actual: 0, amortized: 0,
+    phi: ones(), phiBefore: ones(), credits: credits,
+    totActual: totActual, totAmort: totAmort, line: null, tag: 'finish',
+    opIndex: nOps, nOps: nOps,
+    costSeries: costSeries.slice(), amortSeries: amortSeries.slice(), phiSeries: phiSeries.slice(),
+    desc: '完成 ' + nOps + ' 次 INCREMENT。**总实际代价 = ' + totActual + '**，总摊还代价 = ' + totAmort + '。' +
+      'n 次加 1 一共只翻了 O(n) 次位（而不是 O(n²)），摊还代价 ≈ ' +
+      (totAmort / nOps).toFixed(2) + ' = O(1)。' +
+      '关键在于势能 Φ = 「1 的个数」：低位翻转把 Φ 减 1，高位翻转把 Φ 加 1，两者一抵消，摊还代价就稳定在 2。'
+  });
+}
+
+function bitsText(B) {
+  if (!B.length) { return '（空）'; }
+  var s = '';
+  for (var i = B.length - 1; i >= 0; i--) { s += B[i] ? '1' : '0'; }
+  return s;
+}
+
+/* ===== 渲染 ===== */
+function renderState(st) {
+  var body = $('stateBody');
+  if (st.algo === 'dyn') {
+    var html = '';
+    html += '<div class="ptitle">数组内容 <em>size = ' + st.size + ' / capacity = ' + st.cap + '</em></div>';
+    html += '<div class="slots">';
+    for (var i = 0; i < st.cap; i++) {
+      var cls = 'slot';
+      if (i >= st.size) { cls += ' freed'; }
+      else if (st.movedIdx.indexOf(i) >= 0) { cls += ' moved'; }
+      else if (i === st.newIdx) { cls += ' new'; }
+      else { cls += ' cap'; }
+      html += '<div class="' + cls + '">' + (i < st.size ? (i + 1) : '·') + '</div>';
+    }
+    html += '</div>';
+    $('stateTitle').innerHTML = '动态数组 <em>容量随插入翻倍</em>';
+    body.innerHTML = html;
+  } else {
+    var html2 = '';
+    html2 += '<div class="ptitle">二进制计数器 <em>值 = ' + binValue(st.bits) + '，位长 = ' + st.bits.length + '</em></div>';
+    html2 += '<div class="bits">';
+    for (var j = st.bits.length - 1; j >= 0; j--) {
+      var c2 = 'bit';
+      if (st.bits[j]) { c2 += ' one'; }
+      if (j === st.flipIdx) { c2 += ' flipped'; }
+      else if (j === st.carryIdx) { c2 += ' carry'; }
+      html2 += '<div class="' + c2 + '">' + (st.bits[j] ? 1 : 0) + '</div>';
+    }
+    html2 += '</div>';
+    $('stateTitle').innerHTML = '二进制计数器 <em>低位在左，进位向左传播</em>';
+    body.innerHTML = html2;
+  }
+}
+
+function binValue(bits) {
+  var v = 0;
+  for (var i = bits.length - 1; i >= 0; i--) { v = v * 2 + (bits[i] ? 1 : 0); }
+  return v;
+}
+
+function renderChart(id, series, cls, maxV) {
+  var el = $(id);
+  var html = '';
+  var max = maxV || 1;
+  for (var i = 0; i < series.length; i++) { if (series[i] > max) { max = series[i]; } }
+  for (var j = 0; j < series.length; j++) {
+    var h = (series[j] / (max || 1)) * 100;
+    var c = 'bar ' + cls;
+    if (j === series.length - 1) { c += ' cur'; }
+    html += '<div class="' + c + '" style="height:' + h.toFixed(1) + '%"></div>';
+  }
+  el.innerHTML = html;
+}
+
+function renderCharts(st) {
+  renderChart('costChart', st.costSeries, 'cost');
+  renderChart('potChart', st.phiSeries, '');
+  $('chartMax').textContent = '右：第 ' + st.costSeries.length + ' 次操作';
+  var pm = 0;
+  for (var i = 0; i < st.phiSeries.length; i++) { if (st.phiSeries[i] > pm) pm = st.phiSeries[i]; }
+  $('potMax').textContent = '峰值 Φ = ' + pm;
+  $('potMin').textContent = 'Φ = 0（起点）';
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  var act = (line === null || line === undefined) ? null
+    : ((typeof line === 'string') ? [line] : line.slice());
+  for (var i = 0; i < lines.length; i++) {
+    var on = false;
+    if (act) {
+      for (var j = 0; j < act.length; j++) {
+        if (lines[i].getAttribute('data-line') === act[j]) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', act !== null && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  if (st.algo === 'dyn') {
+    chips.push(pill('', 'size', st.size));
+    chips.push(pill('ci', 'capacity', st.cap));
+  } else {
+    chips.push(pill('', '值', binValue(st.bits)));
+    chips.push(pill('ci', 'Φ(1 的个数)', st.phi));
+  }
+  chips.push(pill('cx', '本次实际代价', st.actual));
+  chips.push(pill('cj', '本次摊还代价', st.amortized));
+  chips.push(pill('', 'ΔΦ', st.phi - st.phiBefore));
+  chips.push(pill('', '信用池', st.credits));
+  chips.push(pill('', '累计实际', st.totActual));
+  chips.push(pill('', '累计摊还', st.totAmort));
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderCompare(st) {
+  var body = $('cmpBody');
+  var rows = [];
+  if (st.algo === 'dyn') {
+    var perOp = st.totAmort / Math.max(1, st.nOps);
+    rows.push({ c: 'hi', a: '倍增扩容（动态数组）', b: '总实际 Θ(n)，摊还 O(1)/次',
+      v: '累计实际 ' + st.totActual + '，摊还/次 ≈ ' + perOp.toFixed(2), e: '实际 ≤ 摊还 ✓' });
+    rows.push({ c: '', a: '每次扩容 +1（固定扩容）', b: '总实际 Θ(n²)',
+      v: 'n(n+1)/2 = ' + (st.nOps * (st.nOps + 1) / 2), e: '摊还 = Θ(n)' });
+    rows.push({ c: '', a: '势能 Φ = 2·size − capacity', b: 'Φ ≥ 0 是势能法前提',
+      v: '当前 Φ = ' + st.phi, e: 'Σ摊还 = Σ实际 + Φ_n − Φ_0' });
+  } else {
+    var perOp2 = st.totAmort / Math.max(1, st.nOps);
+    rows.push({ c: 'hi', a: '二进制计数器', b: '总实际 O(n)，摊还 O(1)/次',
+      v: '累计实际 ' + st.totActual + '，摊还/次 ≈ ' + perOp2.toFixed(2), e: '实际 ≤ 摊还 ✓' });
+    rows.push({ c: '', a: '每次都翻转全部位（朴素）', b: '总实际 Θ(n²)',
+      v: '≈ n²/2 = ' + Math.round(st.nOps * st.nOps / 2), e: '摊还 = Θ(n)' });
+    rows.push({ c: '', a: '势能 Φ = B 中 1 的个数', b: 'Φ ≥ 0 是势能法前提',
+      v: '当前 Φ = ' + st.phi, e: '信用余额 = Φ ≥ 0' });
+  }
+  var html = '';
+  for (var i = 0; i < rows.length; i++) {
+    html += '<tr class="' + rows[i].c + '"><td>' + rows[i].a + '</td><td class="v">' + rows[i].b +
+      '</td><td class="v">' + rows[i].v + ' <span style="color:#7e94b4">' + rows[i].e + '</span></td></tr>';
+  }
+  body.innerHTML = html;
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderState(st);
+  renderCharts(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderCompare(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) { pause(); go(cur + d); }
+
+/* ===== 数据生成 ===== */
+function buildSteps() {
+  steps = [];
+  if (ALGO === 'dyn') { buildDynamic(NOPS); }
+  else { buildCounter(NOPS); }
+}
+
+function applyDataset() {
+  pause();
+  buildSteps();
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('algoSel').addEventListener('change', function () {
+    ALGO = $('algoSel').value;
+    applyDataset();
+  });
+  $('sizeSel').addEventListener('change', function () {
+    NOPS = parseInt($('sizeSel').value, 10);
+    applyDataset();
+  });
+  $('btnNew').addEventListener('click', applyDataset);
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+  applyDataset();
+});
+
+/* ===== 对外测试接口 ===== */
+var AMORT_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.AMORT_API = AMORT_API; }
+</script>
+</body>
+</html>

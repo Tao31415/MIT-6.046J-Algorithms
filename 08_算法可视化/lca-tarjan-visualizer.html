@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>离线 LCA · Tarjan 并查集分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:220px}
+  .txtinput.q{width:170px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.dfs .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:15px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #1f5f51;border-left:4px solid #34d399;
+    background:linear-gradient(90deg,#0d251f,#091813);
+    color:#d9ffef;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(52,211,153,.55)}to{box-shadow:0 0 0 14px rgba(52,211,153,0)}}
+
+  .graph-stage{
+    position:relative;margin-top:8px;padding:8px 6px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;max-width:100%;min-height:280px;
+  }
+  .graph-wrap{min-width:100%;display:flex;justify-content:center}
+  #graphView svg{display:block;flex:none}
+  .graph-empty{
+    display:none;align-items:center;justify-content:center;min-height:260px;
+    color:#5a6f8f;font-size:13px;font-family:ui-monospace,monospace;text-align:center;padding:16px;
+  }
+  .tedge{stroke:#3b5b7d;stroke-width:2;fill:none;transition:stroke .2s,stroke-width .2s}
+  .tedge.e-active{stroke:#38bdf8;stroke-width:2.6}
+  .tedge.e-cur{stroke:#fbbf24;stroke-width:3.2;filter:drop-shadow(0 0 5px rgba(251,191,36,.8))}
+  .tnode .body{fill:#16233a;stroke:#2b3d5c;stroke-width:2;transition:fill .2s,stroke .2s}
+  .tnode .ring{fill:none;stroke:#7dd3fc;stroke-width:1.6;stroke-dasharray:3 3;opacity:0;transition:opacity .2s,stroke .2s}
+  .tnode .keylab{font-family:ui-monospace,monospace;font-size:12px;font-weight:700;fill:#cfe0f5;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .tnode .depthlab{font-family:ui-monospace,monospace;font-size:8px;fill:#6b82a3;text-anchor:middle;pointer-events:none}
+  .tnode .starlab{font-family:ui-monospace,monospace;font-size:12px;fill:#fbbf24;text-anchor:middle;pointer-events:none}
+  .tnode.n-gray .body{fill:#332709;stroke:#fbbf24}
+  .tnode.n-gray .keylab{fill:#ffe6a1}
+  .tnode.n-black .body{fill:#0e2b28;stroke:#1d5f57}
+  .tnode.n-black .keylab{fill:#8fe3cf}
+  .tnode.n-lca .ring{stroke:#fbbf24;opacity:1}
+  .tnode.n-query .ring{stroke:#fb7185;opacity:1}
+  .tnode.n-cur .body{fill:#fbbf24;stroke:#fff3c4;stroke-width:2.8}
+  .tnode.n-cur .keylab{fill:#402700}
+  .tnode.n-cur .depthlab{fill:#ffe6a1}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:8px 0 0;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .line{width:18px;height:0;border-top:2px solid #3b5b7d;display:inline-block}
+  .legend-note{margin:6px 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-scan,.desc.t-call,.desc.t-return{border-left-color:#8aa3c2}
+  .desc.t-gray{border-left-color:#fbbf24}
+  .desc.t-anc{border-left-color:#7dd3fc}
+  .desc.t-union{border-left-color:#a78bfa;background:#151228}
+  .desc.t-black{border-left-color:#34d399;background:#0b1e19}
+  .desc.t-query{border-left-color:#fb7185;background:#1a0d14}
+  .desc.t-check{border-left-color:#a78bfa}
+  .desc.t-answer{border-left-color:#34d399;background:#0b1e19}
+  .desc.t-skip{border-left-color:#64748b}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+  .chip.qchip{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  .chip.qchip.done{border-color:#1d5f57;background:#0e2b28;color:#8fe3cf}
+  .chip.qchip.cur{border-color:#fbbf24;background:#332709;color:#ffe6a1;box-shadow:0 0 0 1px rgba(251,191,36,.25)}
+  .chip.qchip.pend{color:#9fb8d6}
+
+  /* ---------- 三张实时表 ---------- */
+  .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.chg td{background:rgba(251,191,36,.16);color:#ffd76a;font-weight:700}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+  .mini td.c-white{color:#7e94b4}
+  .mini td.c-gray{color:#ffd76a;font-weight:700}
+  .mini td.c-black{color:#7defd6;font-weight:700}
+  .mini td.root{color:#7dd3fc}
+  .mini td.anc{color:#8fd8ff}
+
+  /* ---------- 栈与查询 ---------- */
+  .stackarea{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;margin-top:12px;align-items:start}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0e1727;padding:8px 10px;min-width:0}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11px;color:#6b82a3;margin:0 0 6px}
+  .sbox .st + .st{margin-top:10px;padding-top:9px;border-top:1px dashed #17243c}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .sbox .st .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:#7e94b4;min-height:24px}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;white-space:nowrap}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .fr.findfr{background:#0b1c2b;border-color:#1f4e68;color:#8fd8ff}
+  .fr.findfr.top{background:#0e2b28;border-color:#1d5f57;color:#8fe3cf}
+  .fr.rootfr{background:#0e2b28;border-color:#1d5f57;color:#8fe3cf}
+  .arrow{color:#43587a}
+  .ph{font-size:11px;color:#5f7799;line-height:1.7}
+  .empty-note{font-size:11px;color:#5f7799;font-family:ui-monospace,monospace}
+  .resline{display:flex;gap:6px;align-items:flex-start;margin-top:6px}
+  .resline .rl{flex:none;font-size:11px;color:#6b82a3;padding-top:4px;width:34px}
+  .resline .stackrow{flex:1 1 auto;min-height:20px}
+
+  /* ---------- 独立校验 ---------- */
+  .cmpwrap{margin-top:0;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:#fb7185}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .tri{grid-template-columns:1fr}
+    .stackarea{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>离线 LCA（Tarjan）· <em>DFS + 并查集分步可视化</em></h1>
+    <p class="sub">最近公共祖先（Lowest Common Ancestor）· <b>Tarjan 离线算法</b>：已知全部查询，对根树做一次 DFS，同时用并查集把已完成子树不断合并到父节点；当查询的两个端点都变黑时，<code>ancestor[find(另一端)]</code> 就是它们的 LCA。总时间 <code>O((n+q)·α(n))</code>。<br>
+      <b>页面模型</b>：第一行输入树边（<code>1-2,1-3,...</code>，顶点 1–12，根固定为 <code>v1</code>）；第二行输入查询（<code>4-5,5-6,...</code>，最多 16 个，支持自查询 <code>u-u</code>）。每一步实时显示 DFS 颜色、并查集 <code>parent/rank</code>、<code>ancestor</code>、递归栈、<code>find</code> 路径与各查询的回答；底部用暴力爬祖先链做独立校验。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/46_离线LCA.md"><code>07_算法专题笔记/46_离线LCA.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default" selected>8 点树 + 5 查询（默认）</option>
+      <option value="chain">链（祖先/后代查询）</option>
+      <option value="star">星形（LCA 多为根）</option>
+      <option value="binary">完全二叉树（3 层）</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">树边</span>
+    <input class="txtinput" id="opInput" value="1-2,1-3,1-4,2-5,2-6,6-8,4-7" placeholder="如 1-2,1-3,2-4">
+    <span class="lbl">查询</span>
+    <input class="txtinput q" id="queryInput" value="5-8,5-7,6-8,3-4,2-8" placeholder="如 4-5,5-6">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机树</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="main">
+        <div class="fn">TARJAN-OFFLINE-LCA(T, Q) <span>← 主过程</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>for each u in V: MAKE-SET(u); ancestor[u] ← u; color[u] ← WHITE</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>DFS(root = v1)</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>return answers</span></div>
+      </div>
+
+      <div class="blk dfs" data-blk="dfs">
+        <div class="fn">DFS(u) <span>← 递归子过程 + 查询回答</span></div>
+        <div class="ln" data-line="d4"><span class="no">4</span><span>color[u] ← GRAY</span></div>
+        <div class="ln" data-line="d5"><span class="no">5</span><span>ancestor[find(u)] ← u</span></div>
+        <div class="ln" data-line="d6"><span class="no">6</span><span>for each child v of u</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>    DFS(v)</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>    UNION(u, v)                 // 把已完成的 v 子树并入 u 所在集合</span></div>
+        <div class="ln" data-line="d9"><span class="no">9</span><span>    ancestor[find(u)] ← u</span></div>
+        <div class="ln" data-line="d10"><span class="no">10</span><span>color[u] ← BLACK</span></div>
+        <div class="ln" data-line="d11"><span class="no">11</span><span>for each query q = (u, v) in Q[u]</span></div>
+        <div class="ln" data-line="d12"><span class="no">12</span><span>    if color[v] == BLACK</span></div>
+        <div class="ln" data-line="d13"><span class="no">13</span><span>        ans[q] ← ancestor[find(v)]  // v 是查询的另一端</span></div>
+        <div class="ln" data-line="d14"><span class="no">14</span><span>return</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>颜色</b>：<code>WHITE</code> 未访问、<code>GRAY</code> 在当前 DFS 递归栈中、<code>BLACK</code> 子树已处理完。<br>
+        <b>并查集</b>：每个顶点初始 <code>MAKE-SET(u)</code>，<code>parent[u] = u</code>、<code>rank[u] = 0</code>，<code>ancestor[u] = u</code>；<code>find</code> 带路径压缩。<br>
+        <b>UNION(u,v)</b>：孩子 <code>v</code> 的 DFS 返回后，把 <code>v</code> 的集合并入 <code>u</code> 的集合（按 rank 合并）；紧接着 <code>ancestor[find(u)] ← u</code>，于是整个合并后的集合的“代表祖先”是 <code>u</code>。<br>
+        <b>回答查询</b>：<code>u</code> 变黑后考察挂在 <code>u</code> 上的查询；若另一端 <code>v</code> 已经 BLACK，则 <code>v</code> 所在集合早已被合并到它们的 LCA（或 LCA 的某个已完成子树边界），此时 <code>ancestor[find(v)]</code> 正是 LCA。若另一端还是 WHITE/GRAY，留到另一端完成时再回答。<br>
+        <b>自查询</b>：<code>u-u</code> 只登记一次；<code>u</code> 变黑后 <code>find(u)</code> 的 ancestor 就是 <code>u</code> 自己。<br>
+        <b>正确性直觉</b>：DFS 结束时，同一已完成子树的节点已经通过 UNION 合并，且该集合的 ancestor 被统一设为“尚未完成的最浅祖先”；当另一端仍为 BLACK 时，二者向上合并到的第一个共同祖先就是 LCA。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph-stage" id="graphStage">
+        <div class="graph-empty" id="graphEmpty">输入无效：请检查树边与查询（如 1-2 与 4-5）</div>
+        <div class="graph-wrap" id="graphView"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#16233a;border:1px solid #2b3d5c;border-radius:50%"></i>WHITE 未访问</span>
+        <span class="lg"><i class="dot" style="background:#332709;border:1px solid #fbbf24;border-radius:50%"></i>GRAY 在递归栈中</span>
+        <span class="lg"><i class="dot" style="background:#0e2b28;border:1px solid #1d5f57;border-radius:50%"></i>BLACK 已完成</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24;border:1px solid #fff3c4;border-radius:50%"></i>当前顶点</span>
+        <span class="lg"><i class="dot" style="background:transparent;border:1px dashed #fbbf24;border-radius:50%"></i>已求出的 LCA（★）</span>
+        <span class="lg"><i class="dot" style="background:transparent;border:1px dashed #fb7185;border-radius:50%"></i>当前查询端点</span>
+        <span class="lg"><i class="line"></i>当前 DFS 路径</span>
+      </div>
+      <div class="legend-note">节点下方小字 <b>d=深度</b>；边：深蓝 = 普通树边，亮蓝 = 当前 DFS 递归路径，黄色 = 当前下降边。节点环：粉色 = 当前考察查询的端点，金色虚线 = 已作为答案的 LCA（节点上有 ★）。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 状态表 + 栈 + 查询 ===== -->
+    <section class="card">
+      <div class="tri">
+        <div class="mini">
+          <h4>颜色 <em>color[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>颜色</th></tr></thead>
+            <tbody id="colorBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>并查集 <em>parent / rank</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>parent</th><th>rank</th></tr></thead>
+            <tbody id="dsuBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>代表祖先 <em>ancestor[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>ancestor</th></tr></thead>
+            <tbody id="ancBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stackarea">
+        <div class="sbox">
+          <div class="st"><b>DFS 递归调用栈</b><span>最右 = 栈顶</span><span class="r" id="recDepth">深度 0</span></div>
+          <div class="stackrow" id="recStack"></div>
+
+          <div class="st"><b>最近 find(x) 路径</b><span>左 = 起点，右 = 根（路径压缩）</span><span class="r" id="findLen">—</span></div>
+          <div class="stackrow" id="findPath"></div>
+          <div class="stackrow" id="findPath2"></div>
+          <div class="ph" style="margin-top:8px">UNION 时先分别 <code>find(u)</code> 与 <code>find(v)</code>，按 rank 合并；随后 <code>ancestor[find(u)] ← u</code>。回答查询时对“另一端 v”调用 <code>find(v)</code>，取 <code>ancestor[根]</code>。</div>
+        </div>
+        <div class="sbox">
+          <div class="st"><b>查询列表 Q</b><span>挂起 / 已回答</span><span class="r" id="qCount">0 / 0</span></div>
+          <div class="stackrow" id="queryList"></div>
+          <div class="ph" style="margin-top:8px">每个查询会在两个端点的查询表中各登记一次（自查询只登记一次）。当一个端点变黑而另一端也已是 BLACK 时，答案立即确定；否则保持挂起。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="mini">
+          <table>
+            <thead><tr><th>#</th><th>查询 (u, v)</th><th>Tarjan 回答</th><th>暴力 LCA</th><th>校验</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+var QUERIES = [];
+var BRUTE_ANSWERS = [];
+var SEED = 20250101;
+
+/* 追踪用可变状态 */
+var tColor = [], tDsuParent = [], tDsuRank = [], tAncestor = [], tAnswers = [];
+var tRec = [], tQueriesByVertex = [];
+
+/* ===== 小工具 ===== */
+function vname(i) { return 'v' + (i + 1); }
+function colorName(c) { return c === 2 ? 'BLACK' : (c === 1 ? 'GRAY' : 'WHITE'); }
+function copyPath(p) { return p ? p.slice() : []; }
+function changedDSU(beforeP, beforeR) {
+  var out = [], i;
+  for (i = 0; i < beforeP.length; i++) {
+    if (beforeP[i] !== tDsuParent[i] || beforeR[i] !== tDsuRank[i]) { out.push(i); }
+  }
+  return out;
+}
+
+/* ===== 输入解析（1-based 文本） ===== */
+function splitTokens(arg) {
+  if (Array.isArray(arg)) {
+    return arg.map(function (x) { return String(x).trim(); });
+  }
+  return String(arg === undefined || arg === null ? '' : arg)
+    .split(/[,，;；\s]+/).filter(function (x) { return x.length > 0; });
+}
+function parseTreeInput(arg) {
+  var tokens = splitTokens(arg);
+  var errors = [], seen = {}, edges = [], maxV = 0, i;
+  if (tokens.length === 0) { errors.push('至少需要 1 条树边'); }
+  if (tokens.length > 24) { errors.push('树边最多 24 条'); }
+  for (i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    var m = t.match(/^(\d+)-(\d+)$/);
+    if (!m) { errors.push('树边 "' + t + '" 格式错误（应为 1-2）'); continue; }
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (a < 1 || a > 12 || b < 1 || b > 12) {
+      errors.push('树边 "' + t + '" 中顶点超出范围 1–12'); continue;
+    }
+    if (a === b) { errors.push('树边不允许自环 "' + t + '"'); continue; }
+    var u = Math.min(a, b) - 1, v = Math.max(a, b) - 1;
+    var key = u + '_' + v;
+    if (seen[key]) { errors.push('树边重复 "' + t + '"'); continue; }
+    seen[key] = true;
+    edges.push({ u: u, v: v });
+    if (a > maxV) { maxV = a; }
+    if (b > maxV) { maxV = b; }
+  }
+  if (edges.length === 0 && errors.length === 0) { errors.push('至少需要 1 条有效树边'); }
+  return { n: maxV, edges: edges, errors: errors };
+}
+function parseQueryInput(arg, n) {
+  var tokens = splitTokens(arg);
+  var errors = [], seen = {}, queries = [], i;
+  if (tokens.length === 0) { errors.push('至少需要 1 个查询'); }
+  if (tokens.length > 16) { errors.push('查询最多 16 个'); }
+  for (i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    var m = t.match(/^(\d+)-(\d+)$/);
+    if (!m) { errors.push('查询 "' + t + '" 格式错误（应为 4-5）'); continue; }
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (a < 1 || a > 12 || b < 1 || b > 12) {
+      errors.push('查询 "' + t + '" 中顶点超出范围 1–12'); continue;
+    }
+    if (n !== undefined && n !== null && (a > n || b > n)) {
+      errors.push('查询 "' + t + '" 的端点超出当前树顶点范围 1–' + n); continue;
+    }
+    var u = Math.min(a, b) - 1, v = Math.max(a, b) - 1;
+    var key = u + '_' + v;
+    if (seen[key]) { errors.push('查询重复 "' + t + '"'); continue; }
+    seen[key] = true;
+    queries.push({ u: u, v: v });
+  }
+  if (queries.length === 0 && errors.length === 0) { errors.push('至少需要 1 个有效查询'); }
+  return { queries: queries, errors: errors };
+}
+
+/* ===== 图的规范化：无向简单图，0-based ===== */
+function normGraph(G) {
+  G = G || {};
+  var n = (G.n === undefined || G.n === null) ? 0 : G.n;
+  if (n < 0) { n = 0; }
+  var seen = {}, raw = [], i, j, e;
+  function addPair(a, b) {
+    if (a === b || a < 0 || b < 0 || a >= n || b >= n) { return; }
+    var u = Math.min(a, b), v = Math.max(a, b);
+    var key = u + '_' + v;
+    if (seen[key]) { return; }
+    seen[key] = true;
+    raw.push({ u: u, v: v });
+  }
+  if (G.edges && G.edges.length) {
+    for (i = 0; i < G.edges.length; i++) {
+      e = G.edges[i];
+      if (Array.isArray(e)) { addPair(e[0], e[1]); }
+      else if (e) { addPair(e.u, e.v); }
+    }
+  }
+  if (G.adj && G.adj.length) {
+    for (i = 0; i < G.adj.length && i < n; i++) {
+      var a = G.adj[i] || [];
+      for (j = 0; j < a.length; j++) { addPair(i, a[j]); }
+    }
+  }
+  raw.sort(function (a, b) { return a.u - b.u || a.v - b.v; });
+  var edges = [], k;
+  for (k = 0; k < raw.length; k++) { edges.push({ id: k, u: raw[k].u, v: raw[k].v }); }
+  var adj = [], adjEdges = [];
+  for (k = 0; k < n; k++) { adj.push([]); adjEdges.push([]); }
+  for (k = 0; k < edges.length; k++) {
+    var ed = edges[k];
+    adj[ed.u].push(ed.v);
+    adj[ed.v].push(ed.u);
+    adjEdges[ed.u].push(ed.id);
+    adjEdges[ed.v].push(ed.id);
+  }
+  for (k = 0; k < n; k++) {
+    adj[k].sort(function (x, y) { return x - y; });
+    adjEdges[k].sort(function (id1, id2) {
+      var e1 = edges[id1], e2 = edges[id2];
+      var o1 = (e1.u === k) ? e1.v : e1.u;
+      var o2 = (e2.u === k) ? e2.v : e2.u;
+      return o1 - o2;
+    });
+  }
+  return { n: n, edges: edges, adj: adj, adjEdges: adjEdges };
+}
+
+/* ===== 验证并构建根树（根固定为 v1） ===== */
+function validateTree(treeArg) {
+  var parsed;
+  if (typeof treeArg === 'string' || Array.isArray(treeArg)) {
+    parsed = parseTreeInput(treeArg);
+    if (parsed.errors.length > 0) { return { errors: parsed.errors }; }
+  } else if (treeArg && typeof treeArg === 'object') {
+    parsed = { n: treeArg.n, edges: treeArg.edges || [], errors: [] };
+  } else {
+    return { errors: ['需要树边列表或图对象'] };
+  }
+  var errors = [];
+  var g = normGraph({ n: parsed.n, edges: parsed.edges });
+  if (g.n < 2) { errors.push('至少需要 2 个顶点（根为 v1）'); }
+  if (g.edges.length === 0) { errors.push('至少需要 1 条树边'); }
+  if (g.n >= 2 && g.edges.length !== g.n - 1) {
+    errors.push('必须是一棵树：' + g.n + ' 个顶点应有 ' + (g.n - 1) + ' 条边，当前 ' + g.edges.length + ' 条');
+  }
+  if (errors.length > 0) { return { errors: errors }; }
+  var n = g.n, parent = [], parentEdge = [], depth = [], seen = [], i, eid, w;
+  for (i = 0; i < n; i++) { parent[i] = -1; parentEdge[i] = -1; depth[i] = 0; seen[i] = false; }
+  var q = [0], head = 0, visited = 1;
+  seen[0] = true;
+  while (head < q.length) {
+    var u = q[head]; head++;
+    var list = g.adjEdges[u];
+    for (i = 0; i < list.length; i++) {
+      eid = list[i];
+      var ed = g.edges[eid];
+      w = (ed.u === u) ? ed.v : ed.u;
+      if (seen[w]) { continue; }
+      seen[w] = true;
+      visited++;
+      parent[w] = u;
+      parentEdge[w] = eid;
+      depth[w] = depth[u] + 1;
+      q.push(w);
+    }
+  }
+  if (visited !== n) {
+    return { errors: ['树必须连通（根固定为 v1，当前只能从 v1 到达 ' + visited + '/' + n + ' 个顶点）'] };
+  }
+  var children = [];
+  for (i = 0; i < n; i++) { children.push([]); }
+  for (i = 1; i < n; i++) {
+    if (parent[i] < 0) { return { errors: ['顶点 ' + vname(i) + ' 没有父边'] }; }
+    children[parent[i]].push(i);
+  }
+  for (i = 0; i < n; i++) { children[i].sort(function (a, b) { return a - b; }); }
+  var tree = {
+    n: n, edges: g.edges, adj: g.adj, adjEdges: g.adjEdges,
+    parent: parent, parentEdge: parentEdge, depth: depth, children: children, root: 0
+  };
+  tree.layout = layoutTree(tree);
+  return tree;
+}
+
+/* ===== 树的层次布局（用于 SVG） ===== */
+function layoutTree(tree) {
+  var n = tree.n, x = [], y = [], nextX = 58, gap = 66, yGap = 62;
+  function walk(u) {
+    y[u] = tree.depth[u] * yGap + 42;
+    var ch = tree.children[u];
+    if (ch.length === 0) {
+      x[u] = nextX;
+      nextX += gap;
+      return x[u];
+    }
+    var first = walk(ch[0]), last = first, i;
+    for (i = 1; i < ch.length; i++) { last = walk(ch[i]); }
+    x[u] = (first + last) / 2;
+    return x[u];
+  }
+  walk(0);
+  var maxX = 0, maxY = 0, i;
+  for (i = 0; i < n; i++) {
+    if (x[i] > maxX) { maxX = x[i]; }
+    if (y[i] > maxY) { maxY = y[i]; }
+  }
+  var pos = [];
+  for (i = 0; i < n; i++) { pos.push({ x: x[i], y: y[i] }); }
+  return { pos: pos, width: Math.max(560, Math.ceil(maxX + 58)), height: Math.max(290, Math.ceil(maxY + 70)) };
+}
+
+/* ===== 暴力 LCA（独立校验） ===== */
+function bruteLCA(tree, u, v) {
+  var anc = {}, p = u;
+  while (p !== -1 && p !== undefined && p !== null) {
+    anc[p] = true;
+    p = tree.parent[p];
+  }
+  var q = v;
+  while (q !== -1 && q !== undefined && q !== null && !anc[q]) { q = tree.parent[q]; }
+  return (q === undefined || q === null) ? -1 : q;
+}
+function bruteAnswers(tree, queries) {
+  var out = [], i;
+  for (i = 0; i < queries.length; i++) { out.push(bruteLCA(tree, queries[i].u, queries[i].v)); }
+  return out;
+}
+
+/* ===== 追踪辅助：带路径压缩的 find ===== */
+function findCompress(x) {
+  var path = [], y = x;
+  while (tDsuParent[y] !== y) {
+    path.push(y);
+    y = tDsuParent[y];
+  }
+  path.push(y);
+  var i;
+  for (i = 0; i < path.length - 1; i++) {
+    tDsuParent[path[i]] = y;
+  }
+  return { root: y, path: path };
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  var i, rec = [], f1 = [], f2 = [], na = null;
+  for (i = 0; i < tRec.length; i++) { rec.push(tRec[i]); }
+  if (o.findPath) { for (i = 0; i < o.findPath.length; i++) { f1.push(o.findPath[i]); } }
+  if (o.findPath2) { for (i = 0; i < o.findPath2.length; i++) { f2.push(o.findPath2[i]); } }
+  if (o.newAnswer) { na = { qid: o.newAnswer.qid, lca: o.newAnswer.lca }; }
+  steps.push({
+    n: CURRENT ? CURRENT.n : 0,
+    qCount: QUERIES.length,
+    color: tColor.slice(),
+    dsuParent: tDsuParent.slice(),
+    dsuRank: tDsuRank.slice(),
+    ancestor: tAncestor.slice(),
+    answers: tAnswers.slice(),
+    recStack: rec,
+    findPath: f1,
+    findPath2: f2,
+    newAnswer: na,
+    curV: (o.curV === undefined ? -1 : o.curV),
+    curChild: (o.curChild === undefined ? -1 : o.curChild),
+    curQuery: (o.curQuery === undefined ? -1 : o.curQuery),
+    curEdge: o.curEdge ? { id: o.curEdge.id, u: o.curEdge.u, v: o.curEdge.v } : null,
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    chgColor: (o.chgColor || []).slice(),
+    chgDSU: (o.chgDSU || []).slice(),
+    chgAnc: (o.chgAnc || []).slice(),
+    final: !!o.final
+  });
+}
+
+/* ===== 带仪器的 Tarjan DFS ===== */
+function traceDFS(u) {
+  var i;
+  tRec.push(u);
+  tColor[u] = 1;
+  snap({
+    line: ['d4'], tag: 'gray', curV: u, chgColor: [u],
+    desc: '进入 DFS(' + vname(u) + ')：color[' + vname(u) + '] ← GRAY，表示 ' + vname(u) + ' 正在递归栈中。'
+  });
+
+  var beforeP = tDsuParent.slice(), beforeR = tDsuRank.slice();
+  var f = findCompress(u);
+  var chgD = changedDSU(beforeP, beforeR);
+  var beforeAnc = tAncestor[f.root];
+  tAncestor[f.root] = u;
+  snap({
+    line: ['d5'], tag: 'anc', curV: u, findPath: f.path, chgDSU: chgD, chgAnc: [f.root],
+    desc: 'ancestor[find(' + vname(u) + ') = ' + vname(f.root) + '] ← ' + vname(u) +
+      '（find 路径：' + pathText(f.path) + '；原 ancestor = ' + vname(beforeAnc) + '）。'
+  });
+
+  var ch = CURRENT.children[u] || [];
+  for (i = 0; i < ch.length; i++) {
+    var v = ch[i];
+    var pe = CURRENT.parentEdge[v];
+    snap({
+      line: ['d6'], tag: 'scan', curV: u, curChild: v, curEdge: { id: pe, u: u, v: v },
+      desc: '考察 ' + vname(u) + ' 的孩子 ' + vname(v) + '（树边 #' + pe + ' ' + vname(u) + '–' + vname(v) + '）。'
+    });
+    snap({
+      line: ['d7'], tag: 'call', curV: u, curChild: v, curEdge: { id: pe, u: u, v: v },
+      desc: '递归调用 DFS(' + vname(v) + ')：先完整处理 ' + vname(v) + ' 的子树，再回来合并集合。'
+    });
+    traceDFS(v);
+
+    var beforePU = tDsuParent.slice(), beforeRU = tDsuRank.slice();
+    var fu = findCompress(u);
+    var fv = findCompress(v);
+    var pathU = fu.path.slice(), pathV = fv.path.slice();
+    var ru = fu.root, rv = fv.root, newRoot = ru, action = '';
+    if (ru !== rv) {
+      if (tDsuRank[ru] < tDsuRank[rv]) {
+        tDsuParent[ru] = rv;
+        newRoot = rv;
+        action = 'rank[' + vname(ru) + ']=' + tDsuRank[ru] + ' < rank[' + vname(rv) + ']=' + tDsuRank[rv] + '，把 ' + vname(ru) + ' 挂到 ' + vname(rv) + ' 下';
+      } else {
+        tDsuParent[rv] = ru;
+        newRoot = ru;
+        if (tDsuRank[ru] === tDsuRank[rv]) { tDsuRank[ru]++; }
+        action = '按 rank（相等时后者挂前者并 rank+1），把 ' + vname(rv) + ' 挂到 ' + vname(ru) + ' 下';
+      }
+    } else {
+      action = 'find(' + vname(u) + ') 与 find(' + vname(v) + ') 已经是同一个根 ' + vname(ru);
+    }
+    var chgDU = changedDSU(beforePU, beforeRU);
+    snap({
+      line: ['d8'], tag: 'union', curV: u, curChild: v, findPath: pathU, findPath2: pathV,
+      chgDSU: chgDU, curEdge: { id: pe, u: u, v: v },
+      desc: 'UNION(' + vname(u) + ', ' + vname(v) + ')：find(' + vname(u) + ')=' + vname(ru) +
+        '（' + pathText(pathU) + '），find(' + vname(v) + ')=' + vname(rv) + '（' + pathText(pathV) + '）；' +
+        action + '；合并后根为 ' + vname(newRoot) + '。'
+    });
+
+    var beforeP2 = tDsuParent.slice(), beforeR2 = tDsuRank.slice();
+    var f2 = findCompress(u);
+    var chgD2 = changedDSU(beforeP2, beforeR2);
+    tAncestor[f2.root] = u;
+    snap({
+      line: ['d9'], tag: 'anc', curV: u, curChild: v, curEdge: { id: pe, u: u, v: v },
+      findPath: f2.path, chgDSU: chgD2, chgAnc: [f2.root],
+      desc: '合并后把' + vname(u) + '所在的集合的代表祖先设为 ' + vname(u) + '：ancestor[find(' + vname(u) + ') = ' +
+        vname(f2.root) + '] ← ' + vname(u) + '（find 路径：' + pathText(f2.path) + '）。这样后续查询查到该集合时会得到 ' + vname(u) + '。'
+    });
+  }
+
+  tColor[u] = 2;
+  snap({
+    line: ['d10'], tag: 'black', curV: u, chgColor: [u],
+    desc: vname(u) + ' 的子树已处理完：color[' + vname(u) + '] ← BLACK。现在可以回答挂在 ' + vname(u) + ' 上的查询。'
+  });
+
+  var qlist = tQueriesByVertex[u] || [];
+  for (i = 0; i < qlist.length; i++) {
+    var qid = qlist[i];
+    var qq = QUERIES[qid];
+    var other = (qq.u === u) ? qq.v : qq.u;
+    snap({
+      line: ['d11'], tag: 'query', curV: u, curQuery: qid,
+      desc: '考察挂在 ' + vname(u) + ' 上的查询 #' + (qid + 1) + '：(' + vname(qq.u) + ', ' + vname(qq.v) +
+        ')，另一端是 ' + vname(other) + '，当前 color[' + vname(other) + '] = ' + colorName(tColor[other]) + '。'
+    });
+    if (tColor[other] === 2) {
+      snap({
+        line: ['d12'], tag: 'check', curV: u, curQuery: qid,
+        desc: '检查条件 color[' + vname(other) + '] == BLACK：成立（' + vname(other) + ' 已经完成），可以回答这个查询。'
+      });
+      var beforeP3 = tDsuParent.slice(), beforeR3 = tDsuRank.slice();
+      var fv2 = findCompress(other);
+      var chgD3 = changedDSU(beforeP3, beforeR3);
+      var lca = tAncestor[fv2.root];
+      tAnswers[qid] = lca;
+      snap({
+        line: ['d13'], tag: 'answer', curV: u, curQuery: qid, findPath: fv2.path,
+        chgDSU: chgD3, newAnswer: { qid: qid, lca: lca },
+        desc: '回答查询 #' + (qid + 1) + '：另一端 ' + vname(other) + ' 已 BLACK，find(' + vname(other) + ') = ' +
+          vname(fv2.root) + '（路径 ' + pathText(fv2.path) + '），ancestor[' + vname(fv2.root) + '] = ' +
+          vname(lca) + '，所以 LCA(' + vname(qq.u) + ', ' + vname(qq.v) + ') = ' + vname(lca) + '。'
+      });
+    } else {
+      snap({
+        line: ['d12'], tag: 'skip', curV: u, curQuery: qid,
+        desc: '检查条件 color[' + vname(other) + '] == BLACK：不成立（当前是 ' + colorName(tColor[other]) +
+          '）。先挂起，等 ' + vname(other) + ' 完成并变黑时，再从另一端回答。'
+      });
+    }
+  }
+
+  snap({
+    line: ['d14'], tag: 'return', curV: u,
+    desc: 'DFS(' + vname(u) + ') 结束，返回父节点。' +
+      (CURRENT.parent[u] === -1 ? '（根调用结束，所有查询都已在某处回答。）' : '')
+  });
+  tRec.pop();
+}
+
+function pathText(p) {
+  var s = '', i;
+  for (i = 0; i < p.length; i++) {
+    if (i > 0) { s += ' → '; }
+    s += vname(p[i]);
+  }
+  return s || '—';
+}
+
+/* ===== 失败快照 ===== */
+function failSteps(msg) {
+  CURRENT = null;
+  QUERIES = [];
+  BRUTE_ANSWERS = [];
+  steps = [{
+    n: 0, qCount: 0,
+    color: [], dsuParent: [], dsuRank: [], ancestor: [], answers: [],
+    recStack: [], findPath: [], findPath2: [], newAnswer: null,
+    curV: -1, curChild: -1, curQuery: -1, curEdge: null, line: null,
+    desc: '输入错误：' + msg, tag: 'fail',
+    chgColor: [], chgDSU: [], chgAnc: [], final: true
+  }];
+  return steps;
+}
+
+/* ===== 构建全部步骤 ===== */
+function buildSteps(treeArg, queryArg) {
+  var tree = validateTree(treeArg);
+  if (tree.errors && tree.errors.length > 0) { return failSteps(tree.errors.join('；')); }
+  var qArg = (queryArg === undefined || queryArg === null) ? '' : queryArg;
+  var qp = parseQueryInput(qArg, tree.n);
+  if (qp.errors.length > 0) { return failSteps(qp.errors.join('；')); }
+  CURRENT = tree;
+  QUERIES = qp.queries;
+  BRUTE_ANSWERS = bruteAnswers(tree, QUERIES);
+  steps = [];
+  var n = tree.n, i;
+  tColor = []; tDsuParent = []; tDsuRank = []; tAncestor = []; tAnswers = [];
+  for (i = 0; i < n; i++) {
+    tColor[i] = 0;
+    tDsuParent[i] = i;
+    tDsuRank[i] = 0;
+    tAncestor[i] = i;
+  }
+  for (i = 0; i < QUERIES.length; i++) { tAnswers[i] = -1; }
+  tRec = [];
+  tQueriesByVertex = [];
+  for (i = 0; i < n; i++) { tQueriesByVertex.push([]); }
+  for (i = 0; i < QUERIES.length; i++) {
+    tQueriesByVertex[QUERIES[i].u].push(i);
+    if (QUERIES[i].v !== QUERIES[i].u) { tQueriesByVertex[QUERIES[i].v].push(i); }
+  }
+
+  snap({
+    line: ['m1'], tag: 'init',
+    desc: '初始化：对每个顶点 ' + vname(0) + '–' + vname(n - 1) + ' 执行 MAKE-SET，parent[u] ← u、rank[u] ← 0、ancestor[u] ← u、color[u] ← WHITE。树有 ' +
+      n + ' 个顶点、' + (n - 1) + ' 条树边，共 ' + QUERIES.length + ' 个查询，根固定为 ' + vname(0) + '。'
+  });
+  snap({
+    line: ['m2'], tag: 'call',
+    desc: '从根 ' + vname(0) + ' 调用 DFS(' + vname(0) + ')。查询按端点挂在 Q[u] 上：每个查询在两端各登记一次（自查询只登记一次）。'
+  });
+  traceDFS(0);
+
+  var ansTxt = [], answered = 0;
+  for (i = 0; i < QUERIES.length; i++) {
+    if (tAnswers[i] >= 0) {
+      answered++;
+      ansTxt.push('#' + (i + 1) + '=LCA(' + vname(QUERIES[i].u) + ',' + vname(QUERIES[i].v) + ')=' + vname(tAnswers[i]));
+    }
+  }
+  snap({
+    line: ['m3'], tag: 'finish', final: true,
+    desc: '算法结束：共回答 ' + answered + '/' + QUERIES.length + ' 个查询' +
+      (ansTxt.length ? '（' + ansTxt.join('、') + '）' : '') +
+      '。下方「独立校验」用暴力爬祖先链求得的 LCA 逐项比对。'
+  });
+  return steps;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：主图 SVG ===== */
+function lcaSetOf(st) {
+  var set = {}, i;
+  for (i = 0; i < st.answers.length; i++) {
+    if (st.answers[i] >= 0) { set[st.answers[i]] = true; }
+  }
+  return set;
+}
+function renderGraph(st) {
+  var G = CURRENT;
+  var view = $('graphView'), empty = $('graphEmpty');
+  if (!G) {
+    if (view) { view.innerHTML = ''; }
+    if (empty) { empty.style.display = 'flex'; }
+    return;
+  }
+  if (empty) { empty.style.display = 'none'; }
+  var lay = G.layout;
+  var W = lay.width, H = lay.height, pos = lay.pos;
+  var recSet = {}, i;
+  for (i = 0; i < st.recStack.length; i++) { recSet[st.recStack[i]] = true; }
+  var lcaSet = lcaSetOf(st);
+  var qEnds = {};
+  if (st.curQuery >= 0 && QUERIES[st.curQuery]) {
+    qEnds[QUERIES[st.curQuery].u] = true;
+    qEnds[QUERIES[st.curQuery].v] = true;
+  }
+
+  var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="根树与 LCA 状态">';
+  /* 边 */
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var child = (G.parent[e.u] === e.v) ? e.u : e.v;
+    var par = (child === e.u) ? e.v : e.u;
+    if (par < 0 || child < 0) { continue; }
+    var p1 = pos[par], p2 = pos[child];
+    var cls = 'tedge';
+    if (recSet[child]) { cls += ' e-active'; }
+    if (st.curEdge && st.curEdge.id === e.id) { cls += ' e-cur'; }
+    svg += '<line class="' + cls + '" data-eid="' + e.id + '" x1="' + p1.x.toFixed(1) + '" y1="' + p1.y.toFixed(1) +
+      '" x2="' + p2.x.toFixed(1) + '" y2="' + p2.y.toFixed(1) + '"></line>';
+  }
+  /* 节点 */
+  for (i = 0; i < G.n; i++) {
+    var colCls = st.color[i] === 0 ? 'n-white' : (st.color[i] === 1 ? 'n-gray' : 'n-black');
+    var cls2 = 'tnode ' + colCls;
+    if (st.curV === i) { cls2 += ' n-cur'; }
+    if (lcaSet[i]) { cls2 += ' n-lca'; }
+    if (qEnds[i]) { cls2 += ' n-query'; }
+    var p = pos[i];
+    svg += '<g class="' + cls2 + '" data-v="' + i + '" data-color="' + colorName(st.color[i]) + '" transform="translate(' +
+      p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')">' +
+      '<circle class="ring" r="25"></circle>' +
+      '<circle class="body" r="18"></circle>' +
+      '<text class="keylab" x="0" y="1">' + (i + 1) + '</text>' +
+      '<text class="depthlab" x="0" y="32">d=' + G.depth[i] + '</text>' +
+      (lcaSet[i] ? '<text class="starlab" x="15" y="-14">★</text>' : '') +
+      '</g>';
+  }
+  svg += '</svg>';
+  if (view) { view.innerHTML = svg; }
+}
+
+/* ===== 渲染：状态 + chips + banner ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function answeredCount(st) {
+  var c = 0, i;
+  for (i = 0; i < st.answers.length; i++) { if (st.answers[i] >= 0) { c++; } }
+  return c;
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '|V|', CURRENT ? CURRENT.n : 0));
+  chips.push(pill('', '|E|', CURRENT ? CURRENT.edges.length : 0));
+  chips.push(pill('', '|Q|', st.qCount));
+  chips.push(pill('ci', '已回答', answeredCount(st) + '/' + st.qCount));
+  chips.push(pill('', '当前顶点', st.curV < 0 ? '—' : vname(st.curV)));
+  chips.push(pill('', '递归深度', st.recStack.length));
+  if ($('chips')) { $('chips').innerHTML = chips.join(''); }
+
+  var ban = $('banner');
+  if (st.newAnswer) {
+    var qq = QUERIES[st.newAnswer.qid];
+    ban.className = 'banner show';
+    ban.innerHTML = '🎯 查询 #' + (st.newAnswer.qid + 1) + ' <b>(' + vname(qq.u) + ', ' + vname(qq.v) +
+      ')</b> 的 LCA = <b>' + vname(st.newAnswer.lca) + '</b>（由 ancestor[find(另一端)] 得到）。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：三张实时表 ===== */
+function renderTables(st) {
+  var i, h;
+  h = '';
+  for (i = 0; i < st.color.length; i++) {
+    var cl = st.color[i] === 0 ? 'c-white' : (st.color[i] === 1 ? 'c-gray' : 'c-black');
+    h += '<tr class="' + (st.chgColor.indexOf(i) >= 0 ? 'chg' : '') + '"><td>' + vname(i) +
+      '</td><td class="' + cl + '">' + colorName(st.color[i]) + '</td></tr>';
+  }
+  if ($('colorBody')) { $('colorBody').innerHTML = h; }
+
+  h = '';
+  for (i = 0; i < st.dsuParent.length; i++) {
+    var isRoot = st.dsuParent[i] === i;
+    h += '<tr class="' + (st.chgDSU.indexOf(i) >= 0 ? 'chg' : '') + '"><td>' + vname(i) + '</td><td class="' +
+      (isRoot ? 'root' : '') + '">' + vname(st.dsuParent[i]) + (isRoot ? ' *' : '') + '</td><td>' +
+      st.dsuRank[i] + '</td></tr>';
+  }
+  if ($('dsuBody')) { $('dsuBody').innerHTML = h; }
+
+  h = '';
+  for (i = 0; i < st.ancestor.length; i++) {
+    h += '<tr class="' + (st.chgAnc.indexOf(i) >= 0 ? 'chg' : '') + '"><td>' + vname(i) +
+      '</td><td class="anc">' + vname(st.ancestor[i]) + '</td></tr>';
+  }
+  if ($('ancBody')) { $('ancBody').innerHTML = h; }
+}
+
+/* ===== 渲染：递归栈 / find 路径 / 查询列表 ===== */
+function pathChips(path, cls) {
+  var html = '', i;
+  for (i = 0; i < path.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr ' + cls + (i === path.length - 1 ? ' top' : '') + '">' + vname(path[i]) + '</span>';
+  }
+  return html;
+}
+function renderStack(st) {
+  var html = '', i;
+  for (i = 0; i < st.recStack.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === st.recStack.length - 1 ? ' top' : '') + '">DFS(' +
+      vname(st.recStack[i]) + ')</span>';
+  }
+  if (!html) { html = '<span class="empty-note">（空）</span>'; }
+  if ($('recStack')) { $('recStack').innerHTML = html; }
+  if ($('recDepth')) { $('recDepth').textContent = '深度 ' + st.recStack.length; }
+
+  var fp1 = st.findPath.length ? pathChips(st.findPath, 'findfr') : '<span class="empty-note">（尚无 find）</span>';
+  if ($('findPath')) { $('findPath').innerHTML = fp1; }
+  var fp2 = st.findPath2.length ? pathChips(st.findPath2, 'findfr') : '<span class="empty-note">（无第二条路径）</span>';
+  if ($('findPath2')) { $('findPath2').innerHTML = fp2; }
+  if ($('findLen')) {
+    var cnt = (st.findPath.length ? 1 : 0) + (st.findPath2.length ? 1 : 0);
+    $('findLen').textContent = cnt === 0 ? '—' : (cnt === 1 ? '1 条路径' : '2 条路径');
+  }
+
+  var qhtml = '';
+  for (i = 0; i < st.answers.length; i++) {
+    var qq = QUERIES[i], ans = st.answers[i];
+    var cls = 'chip qchip';
+    if (ans >= 0) { cls += ' done'; }
+    else { cls += ' pend'; }
+    if (st.curQuery === i) { cls += ' cur'; }
+    qhtml += '<span class="' + cls + '">#' + (i + 1) + ' (' + vname(qq.u) + ',' + vname(qq.v) + ') → ' +
+      (ans >= 0 ? vname(ans) : '?') + '</span>';
+  }
+  if (!qhtml) { qhtml = '<span class="empty-note">（无查询）</span>'; }
+  if ($('queryList')) { $('queryList').innerHTML = qhtml; }
+  if ($('qCount')) { $('qCount').textContent = answeredCount(st) + ' / ' + st.qCount; }
+}
+
+/* ===== 渲染：独立校验表 ===== */
+function renderCompare(st) {
+  var html = '', i;
+  var answered = 0, matched = 0, allExact = true;
+  for (i = 0; i < st.answers.length; i++) {
+    var qq = QUERIES[i], ans = st.answers[i];
+    var brute = BRUTE_ANSWERS[i];
+    var isAns = ans >= 0;
+    var ok = isAns && ans === brute;
+    if (isAns) {
+      answered++;
+      if (ok) { matched++; } else { allExact = false; }
+    } else {
+      allExact = false;
+    }
+    var ansTxt = isAns ? vname(ans) : '—';
+    var bruteTxt = (isAns || st.final) && brute !== undefined ? vname(brute) : '—';
+    var statusTxt, statusCls;
+    if (!isAns) { statusTxt = '待回答'; statusCls = 'na'; }
+    else if (ok) { statusTxt = '✓ 一致'; statusCls = 'ok'; }
+    else { statusTxt = '✗ 不一致'; statusCls = 'bad'; }
+    html += '<tr><td>#' + (i + 1) + '</td><td>(' + vname(qq.u) + ', ' + vname(qq.v) + ')</td><td>' +
+      ansTxt + '</td><td>' + bruteTxt + '</td><td class="' + statusCls + '">' + statusTxt + '</td></tr>';
+  }
+  if (!html) {
+    html = '<tr><td colspan="5" class="na">（输入无效或没有查询）</td></tr>';
+  }
+  if ($('cmpBody')) { $('cmpBody').innerHTML = html; }
+
+  var finalTxt;
+  if (!CURRENT) {
+    finalTxt = '输入无效，未做独立校验。';
+  } else if (st.final) {
+    finalTxt = allExact && answered === st.qCount
+      ? '最终全部 ' + st.qCount + ' 个查询与暴力真值<b class="ok">完全一致 ✓</b>。'
+      : '最终存在未回答或与暴力真值不一致的查询（' + answered + '/' + st.qCount + ' 已回答，' + matched + ' 个一致）。';
+  } else {
+    finalTxt = 'DFS 仍在进行中：已回答的查询会立即与暴力真值比对，到达最后一步后检查全部查询。';
+  }
+  if ($('cmpHead')) {
+    $('cmpHead').innerHTML = '独立校验（暴力爬祖先链求 LCA，不复用 Tarjan 的并查集 / ancestor 数组）：已回答 <b>' +
+      answered + '/' + st.qCount + '</b> 个查询，其中 <b>' + matched + '</b> 个与暴力真值一致；' + finalTxt;
+  }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTables(st);
+  renderStack(st);
+  renderCompare(st);
+  if ($('scrub')) { $('scrub').value = String(cur); }
+  if ($('counter')) { $('counter').textContent = (cur + 1) + ' / ' + steps.length; }
+  if ($('btnPrev')) { $('btnPrev').disabled = (cur === 0); }
+  if ($('btnNext')) { $('btnNext').disabled = (cur === steps.length - 1); }
+  if ($('btnFirst')) { $('btnFirst').disabled = (cur === 0); }
+  if ($('btnLast')) { $('btnLast').disabled = (cur === steps.length - 1); }
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  if ($('btnPlay')) { $('btnPlay').textContent = '⏸ 暂停'; }
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例与随机数据 ===== */
+function sampleData(kind) {
+  if (kind === 'chain') {
+    return { treeText: '1-2,2-3,3-4,4-5,5-6', queryText: '1-6,2-5,3-4,6-6,2-4' };
+  }
+  if (kind === 'star') {
+    return { treeText: '1-2,1-3,1-4,1-5,1-6,1-7', queryText: '2-3,4-5,2-1,6-7,3-3' };
+  }
+  if (kind === 'binary') {
+    return { treeText: '1-2,1-3,2-4,2-5,3-6,3-7', queryText: '4-5,4-6,5-7,2-4,6-7' };
+  }
+  return { treeText: '1-2,1-3,1-4,2-5,2-6,6-8,4-7', queryText: '5-8,5-7,6-8,3-4,2-8' };
+}
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function randomData() {
+  SEED = Math.floor(Math.random() * 2147483646) + 1;
+  var rnd = lcg(SEED);
+  var n = 7 + Math.floor(rnd() * 4); /* 7..10 */
+  var edges = [], i, j;
+  function addEdge(u, v) {
+    edges.push({ u: Math.min(u, v), v: Math.max(u, v) });
+  }
+  for (i = 1; i < n; i++) {
+    addEdge(Math.floor(rnd() * i), i);
+  }
+  for (i = edges.length - 1; i > 0; i--) {
+    j = Math.floor(rnd() * (i + 1));
+    var tmp = edges[i]; edges[i] = edges[j]; edges[j] = tmp;
+  }
+  var qCount = 4 + Math.floor(rnd() * 3); /* 4..6 */
+  var seen = {}, queries = [], guard = 0;
+  while (queries.length < qCount && guard < 300) {
+    guard++;
+    var a = Math.floor(rnd() * n), b = Math.floor(rnd() * n);
+    if (rnd() > 0.15 && a === b) { continue; }
+    var u = Math.min(a, b), v = Math.max(a, b);
+    var key = u + '_' + v;
+    if (seen[key]) { continue; }
+    seen[key] = true;
+    queries.push({ u: u, v: v });
+  }
+  var treeText = [], queryText = [];
+  for (i = 0; i < edges.length; i++) { treeText.push((edges[i].u + 1) + '-' + (edges[i].v + 1)); }
+  for (i = 0; i < queries.length; i++) { queryText.push((queries[i].u + 1) + '-' + (queries[i].v + 1)); }
+  return { treeText: treeText.join(','), queryText: queryText.join(',') };
+}
+
+/* ===== 应用数据集 ===== */
+function applyDataset(treeArg, queryArg, updateInputs) {
+  pause();
+  if (updateInputs !== false) {
+    if ($('opInput') && typeof treeArg === 'string') { $('opInput').value = treeArg; }
+    if ($('queryInput') && typeof queryArg === 'string') { $('queryInput').value = queryArg; }
+  }
+  buildSteps(treeArg, queryArg);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+function applySample(kind) {
+  var data = sampleData(kind);
+  applyDataset(data.treeText, data.queryText, true);
+  if ($('sampleSel')) { $('sampleSel').value = kind; }
+}
+function applyCustom() {
+  var t = $('opInput') ? $('opInput').value : '';
+  var q = $('queryInput') ? $('queryInput').value : '';
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(t, q, false);
+}
+function randApply() {
+  var data = randomData();
+  if ($('opInput')) { $('opInput').value = data.treeText; }
+  if ($('queryInput')) { $('queryInput').value = data.queryText; }
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(data.treeText, data.queryText, false);
+}
+
+/* ===== 对外测试接口 ===== */
+var LCA_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getCur: function () { return cur; },
+  getCurrent: function () { return CURRENT; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render,
+  parseTreeInput: parseTreeInput,
+  parseQueryInput: parseQueryInput,
+  validateTree: validateTree,
+  bruteLCA: bruteLCA,
+  sampleData: sampleData,
+  randomData: randomData
+};
+if (typeof globalThis !== 'undefined') { globalThis.LCA_API = LCA_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('sampleSel')) {
+    $('sampleSel').addEventListener('change', function () {
+      var v = $('sampleSel').value;
+      if (v === 'custom') { return; }
+      applySample(v);
+    });
+  }
+  if ($('btnApply')) { $('btnApply').addEventListener('click', applyCustom); }
+  if ($('btnRand')) { $('btnRand').addEventListener('click', randApply); }
+  if ($('opInput')) {
+    $('opInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+  }
+  if ($('queryInput')) {
+    $('queryInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+  }
+
+  if ($('btnFirst')) { $('btnFirst').addEventListener('click', function () { pause(); go(0); }); }
+  if ($('btnPrev')) { $('btnPrev').addEventListener('click', function () { stepBy(-1); }); }
+  if ($('btnNext')) { $('btnNext').addEventListener('click', function () { stepBy(1); }); }
+  if ($('btnLast')) { $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); }); }
+  if ($('btnPlay')) { $('btnPlay').addEventListener('click', play); }
+
+  if ($('scrub')) {
+    $('scrub').addEventListener('input', function () {
+      pause();
+      go(parseInt($('scrub').value, 10));
+    });
+  }
+  if ($('speedSel')) {
+    $('speedSel').addEventListener('change', function () {
+      speed = parseFloat($('speedSel').value);
+      if (playing) { schedule(); }
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applySample($('sampleSel') ? $('sampleSel').value : 'default');
+});
+</script>
+</body>
+</html>

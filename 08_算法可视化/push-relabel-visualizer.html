@@ -1,0 +1,1352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push–Relabel 最大流 · 预流推进分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:380px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.discharge .fn{color:#a78bfa}
+  .blk.pushblk .fn{color:#34d399}
+  .blk.relabel .fn{color:#fb7185}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:17px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #6b5113;border-left:4px solid var(--pivot);
+    background:linear-gradient(90deg,#2a2008,#1a1405);
+    color:#ffe6a1;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff}
+  .banner.good{border-color:#1f5f51;border-left-color:#34d399;background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef}
+  .banner.good b{color:#fff}
+  .banner.bad{border-color:#6a2f38;border-left-color:var(--rightc);background:linear-gradient(90deg,#2a1119,#1a0d14);color:#ffd9df}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(251,191,36,.55)}to{box-shadow:0 0 0 14px rgba(251,191,36,0)}}
+
+  .graph-stage{
+    position:relative;margin-top:8px;padding:8px 6px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;max-width:100%;min-height:300px;
+  }
+  .graph-wrap{min-width:100%;display:flex;justify-content:center}
+  #graphView svg{display:block;flex:none}
+  .graph-empty{
+    display:none;align-items:center;justify-content:center;min-height:280px;
+    color:#5a6f8f;font-size:13px;font-family:ui-monospace,monospace;text-align:center;padding:16px;
+  }
+  .fedge .eline{stroke:#3b5b7d;stroke-width:2;transition:stroke .2s,stroke-width .2s}
+  .fedge .earrow{fill:#3b5b7d;transition:fill .2s}
+  .fedge .elab{
+    font-family:ui-monospace,monospace;font-size:10px;fill:#8ea6c5;text-anchor:middle;
+    paint-order:stroke;stroke:#0b1524;stroke-width:3px;stroke-linejoin:round;pointer-events:none;
+  }
+  .fedge.e-plain .eline{stroke:#3b5b7d}
+  .fedge.e-plain .earrow{fill:#3b5b7d}
+  .fedge.e-flow .eline{stroke:#38bdf8;stroke-width:2.6}
+  .fedge.e-flow .earrow{fill:#38bdf8}
+  .fedge.e-flow .elab{fill:#8fd8ff}
+  .fedge.e-sat .eline{stroke:#2dd4bf;stroke-width:2.8}
+  .fedge.e-sat .earrow{fill:#2dd4bf}
+  .fedge.e-sat .elab{fill:#7defd6}
+  .fedge.e-cur .eline{stroke:#fbbf24;stroke-width:3.4;filter:drop-shadow(0 0 5px rgba(251,191,36,.85))}
+  .fedge.e-cur .earrow{fill:#fbbf24}
+  .fedge.e-cur .elab{fill:#ffe6a1}
+  .fedge.e-rev .eline{stroke:#fb7185;stroke-width:3.4;filter:drop-shadow(0 0 5px rgba(251,113,133,.85))}
+  .fedge.e-rev .earrow{fill:#fb7185}
+  .fedge.e-rev .elab{fill:#ffb3be}
+  .fedge.e-cut .eline{stroke:#fb7185;stroke-width:3;stroke-dasharray:6 4;filter:drop-shadow(0 0 4px rgba(251,113,133,.7))}
+  .fedge.e-cut .earrow{fill:#fb7185}
+  .fedge.e-cut .elab{fill:#ffb3be}
+  .vnode .body{fill:#16233a;stroke:#2b3d5c;stroke-width:2;transition:fill .2s,stroke .2s}
+  .vnode.n-src .body{fill:#0d2f3d;stroke:#38bdf8}
+  .vnode.n-sink .body{fill:#3a1622;stroke:#fb7185}
+  .vnode .keylab{font-family:ui-monospace,monospace;font-size:12px;font-weight:700;fill:#cfe0f5;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .vnode .htag{font-family:ui-monospace,monospace;font-size:9px;fill:#7e94b4;text-anchor:middle;pointer-events:none}
+  .vnode .etag{font-family:ui-monospace,monospace;font-size:9px;fill:#5f7799;text-anchor:middle;pointer-events:none}
+  .vnode .ring{fill:none;stroke:#fb7185;stroke-width:1.8;stroke-dasharray:4 3;opacity:0;transition:opacity .2s}
+  .vnode.n-active .body{stroke:#fb7185;stroke-width:2.5}
+  .vnode.n-active .etag{fill:#ff9dab;font-weight:700}
+  .vnode.n-current .ring{stroke:#fbbf24;opacity:1}
+  .vnode.n-current .body{stroke:#fbbf24;stroke-width:2.8}
+  .vnode.n-relabel .ring{stroke:#a78bfa;opacity:1}
+  .vnode.n-relabel .body{fill:#241f45;stroke:#a78bfa}
+  .vnode.n-current .keylab{fill:#402700}
+  .vnode.n-current .htag,.vnode.n-current .etag{fill:#ffe6a1}
+  .vnode.n-src .keylab{fill:#b7ecff}
+  .vnode.n-sink .keylab{fill:#ffd9df}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:8px 0 0;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .line{width:18px;height:0;border-top:2px solid #3b5b7d;display:inline-block}
+  .legend-note{margin:6px 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-loop,.desc.t-quiet,.desc.t-discharge{border-left-color:#8aa3c2}
+  .desc.t-preflow{border-left-color:#fbbf24;background:#1d180a}
+  .desc.t-push{border-left-color:#34d399;background:#0b1e19}
+  .desc.t-relabel{border-left-color:#a78bfa;background:#151228}
+  .desc.t-list{border-left-color:#7dd3fc}
+  .desc.t-finish{border-left-color:#34d399;background:#0b1e19}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+
+  /* ---------- 实时面板 ---------- */
+  .panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0;overflow-x:auto}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.chg td{background:rgba(251,191,36,.16);color:#ffd76a;font-weight:700}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+  .mini td.act{color:#ff9dab;font-weight:700}
+  .mini td.src{color:#8fd8ff;font-weight:700}
+  .mini td.sink{color:#ffb3be;font-weight:700}
+  .mini td.cur{color:#ffe6a1}
+  .mini td.sat{color:#7defd6}
+
+  .listarea{margin-top:12px;border:1px solid #17243c;border-radius:11px;background:#0e1727;padding:10px 12px}
+  .listhead{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11.5px;color:#6b82a3;margin-bottom:8px}
+  .listhead b{color:#b9ccea;font-weight:600}
+  .listhead .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .listbar{display:flex;flex-wrap:wrap;gap:7px;min-height:26px}
+  .lchip{
+    font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;
+    background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .lchip.cur{border-color:#fbbf24;background:#332709;color:#ffe6a1;box-shadow:0 0 0 1px rgba(251,191,36,.25)}
+  .lchip.act{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .lchip.empty{color:#3f5170;border-style:dashed;background:transparent}
+  .state-line{margin-top:8px;font-size:11.5px;color:#8ea6c5;line-height:1.7}
+  .state-line b{color:#b9ccea}
+
+  /* ---------- 独立校验 ---------- */
+  .cmpwrap{margin-top:0;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:#fb7185}
+  .cmp-head .cut{color:#ff9dab}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .panels{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Push–Relabel 最大流 · <em>预流推进 / 高度函数分步可视化</em></h1>
+    <p class="sub">《算法导论》第 26 章 §26.4 · <b>RELABLE-TO-FRONT</b>（预流推进，Push–Relabel）：先饱和源点出边得到预流，再反复对过剩顶点 <code>DISCHARGE</code>（推流 <code>PUSH</code> 或重标号 <code>RELABEL</code>），直到所有内部顶点过剩归零。<br>
+      <b>页面模型</b>：固定源点为 <code>1</code>、汇点为最大编号 <code>n</code>；输入有向边（<code>1-2:10,2-4:5</code>，顶点 1–10，容量 1–99，不允许自环、重复边或正反向同时存在）；每一步显示高度 <code>h[]</code>、过剩 <code>e[]</code>、边流 <code>f</code>、残量、顶点表 <code>L</code>，底部用独立 Edmonds–Karp 与最小割容量校验。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/48_预流推进.md"><code>07_算法专题笔记/48_预流推进.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default" selected>默认 6 点 9 边（最大流 17）</option>
+      <option value="diamond">菱形 4 点（两条并行路径）</option>
+      <option value="chain">链 + 旁路 4 点</option>
+      <option value="bottleneck">瓶颈 5 点</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">边</span>
+    <input class="txtinput" id="opInput" value="1-2:10,1-3:8,2-3:5,2-4:6,3-4:4,3-5:7,4-5:3,4-6:9,5-6:10" placeholder="如 1-2:10,2-4:5,4-3:8">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机图</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="main">
+        <div class="fn">RELABEL-TO-FRONT(G, s, t) <span>← 主过程</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>h[s] ← |V|;  h[v] ← 0 for all v ≠ s</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>e[v] ← 0 for all v;  f ← 0</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>for each edge (s, v): saturate (s, v)   // 建立预流</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>L ← V − {s, t};  i ← 0</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>while i &lt; |L|</span></div>
+        <div class="ln" data-line="m6"><span class="no">6</span><span>    u ← L[i];  old ← h[u]</span></div>
+        <div class="ln" data-line="m7"><span class="no">7</span><span>    DISCHARGE(u)</span></div>
+        <div class="ln" data-line="m8"><span class="no">8</span><span>    if h[u] &gt; old: move u to front of L;  i ← 1</span></div>
+        <div class="ln" data-line="m9"><span class="no">9</span><span>    else i ← i + 1</span></div>
+        <div class="ln" data-line="m10"><span class="no">10</span><span>return e[t]</span></div>
+      </div>
+
+      <div class="blk discharge" data-blk="discharge">
+        <div class="fn">DISCHARGE(u) <span>← 处理过剩顶点</span></div>
+        <div class="ln" data-line="d11"><span class="no">11</span><span>DISCHARGE(u)</span></div>
+        <div class="ln" data-line="d12"><span class="no">12</span><span>while e[u] &gt; 0</span></div>
+        <div class="ln" data-line="d13"><span class="no">13</span><span>    if 存在可行边 (u, v): h[u] == h[v] + 1 且 c_f(u,v) &gt; 0</span></div>
+        <div class="ln" data-line="d14"><span class="no">14</span><span>        PUSH(u, v)</span></div>
+        <div class="ln" data-line="d15"><span class="no">15</span><span>    else RELABEL(u)</span></div>
+      </div>
+
+      <div class="blk pushblk" data-blk="push">
+        <div class="fn">PUSH(u, v) <span>← 沿残量边推送</span></div>
+        <div class="ln" data-line="p16"><span class="no">16</span><span>PUSH(u, v)</span></div>
+        <div class="ln" data-line="p17"><span class="no">17</span><span>    δ ← min(e[u], c_f(u, v))</span></div>
+        <div class="ln" data-line="p18"><span class="no">18</span><span>    f(residual) ±= δ;  e[u] −= δ;  e[v] += δ</span></div>
+      </div>
+
+      <div class="blk relabel" data-blk="relabel">
+        <div class="fn">RELABEL(u) <span>← 抬高高度</span></div>
+        <div class="ln" data-line="r19"><span class="no">19</span><span>RELABEL(u)</span></div>
+        <div class="ln" data-line="r20"><span class="no">20</span><span>    h[u] ← 1 + min{ h[v] : c_f(u, v) &gt; 0 }</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>预流（preflow）</b>：允许内部顶点接收的流暂时多于送出的流，于是 <code>e[u] = Σ入流 − Σ出流 ≥ 0</code>；只有源点可以为负、汇点为正。<br>
+        <b>残量</b>：每条原边 <code>u→v</code> 维护流 <code>f</code>，正向残量 <code>c_f(u,v)=c−f</code>，反向残量 <code>c_f(v,u)=f</code>；沿反向推流就是把 <code>f</code> 减小。<br>
+        <b>高度函数</b>：初始 <code>h[s]=|V|</code>、其余 <code>0</code>；始终维持有效标号：对任意残量边 <code>(u,v)</code>，<code>h[u] ≤ h[v]+1</code>。可行边（admissible）要求 <code>h[u] = h[v]+1</code>。<br>
+        <b>RELABEL</b>：当 <code>e[u]&gt;0</code> 且没有可行边时，把 <code>h[u]</code> 抬到 <code>1 + min h[v]</code>（对所有残量出边）；因为还有回到源点的残量路径，这个最小值一定存在。<br>
+        <b>RELABLE-TO-FRONT</b>：若一次 discharge 抬高了 <code>h[u]</code>，就把 <code>u</code> 移到表 <code>L</code> 的表头，指针回到表头之后继续；终止时所有内部顶点 <code>e=0</code>，<code>e[t]</code> 即最大流值。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph-stage" id="graphStage">
+        <div class="graph-empty" id="graphEmpty">输入无效：请检查边格式（如 1-2:10,2-4:5）</div>
+        <div class="graph-wrap" id="graphView"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#0d2f3d;border:1px solid #38bdf8;border-radius:50%"></i>源点 s</span>
+        <span class="lg"><i class="dot" style="background:#3a1622;border:1px solid #fb7185;border-radius:50%"></i>汇点 t</span>
+        <span class="lg"><i class="dot" style="background:#16233a;border:1px solid #fb7185;border-radius:50%"></i>过剩 e&gt;0</span>
+        <span class="lg"><i class="dot" style="background:#332709;border:1px solid #fbbf24;border-radius:50%"></i>当前处理顶点 u</span>
+        <span class="lg"><i class="dot" style="background:#16233a;border:1px solid #a78bfa;border-radius:50%"></i>刚 RELABEL 的顶点</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>饱和边 f=c</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>有流 0&lt;f&lt;c</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前推流边</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>逆向推送 / 最小割边</span>
+      </div>
+      <div class="legend-note">顶点圆圈内是名字（<b>s</b> 为输入 1，<b>t</b> 为最大编号 n，其余为 v2…v_{n−1}），下方 <b>h=</b> 是高度，上方 <b>e=</b> 是过剩；边标签 <b>f/c</b> 是当前流 / 容量。蓝色 = 有流未饱和，青绿色 = 饱和，黄色 = 当前推流（正向），红色 = 逆向推流或最终最小割边。底部将用独立 Edmonds–Karp 与残量最小割校验最大流值。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 实时表与 L 表 ===== -->
+    <section class="card">
+      <div class="panels">
+        <div class="mini">
+          <h4>高度与过剩 <em>h[v] / e[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>h</th><th>e</th><th>状态</th></tr></thead>
+            <tbody id="vertBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>边流与残量 <em>f / c / c_f</em></h4>
+          <table>
+            <thead><tr><th>边</th><th>f/c</th><th>正向残量</th><th>反向残量</th></tr></thead>
+            <tbody id="edgeBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="listarea">
+        <div class="listhead"><b>顶点表 L（除 s、t 外）</b><span>表头在左 · 指针高亮当前顶点</span><span class="r" id="listInfo">—</span></div>
+        <div class="listbar" id="listBar"></div>
+        <div class="state-line" id="stateLine">—</div>
+      </div>
+    </section>
+
+    <!-- ===== 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="mini">
+          <table>
+            <thead><tr><th>边</th><th>容量 c</th><th>流量 f</th><th>容量约束</th><th>最终割边</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+var EK = null;
+var SEED = 20250101;
+
+/* 追踪用可变状态 */
+var tH = [], tEx = [], tFlow = [], tList = [];
+
+/* ===== 顶点/边命名 ===== */
+function vname(i) {
+  if (!CURRENT) { return 'v' + (i + 1); }
+  if (i === CURRENT.s) { return 's'; }
+  if (i === CURRENT.t) { return 't'; }
+  return 'v' + (i + 1);
+}
+function edgeName(e) { return vname(e.u) + '→' + vname(e.v); }
+
+/* ===== 输入解析 ===== */
+function splitTokens(arg) {
+  if (Array.isArray(arg)) {
+    return arg.map(function (x) { return String(x).trim(); }).filter(function (x) { return x.length > 0; });
+  }
+  return String(arg === undefined || arg === null ? '' : arg)
+    .split(/[,，;；\s]+/)
+    .map(function (x) { return x.trim(); })
+    .filter(function (x) { return x.length > 0; });
+}
+function parseEdgeInput(arg) {
+  var tokens = splitTokens(arg);
+  var errors = [], raw = [], seen = {}, maxV = 0, i;
+  if (tokens.length === 0) { errors.push('至少需要 1 条边'); }
+  if (tokens.length > 20) { errors.push('边最多 20 条'); }
+  for (i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    var m = t.match(/^(\d+)-(\d+):(\d+)$/);
+    if (!m) { errors.push('边 "' + t + '" 格式错误（应为 1-2:10）'); continue; }
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10), cap = parseInt(m[3], 10);
+    if (a < 1 || a > 10 || b < 1 || b > 10) { errors.push('边 "' + t + '" 中顶点超出范围 1–10'); continue; }
+    if (a === b) { errors.push('边 "' + t + '" 不允许自环'); continue; }
+    if (cap < 1 || cap > 99) { errors.push('边 "' + t + '" 容量超出范围 1–99'); continue; }
+    var u = a - 1, v = b - 1;
+    var key = u + '_' + v;
+    var rkey = v + '_' + u;
+    if (seen[key]) { errors.push('重复边 "' + t + '"'); continue; }
+    if (seen[rkey]) { errors.push('不允许同时输入反向边 "' + t + '"（残量模型需要单条原边）'); continue; }
+    seen[key] = true;
+    raw.push({ u: u, v: v, cap: cap });
+    if (a > maxV) { maxV = a; }
+    if (b > maxV) { maxV = b; }
+  }
+  if (raw.length === 0 && errors.length === 0) { errors.push('至少需要 1 条有效边'); }
+  var n = maxV, s = 0, t = n - 1;
+  if (n >= 2) {
+    for (i = 0; i < raw.length; i++) {
+      if (raw[i].v === s) { errors.push('源点 s（顶点 1）不能有入边：' + (raw[i].u + 1) + '→1'); }
+      if (raw[i].u === t) { errors.push('汇点 t（顶点 ' + n + '）不能有出边：' + n + '→' + (raw[i].v + 1)); }
+    }
+  }
+  return { n: n, s: s, t: t, edges: raw, errors: errors };
+}
+function normalizeProblem(arg) {
+  if (typeof arg === 'string' || Array.isArray(arg)) {
+    var p = parseEdgeInput(arg);
+    if (p.errors.length) { return { errors: p.errors }; }
+    return validateProblem(p);
+  }
+  if (arg && typeof arg === 'object' && arg.edges) {
+    var obj = { n: arg.n, s: (arg.s === undefined ? 0 : arg.s), t: (arg.t === undefined ? (arg.n - 1) : arg.t), edges: [], errors: [] };
+    for (var i = 0; i < arg.edges.length; i++) {
+      var e = arg.edges[i];
+      obj.edges.push({ u: e.u, v: e.v, cap: e.cap });
+    }
+    return validateProblem(obj);
+  }
+  return { errors: ['需要边集字符串（如 1-2:10,2-4:5）或 {n, s, t, edges} 对象'] };
+}
+function validateProblem(prob) {
+  var errors = [];
+  if (typeof prob.n !== 'number' || prob.n < 2 || prob.n > 10) { errors.push('顶点数必须在 2–10 之间'); }
+  if (typeof prob.s !== 'number' || prob.s < 0 || prob.s >= prob.n) { errors.push('源点下标非法'); }
+  if (typeof prob.t !== 'number' || prob.t < 0 || prob.t >= prob.n) { errors.push('汇点下标非法'); }
+  if (prob.s === prob.t) { errors.push('源点与汇点不能相同'); }
+  if (!prob.edges || prob.edges.length === 0) { errors.push('至少需要 1 条边'); }
+  if (errors.length) { return { errors: errors }; }
+  var seen = {}, raw = [], i;
+  for (i = 0; i < prob.edges.length; i++) {
+    var e = prob.edges[i];
+    if (typeof e.u !== 'number' || typeof e.v !== 'number' || e.u < 0 || e.u >= prob.n || e.v < 0 || e.v >= prob.n) { errors.push('边端点超出范围'); continue; }
+    if (e.u === e.v) { errors.push('不允许自环'); continue; }
+    if (typeof e.cap !== 'number' || e.cap < 1 || e.cap > 99 || Math.floor(e.cap) !== e.cap) { errors.push('容量必须是 1–99 的整数'); continue; }
+    if (e.v === prob.s) { errors.push('源点不能有入边'); continue; }
+    if (e.u === prob.t) { errors.push('汇点不能有出边'); continue; }
+    var key = e.u + '_' + e.v, rkey = e.v + '_' + e.u;
+    if (seen[key]) { errors.push('重复边 ' + (e.u + 1) + '-' + (e.v + 1)); continue; }
+    if (seen[rkey]) { errors.push('不允许同时存在反向边'); continue; }
+    seen[key] = true;
+    raw.push({ u: e.u, v: e.v, cap: e.cap });
+  }
+  if (errors.length) { return { errors: errors }; }
+  raw.sort(function (a, b) { return a.u - b.u || a.v - b.v; });
+  var edges = [], inc = [], i2;
+  for (i2 = 0; i2 < prob.n; i2++) { inc.push([]); }
+  for (i2 = 0; i2 < raw.length; i2++) {
+    var ed = { id: i2, u: raw[i2].u, v: raw[i2].v, cap: raw[i2].cap };
+    edges.push(ed);
+    inc[ed.u].push({ edgeId: i2, dir: 1, to: ed.v });
+    inc[ed.v].push({ edgeId: i2, dir: -1, to: ed.u });
+  }
+  for (i2 = 0; i2 < prob.n; i2++) {
+    inc[i2].sort(function (a, b) { return a.to - b.to || a.edgeId - b.edgeId; });
+  }
+  return {
+    errors: [],
+    problem: {
+      n: prob.n, s: prob.s, t: prob.t,
+      edges: edges, inc: inc, layout: layoutGraph(prob.n)
+    }
+  };
+}
+
+/* ===== 图布局 ===== */
+function layoutGraph(n) {
+  var W = 760, H = 400, pos = [], i;
+  if (n === 2) {
+    pos[0] = { x: 190, y: 200 };
+    pos[1] = { x: 570, y: 200 };
+    return { pos: pos, width: W, height: H };
+  }
+  pos[0] = { x: 78, y: 200 };
+  pos[n - 1] = { x: 682, y: 200 };
+  var k = n - 2, cx = 380, cy = 200, rx = 195, ry = 140;
+  for (i = 1; i < n - 1; i++) {
+    var idx = i - 1;
+    var ang = -Math.PI / 2 + (2 * Math.PI * idx) / Math.max(1, k);
+    pos[i] = { x: cx + Math.cos(ang) * rx, y: cy + Math.sin(ang) * ry };
+  }
+  return { pos: pos, width: W, height: H };
+}
+
+/* ===== 独立校验：Edmonds–Karp 与最小割 ===== */
+function edmondsKarp(prob) {
+  var n = prob.n, s = prob.s, t = prob.t;
+  var r = [], i, j;
+  for (i = 0; i < n; i++) {
+    r.push([]);
+    for (j = 0; j < n; j++) { r[i].push(0); }
+  }
+  for (i = 0; i < prob.edges.length; i++) {
+    var e = prob.edges[i];
+    r[e.u][e.v] += e.cap;
+  }
+  var flow = 0, guard = 0;
+  while (guard < 10000) {
+    guard++;
+    var parent = [], q = [s], head = 0;
+    for (i = 0; i < n; i++) { parent[i] = -1; }
+    parent[s] = s;
+    while (head < q.length && parent[t] === -1) {
+      var u = q[head++];
+      for (j = 0; j < n; j++) {
+        if (r[u][j] > 0 && parent[j] === -1) { parent[j] = u; q.push(j); }
+      }
+    }
+    if (parent[t] === -1) { break; }
+    var aug = Infinity;
+    for (j = t; j !== s; j = parent[j]) {
+      if (r[parent[j]][j] < aug) { aug = r[parent[j]][j]; }
+    }
+    flow += aug;
+    for (j = t; j !== s; j = parent[j]) {
+      r[parent[j]][j] -= aug;
+      r[j][parent[j]] += aug;
+    }
+  }
+  return { flow: flow, residual: r };
+}
+function residualOf(prob, flowArr) {
+  var n = prob.n, r = [], i, j;
+  for (i = 0; i < n; i++) {
+    r.push([]);
+    for (j = 0; j < n; j++) { r[i].push(0); }
+  }
+  for (i = 0; i < prob.edges.length; i++) {
+    var e = prob.edges[i], f = flowArr[i];
+    r[e.u][e.v] += e.cap - f;
+    r[e.v][e.u] += f;
+  }
+  return r;
+}
+function computeCut(prob, flowArr) {
+  var r = residualOf(prob, flowArr);
+  var n = prob.n, seen = [], q = [prob.s], head = 0, i;
+  for (i = 0; i < n; i++) { seen[i] = false; }
+  seen[prob.s] = true;
+  while (head < q.length) {
+    var u = q[head++];
+    for (i = 0; i < n; i++) {
+      if (r[u][i] > 0 && !seen[i]) { seen[i] = true; q.push(i); }
+    }
+  }
+  var S = [], T = [], cap = 0;
+  for (i = 0; i < n; i++) { if (seen[i]) { S.push(i); } else { T.push(i); } }
+  for (i = 0; i < prob.edges.length; i++) {
+    var e = prob.edges[i];
+    if (seen[e.u] && !seen[e.v]) { cap += e.cap; }
+  }
+  return { S: S, T: T, cap: cap, reachable: seen };
+}
+function fmtNames(arr) {
+  var out = [], i;
+  for (i = 0; i < arr.length; i++) { out.push(vname(arr[i])); }
+  return out.join(',');
+}
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    n: CURRENT ? CURRENT.n : 0,
+    s: CURRENT ? CURRENT.s : 0,
+    t: CURRENT ? CURRENT.t : 0,
+    phase: o.phase || 'run',
+    h: tH.slice(),
+    excess: tEx.slice(),
+    flow: tFlow.slice(),
+    list: tList.slice(),
+    curV: (o.curV === undefined ? -1 : o.curV),
+    curEdge: (o.curEdge ? { id: o.curEdge.id, u: o.curEdge.u, v: o.curEdge.v, dir: o.curEdge.dir } : null),
+    curTo: (o.curTo === undefined ? -1 : o.curTo),
+    curDir: (o.curDir === undefined ? 0 : o.curDir),
+    delta: (o.delta === undefined ? 0 : o.delta),
+    line: (o.line === undefined ? null : o.line),
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    final: !!o.final,
+    flowValue: (o.flowValue === undefined ? null : o.flowValue),
+    pushEv: (o.pushEv ? { u: o.pushEv.u, v: o.pushEv.v, delta: o.pushEv.delta, dir: o.pushEv.dir } : null),
+    relabelEv: (o.relabelEv ? { u: o.relabelEv.u, old: o.relabelEv.old, newH: o.relabelEv.newH } : null),
+    chgH: (o.chgH || []).slice(),
+    chgE: (o.chgE || []).slice(),
+    chgFlow: (o.chgFlow || []).slice(),
+    cut: (o.cut ? { S: o.cut.S.slice(), T: o.cut.T.slice(), cap: o.cut.cap } : null)
+  });
+}
+
+/* ===== 残量工具 ===== */
+function residualOfArc(u, arc) {
+  var e = CURRENT.edges[arc.edgeId];
+  return arc.dir === 1 ? (e.cap - tFlow[e.id]) : tFlow[e.id];
+}
+function arcFlowState(e) {
+  return tFlow[e.id] + '/' + e.cap;
+}
+
+/* ===== 失败快照 ===== */
+function failSteps(msg) {
+  CURRENT = null;
+  EK = null;
+  steps = [{
+    n: 0, s: 0, t: 0, phase: 'fail',
+    h: [], excess: [], flow: [], list: [],
+    curV: -1, curEdge: null, curTo: -1, curDir: 0, delta: 0,
+    line: null, desc: '输入错误：' + msg, tag: 'fail', final: true, flowValue: null,
+    pushEv: null, relabelEv: null, chgH: [], chgE: [], chgFlow: [], cut: null
+  }];
+  return steps;
+}
+
+/* ===== 核心：RELABLE-TO-FRONT ===== */
+function relabel(u) {
+  var old = tH[u];
+  var arcs = CURRENT.inc[u], i;
+  var minH = Infinity, cands = [];
+  for (i = 0; i < arcs.length; i++) {
+    var arc = arcs[i];
+    var res = residualOfArc(u, arc);
+    if (res > 0) {
+      cands.push({ v: arc.to, res: res, h: tH[arc.to] });
+      if (tH[arc.to] < minH) { minH = tH[arc.to]; }
+    }
+  }
+  var newH = cands.length ? (minH + 1) : (2 * CURRENT.n);
+  tH[u] = newH;
+  var candTxt = [], j;
+  for (j = 0; j < cands.length; j++) {
+    candTxt.push(vname(cands[j].v) + '(c_f=' + cands[j].res + ',h=' + cands[j].h + ')');
+  }
+  snap({
+    phase: 'relabel', line: 'r20', tag: 'relabel', curV: u, chgH: [u],
+    relabelEv: { u: u, old: old, newH: newH },
+    desc: '没有可行边 ⇒ RELABEL(' + vname(u) + ')：残量邻边 ' +
+      (candTxt.length ? candTxt.join('、') : '（无）') + '；h[' + vname(u) + '] ← 1 + min h = ' +
+      (cands.length ? (minH + ' + 1 = ' + newH) : ('2|V| = ' + newH)) + '（原高度 ' + old + '）。'
+  });
+  return newH;
+}
+function discharge(u) {
+  if (tEx[u] === 0) {
+    snap({
+      phase: 'discharge', line: 'd11', tag: 'quiet', curV: u,
+      desc: '调用 DISCHARGE(' + vname(u) + ')：e[' + vname(u) + '] = 0，没有过剩，直接返回。'
+    });
+    return;
+  }
+  snap({
+    phase: 'discharge', line: 'd11', tag: 'discharge', curV: u,
+    desc: '调用 DISCHARGE(' + vname(u) + ')：e[' + vname(u) + '] = ' + tEx[u] + '，h[' + vname(u) + '] = ' +
+      tH[u] + '。只要还有过剩，就寻找满足 h[u] = h[v] + 1 且残量 > 0 的可行边。'
+  });
+  var guard = 0;
+  while (tEx[u] > 0 && guard < 5000) {
+    guard++;
+    var arcs = CURRENT.inc[u], chosen = null, i;
+    for (i = 0; i < arcs.length; i++) {
+      var arc = arcs[i];
+      var res = residualOfArc(u, arc);
+      if (res > 0 && tH[u] === tH[arc.to] + 1) { chosen = arc; break; }
+    }
+    if (chosen) {
+      var e = CURRENT.edges[chosen.edgeId];
+      var res2 = residualOfArc(u, chosen);
+      var delta = Math.min(tEx[u], res2);
+      var edgeSpec = { id: e.id, u: e.u, v: e.v, dir: chosen.dir };
+      var dirTxt = chosen.dir === 1 ? '正向' : '逆向（减少原边流）';
+      snap({
+        phase: 'push', line: 'p17', tag: 'push', curV: u, curEdge: edgeSpec,
+        curTo: chosen.to, curDir: chosen.dir, delta: delta,
+        desc: '找到可行边 ' + vname(u) + ' → ' + vname(chosen.to) + '（' + dirTxt + '，残量 c_f=' + res2 +
+          '，h[u]=' + tH[u] + ' = h[v]+1）；δ ← min(e[u]=' + tEx[u] + ', c_f=' + res2 + ') = ' + delta + '。'
+      });
+      if (chosen.dir === 1) { tFlow[e.id] += delta; } else { tFlow[e.id] -= delta; }
+      tEx[u] -= delta;
+      tEx[chosen.to] += delta;
+      snap({
+        phase: 'push', line: 'p18', tag: 'push', curV: u, curEdge: edgeSpec,
+        curTo: chosen.to, curDir: chosen.dir, delta: delta,
+        pushEv: { u: u, v: chosen.to, delta: delta, dir: chosen.dir },
+        chgE: [u, chosen.to], chgFlow: [e.id],
+        desc: 'PUSH(' + vname(u) + ', ' + vname(chosen.to) + ')：沿' + dirTxt + '残量边推送 δ=' + delta +
+          '；原边 ' + edgeName(e) + ' 变为 ' + arcFlowState(e) + '；e[' + vname(u) + '] ← ' + tEx[u] +
+          '，e[' + vname(chosen.to) + '] ← ' + tEx[chosen.to] + '。'
+      });
+    } else {
+      relabel(u);
+    }
+  }
+  snap({
+    phase: 'discharge', line: 'd12', tag: 'quiet', curV: u,
+    desc: 'DISCHARGE(' + vname(u) + ') 结束：e[' + vname(u) + '] = ' + tEx[u] +
+      (tEx[u] === 0 ? '，过剩已归零，继续检查表 L 的下一个顶点。' : '（仍未归零）。')
+  });
+}
+
+/* ===== 构图与全部步骤 ===== */
+function buildSteps(arg) {
+  var res = normalizeProblem(arg);
+  if (res.errors && res.errors.length > 0) { return failSteps(res.errors.join('；')); }
+  CURRENT = res.problem;
+  EK = edmondsKarp(CURRENT);
+  steps = [];
+  var n = CURRENT.n, m = CURRENT.edges.length, i;
+  tH = []; tEx = []; tFlow = []; tList = [];
+  for (i = 0; i < n; i++) {
+    tH[i] = (i === CURRENT.s) ? n : 0;
+    tEx[i] = 0;
+  }
+  for (i = 0; i < m; i++) { tFlow[i] = 0; }
+  for (i = 0; i < n; i++) {
+    if (i !== CURRENT.s && i !== CURRENT.t) { tList.push(i); }
+  }
+
+  snap({
+    phase: 'init', line: 'm1', tag: 'init',
+    desc: '初始化高度：源点 s 的高度 h[s] ← |V| = ' + n + '，其余顶点 h[v] ← 0。初始所有边流 f=0、过剩 e=0。'
+  });
+  snap({
+    phase: 'init', line: 'm2', tag: 'init',
+    desc: '初始化过剩与流：e[v] ← 0（所有顶点），f ← 0（所有边）。接下来饱和源点的出边建立预流。'
+  });
+
+  var outS = [];
+  for (i = 0; i < m; i++) { if (CURRENT.edges[i].u === CURRENT.s) { outS.push(CURRENT.edges[i]); } }
+  if (outS.length === 0) {
+    snap({
+      phase: 'preflow', line: 'm3', tag: 'preflow', curV: CURRENT.s,
+      desc: '源点 s 没有出边，预流为空，e[t] = 0，算法将直接结束。'
+    });
+  } else {
+    for (i = 0; i < outS.length; i++) {
+      var e = outS[i];
+      var d = e.cap;
+      tFlow[e.id] = d;
+      tEx[CURRENT.s] -= d;
+      tEx[e.v] += d;
+      snap({
+        phase: 'preflow', line: 'm3', tag: 'preflow', curV: CURRENT.s,
+        curEdge: { id: e.id, u: e.u, v: e.v, dir: 1 }, delta: d,
+        pushEv: { u: CURRENT.s, v: e.v, delta: d, dir: 1 },
+        chgE: [CURRENT.s, e.v], chgFlow: [e.id],
+        desc: '饱和源点出边 ' + edgeName(e) + '：f = ' + d + '/' + e.cap + '；e[s] ← ' + tEx[CURRENT.s] +
+          '，e[' + vname(e.v) + '] ← ' + tEx[e.v] + '。'
+      });
+    }
+  }
+  snap({
+    phase: 'init', line: 'm4', tag: 'init',
+    desc: '初始化顶点表 L ← V − {s,t} = [' + (tList.length ? tList.map(vname).join(',') : '') +
+      ']，当前指针 i ← 0。预流阶段结束，开始按表 L 逐个处理过剩顶点。'
+  });
+
+  var iPtr = 0, guard = 0;
+  var maxLoop = 20000;
+  while (iPtr < tList.length && guard < maxLoop) {
+    guard++;
+    var u = tList[iPtr];
+    var oldH = tH[u];
+    snap({
+      phase: 'loop', line: 'm6', tag: 'loop', curV: u,
+      desc: '主循环：L 的当前指针 i=' + iPtr + '，取 u = ' + vname(u) + '，old = h[' + vname(u) + '] = ' +
+        oldH + '，e[' + vname(u) + '] = ' + tEx[u] + '。准备调用 DISCHARGE(' + vname(u) + ')。'
+    });
+    discharge(u);
+    if (tH[u] > oldH) {
+      var pos = -1;
+      for (i = 0; i < tList.length; i++) { if (tList[i] === u) { pos = i; break; } }
+      if (pos >= 0) { tList.splice(pos, 1); }
+      tList.unshift(u);
+      snap({
+        phase: 'list', line: 'm8', tag: 'list', curV: u,
+        desc: 'DISCHARGE 使 h[' + vname(u) + '] 从 ' + oldH + ' 增大到 ' + tH[u] +
+          ' ⇒ 把 ' + vname(u) + ' 移到表 L 的表头；下一步从表头之后（i=1）继续。当前表 L = [' +
+          tList.map(vname).join(',') + ']。'
+      });
+      iPtr = 1;
+    } else {
+      iPtr++;
+    }
+  }
+
+  var flowValue = tEx[CURRENT.t];
+  var cut = computeCut(CURRENT, tFlow);
+  snap({
+    phase: 'finish', line: 'm10', tag: 'finish', final: true,
+    flowValue: flowValue, cut: cut,
+    desc: '算法结束：所有内部顶点过剩归零 ⇒ 预流成为合法最大流；最大流值 e[t] = ' + flowValue +
+      '。独立 Edmonds–Karp 求得 ' + EK.flow + '；残量网络最小割容量 ' + cut.cap + '（S={' +
+      fmtNames(cut.S) + '}，T={' + fmtNames(cut.T) + '}）。'
+  });
+  return steps;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) { if (want[w] === id) { on = true; break; } }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：主图 SVG ===== */
+function edgeGeometry(p1, p2) {
+  var dx = p2.x - p1.x, dy = p2.y - p1.y;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var ux = dx / len, uy = dy / len;
+  var pad = 26;
+  return { sx: p1.x + ux * pad, sy: p1.y + uy * pad, ex: p2.x - ux * pad, ey: p2.y - uy * pad, ux: ux, uy: uy };
+}
+function arrowPoints(g) {
+  var bx = g.ex - g.ux * 10, by = g.ey - g.uy * 10;
+  var nx = -g.uy, ny = g.ux, hw = 5;
+  return g.ex.toFixed(1) + ',' + g.ey.toFixed(1) + ' ' +
+    (bx + nx * hw).toFixed(1) + ',' + (by + ny * hw).toFixed(1) + ' ' +
+    (bx - nx * hw).toFixed(1) + ',' + (by - ny * hw).toFixed(1);
+}
+function isCutEdge(st, e) {
+  if (!st.final || !st.cut) { return false; }
+  var seen = {};
+  var i;
+  for (i = 0; i < st.cut.S.length; i++) { seen[st.cut.S[i]] = true; }
+  return !!seen[e.u] && !seen[e.v];
+}
+function renderGraph(st) {
+  var G = CURRENT;
+  var view = $('graphView'), empty = $('graphEmpty');
+  if (!G) {
+    if (view) { view.innerHTML = ''; }
+    if (empty) { empty.style.display = 'flex'; }
+    return;
+  }
+  if (empty) { empty.style.display = 'none'; }
+  var lay = G.layout, W = lay.width, H = lay.height, pos = lay.pos;
+  var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Push-Relabel 流量网络">';
+  var i;
+
+  /* 边 */
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var p1 = pos[e.u], p2 = pos[e.v];
+    var g = edgeGeometry(p1, p2);
+    var cls = 'fedge';
+    var f = st.flow[i];
+    var cutEdge = isCutEdge(st, e);
+    var isCur = (st.curEdge && st.curEdge.id === e.id);
+    if (cutEdge) {
+      cls += ' e-cut';
+    } else if (isCur) {
+      cls += (st.curEdge.dir === 1 ? ' e-cur' : ' e-rev');
+    } else if (f >= e.cap && e.cap > 0) {
+      cls += ' e-sat';
+    } else if (f > 0) {
+      cls += ' e-flow';
+    } else {
+      cls += ' e-plain';
+    }
+    var mx = (g.sx + g.ex) / 2, my = (g.sy + g.ey) / 2;
+    var lx = mx - g.uy * 11, ly = my + g.ux * 11;
+    svg += '<g class="' + cls + '" data-eid="' + e.id + '" data-u="' + e.u + '" data-v="' + e.v +
+      '" data-flow="' + f + '" data-cap="' + e.cap + '">' +
+      '<line class="eline" x1="' + g.sx.toFixed(1) + '" y1="' + g.sy.toFixed(1) + '" x2="' + g.ex.toFixed(1) +
+      '" y2="' + g.ey.toFixed(1) + '"></line>' +
+      '<polygon class="earrow" points="' + arrowPoints(g) + '"></polygon>' +
+      '<text class="elab" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + f + '/' + e.cap + '</text>' +
+      '</g>';
+  }
+
+  /* 顶点 */
+  for (i = 0; i < G.n; i++) {
+    var p = pos[i];
+    var ncls = 'vnode';
+    if (i === G.s) { ncls += ' n-src'; }
+    if (i === G.t) { ncls += ' n-sink'; }
+    if (i !== G.s && i !== G.t && st.excess[i] > 0) { ncls += ' n-active'; }
+    if (st.curV === i) { ncls += ' n-current'; }
+    if (st.relabelEv && st.relabelEv.u === i) { ncls += ' n-relabel'; }
+    svg += '<g class="' + ncls + '" data-v="' + i + '" data-name="' + vname(i) +
+      '" data-h="' + st.h[i] + '" data-e="' + st.excess[i] + '" transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')">' +
+      '<circle class="ring" r="29"></circle>' +
+      '<circle class="body" r="23"></circle>' +
+      '<text class="keylab" x="0" y="1">' + vname(i) + '</text>' +
+      '<text class="htag" x="0" y="39">h=' + st.h[i] + '</text>' +
+      '<text class="etag" x="0" y="-32">e=' + st.excess[i] + '</text>' +
+      '</g>';
+  }
+  svg += '</svg>';
+  if (view) { view.innerHTML = svg; }
+}
+
+/* ===== 渲染：状态 / chips / banner ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function activeCount(st) {
+  var c = 0, i;
+  for (i = 0; i < st.excess.length; i++) {
+    if (i !== st.s && i !== st.t && st.excess[i] > 0) { c++; }
+  }
+  return c;
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '|V|', CURRENT ? CURRENT.n : 0));
+  chips.push(pill('', '|E|', CURRENT ? CURRENT.edges.length : 0));
+  chips.push(pill('ci', 'e[t]', CURRENT ? st.excess[CURRENT.t] : 0));
+  chips.push(pill('cj', '活动顶点', activeCount(st)));
+  if (st.curV >= 0) { chips.push(pill('cx', '当前顶点', vname(st.curV))); }
+  if (st.delta > 0) { chips.push(pill('', 'δ', st.delta)); }
+  if (st.flowValue !== null) { chips.push(pill('cv', '最大流', st.flowValue)); }
+  if ($('chips')) { $('chips').innerHTML = chips.join(''); }
+
+  var ban = $('banner');
+  if (st.flowValue !== null && st.final) {
+    ban.className = 'banner show good';
+    ban.innerHTML = '✅ <b>最大流 = ' + st.flowValue + '</b>：所有内部顶点 e=0；独立 Edmonds–Karp 得到 ' +
+      EK.flow + '，残量最小割容量 ' + st.cut.cap + '（S={' + fmtNames(st.cut.S) + '}）。';
+  } else if (st.pushEv) {
+    ban.className = 'banner show';
+    ban.innerHTML = '⚡ 推流：<b>' + vname(st.pushEv.u) + ' → ' + vname(st.pushEv.v) + '</b> 推送 <b>δ=' +
+      st.pushEv.delta + '</b>（' + (st.pushEv.dir === 1 ? '正向' : '逆向') + '）；e[u]=' + st.excess[st.pushEv.u] +
+      '，e[v]=' + st.excess[st.pushEv.v] + '。';
+  } else if (st.relabelEv) {
+    ban.className = 'banner show';
+    ban.innerHTML = '🔺 RELABEL：<b>' + vname(st.relabelEv.u) + '</b> 高度从 <b>' + st.relabelEv.old +
+      '</b> 抬高到 <b>' + st.relabelEv.newH + '</b>。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：实时表 / L 表 ===== */
+function renderTables(st) {
+  var html = '', i;
+  /* 顶点表 */
+  for (i = 0; i < st.h.length; i++) {
+    var status, cls = '';
+    if (i === st.s) { status = '源点'; cls = 'src'; }
+    else if (i === st.t) { status = '汇点'; cls = 'sink'; }
+    else if (st.excess[i] > 0) { status = '过剩'; cls = 'act'; }
+    else { status = '静止'; cls = 'na'; }
+    var chg = (st.curV === i || st.chgH.indexOf(i) >= 0 || st.chgE.indexOf(i) >= 0);
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>' + vname(i) + '</td><td>' + st.h[i] +
+      '</td><td class="' + cls + '">' + st.excess[i] + '</td><td class="' + cls + '">' + status + '</td></tr>';
+  }
+  if (!html) { html = '<tr><td colspan="4" class="na">（无）</td></tr>'; }
+  if ($('vertBody')) { $('vertBody').innerHTML = html; }
+
+  /* 边表 */
+  html = '';
+  if (CURRENT) {
+    for (i = 0; i < CURRENT.edges.length; i++) {
+      var e = CURRENT.edges[i], f = st.flow[i];
+      var chg2 = (st.chgFlow.indexOf(i) >= 0 || (st.curEdge && st.curEdge.id === i));
+      var satCls = (f >= e.cap ? 'sat' : (f > 0 ? '' : 'na'));
+      html += '<tr class="' + (chg2 ? 'chg' : '') + '"><td>' + edgeName(e) + '</td><td class="' + satCls + '">' +
+        f + '/' + e.cap + '</td><td>' + (e.cap - f) + '</td><td>' + f + '</td></tr>';
+    }
+  }
+  if (!html) { html = '<tr><td colspan="4" class="na">（无）</td></tr>'; }
+  if ($('edgeBody')) { $('edgeBody').innerHTML = html; }
+
+  /* L 表 */
+  var lh = '';
+  for (i = 0; i < st.list.length; i++) {
+    var u = st.list[i];
+    var lcls = 'lchip';
+    if (st.curV === u) { lcls += ' cur'; }
+    if (st.excess[u] > 0) { lcls += ' act'; }
+    lh += '<span class="' + lcls + '">' + (i + 1) + '. ' + vname(u) + ' · e=' + st.excess[u] + '</span>';
+  }
+  if (!lh) { lh = '<span class="lchip empty">（L 为空：没有内部顶点）</span>'; }
+  if ($('listBar')) { $('listBar').innerHTML = lh; }
+  if ($('listInfo')) {
+    $('listInfo').textContent = st.list.length ? (st.curV >= 0 && st.list.indexOf(st.curV) >= 0
+      ? '当前 u=' + vname(st.curV) + '（位置 ' + (st.list.indexOf(st.curV) + 1) + '/' + st.list.length + '）'
+      : '共 ' + st.list.length + ' 个顶点') : '空表';
+  }
+  if ($('stateLine')) {
+    if (!CURRENT) {
+      $('stateLine').textContent = '输入无效，等待修正边集后重新应用。';
+    } else {
+      var curTxt = st.curV >= 0 ? vname(st.curV) : '—';
+      $('stateLine').innerHTML = '阶段：<b>' + phaseLabel(st.phase) + '</b> · 当前顶点 <b>' + curTxt +
+        '</b> · e[t] = <b>' + st.excess[CURRENT.t] + '</b> · 活动顶点 ' + activeCount(st) +
+        ' · 已饱和边 ' + saturatedCount(st) + '/' + CURRENT.edges.length + '。';
+    }
+  }
+}
+function phaseLabel(ph) {
+  if (ph === 'init') { return '初始化'; }
+  if (ph === 'preflow') { return '预流'; }
+  if (ph === 'loop') { return '扫描表 L'; }
+  if (ph === 'discharge') { return 'DISCHARGE'; }
+  if (ph === 'push') { return 'PUSH 推流'; }
+  if (ph === 'relabel') { return 'RELABEL 重标号'; }
+  if (ph === 'list') { return '移动表头'; }
+  if (ph === 'finish') { return '完成'; }
+  if (ph === 'fail') { return '输入错误'; }
+  return ph;
+}
+function saturatedCount(st) {
+  if (!CURRENT) { return 0; }
+  var c = 0, i;
+  for (i = 0; i < CURRENT.edges.length; i++) { if (st.flow[i] >= CURRENT.edges[i].cap) { c++; } }
+  return c;
+}
+
+/* ===== 渲染：独立校验 ===== */
+function renderCompare(st) {
+  var html = '', i;
+  if (CURRENT) {
+    for (i = 0; i < CURRENT.edges.length; i++) {
+      var e = CURRENT.edges[i], f = st.flow[i];
+      var boundOk = (f >= 0 && f <= e.cap);
+      var boundTxt = boundOk ? '✓ 0≤f≤c' : '✗ 越界';
+      var boundCls = boundOk ? 'ok' : 'bad';
+      var cutTxt = '—', cutCls = 'na';
+      if (st.final && st.cut) {
+        var inS = {}, k;
+        for (k = 0; k < st.cut.S.length; k++) { inS[st.cut.S[k]] = true; }
+        if (inS[e.u] && !inS[e.v]) { cutTxt = '✓ 割边'; cutCls = 'bad'; }
+        else { cutTxt = '否'; cutCls = 'na'; }
+      }
+      html += '<tr><td>' + edgeName(e) + '</td><td>' + e.cap + '</td><td>' + f + '</td><td class="' +
+        boundCls + '">' + boundTxt + '</td><td class="' + cutCls + '">' + cutTxt + '</td></tr>';
+    }
+  }
+  if (!html) { html = '<tr><td colspan="5" class="na">（无）</td></tr>'; }
+  if ($('cmpBody')) { $('cmpBody').innerHTML = html; }
+
+  var head;
+  if (!CURRENT) {
+    head = '输入无效，未做独立校验。';
+  } else if (st.final) {
+    var flowOk = (st.flowValue === EK.flow && st.flowValue === st.cut.cap);
+    var consOk = true, boundAll = true;
+    for (i = 0; i < CURRENT.n; i++) {
+      if (i !== CURRENT.s && i !== CURRENT.t && st.excess[i] !== 0) { consOk = false; }
+    }
+    for (i = 0; i < CURRENT.edges.length; i++) {
+      if (st.flow[i] < 0 || st.flow[i] > CURRENT.edges[i].cap) { boundAll = false; }
+    }
+    head = '<b>独立校验结论</b>（用 Edmonds–Karp 独立求最大流，不复用预流推进）：算法最大流 e[t] = <b>' +
+      st.flowValue + '</b>，独立最大流 = <b>' + EK.flow + '</b>，判定：<b class="' + (flowOk ? 'ok' : 'bad') + '">' +
+      (flowOk ? '✓ 一致' : '✗ 不一致') + '</b>；残量网络最小割容量 = <b>' + st.cut.cap + '</b>（S={' +
+      fmtNames(st.cut.S) + '}，T={' + fmtNames(st.cut.T) + '}），与最大流相等：<b class="' +
+      (st.cut.cap === st.flowValue ? 'ok' : 'bad') + '">' + (st.cut.cap === st.flowValue ? '✓ 最大流最小割定理成立' : '✗ 不相等') +
+      '</b>；内部顶点守恒（e=0）：<b class="' + (consOk ? 'ok' : 'bad') + '">' + (consOk ? '✓ 全部通过' : '✗ 存在过剩') +
+      '</b>；容量约束 0≤f≤c：<b class="' + (boundAll ? 'ok' : 'bad') + '">' + (boundAll ? '✓ 全部通过' : '✗ 越界') + '</b>。';
+  } else {
+    var act = activeCount(st);
+    head = '独立校验（Edmonds–Karp 最大流与残量最小割）将在最后一步给出结论；当前 e[t] = <b>' +
+      (CURRENT ? st.excess[CURRENT.t] : 0) + '</b>，活动顶点 <b>' + act + '</b> 个；预流阶段 <b>e[u] 可以为正</b>，算法结束后才要求内部顶点全部归零。';
+  }
+  if ($('cmpHead')) { $('cmpHead').innerHTML = head; }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTables(st);
+  renderCompare(st);
+  if ($('scrub')) { $('scrub').value = String(cur); }
+  if ($('counter')) { $('counter').textContent = (cur + 1) + ' / ' + steps.length; }
+  if ($('btnPrev')) { $('btnPrev').disabled = (cur === 0); }
+  if ($('btnNext')) { $('btnNext').disabled = (cur === steps.length - 1); }
+  if ($('btnFirst')) { $('btnFirst').disabled = (cur === 0); }
+  if ($('btnLast')) { $('btnLast').disabled = (cur === steps.length - 1); }
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 800 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  if ($('btnPlay')) { $('btnPlay').textContent = '⏸ 暂停'; }
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例与随机数据 ===== */
+function sampleData(kind) {
+  if (kind === 'diamond') {
+    return { edgeText: '1-2:5,1-3:7,2-4:4,3-4:3' };
+  }
+  if (kind === 'chain') {
+    return { edgeText: '1-2:7,2-3:4,2-4:3,3-4:6' };
+  }
+  if (kind === 'bottleneck') {
+    return { edgeText: '1-2:10,1-3:10,2-4:4,3-4:8,4-5:6' };
+  }
+  return { edgeText: '1-2:10,1-3:8,2-3:5,2-4:6,3-4:4,3-5:7,4-5:3,4-6:9,5-6:10' };
+}
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function randomData() {
+  SEED = Math.floor(Math.random() * 2147483646) + 1;
+  var rnd = lcg(SEED);
+  var n = 4 + Math.floor(rnd() * 3); /* 4..6 */
+  var edges = [], seen = {}, i, j;
+  for (i = 0; i < n; i++) {
+    for (j = i + 1; j < n; j++) {
+      if (rnd() < 0.42) {
+        var cap = 1 + Math.floor(rnd() * 15);
+        edges.push((i + 1) + '-' + (j + 1) + ':' + cap);
+        seen[i + '_' + j] = true;
+      }
+    }
+  }
+  /* 保证源点有出边、汇点有入边 */
+  var hasOut = false, hasIn = false;
+  for (i = 0; i < edges.length; i++) {
+    if (edges[i].indexOf('1-') === 0) { hasOut = true; }
+    if (edges[i].indexOf('-' + n + ':') >= 0) { hasIn = true; }
+  }
+  if (!hasOut) {
+    edges.push('1-' + n + ':' + (3 + Math.floor(rnd() * 10)));
+    hasIn = true;
+  }
+  if (!hasIn && n > 2) { edges.push('1-' + n + ':' + (2 + Math.floor(rnd() * 8))); }
+  if (edges.length === 0) { edges.push('1-' + n + ':5'); }
+  return { edgeText: edges.join(',') };
+}
+
+/* ===== 应用数据集 ===== */
+function applyDataset(edgeText, updateInput) {
+  pause();
+  if (updateInput !== false && $('opInput') && typeof edgeText === 'string') {
+    $('opInput').value = edgeText;
+  }
+  buildSteps(edgeText);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+function applySample(kind) {
+  var data = sampleData(kind);
+  applyDataset(data.edgeText, true);
+  if ($('sampleSel')) { $('sampleSel').value = kind; }
+}
+function applyCustom() {
+  var t = $('opInput') ? $('opInput').value : '';
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(t, false);
+}
+function randApply() {
+  var data = randomData();
+  if ($('opInput')) { $('opInput').value = data.edgeText; }
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(data.edgeText, false);
+}
+
+/* ===== 对外测试接口 ===== */
+var PUSHRELABEL_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getCur: function () { return cur; },
+  getCurrent: function () { return CURRENT; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render,
+  parseEdgeInput: parseEdgeInput,
+  normalizeProblem: normalizeProblem,
+  edmondsKarp: edmondsKarp,
+  residualOf: residualOf,
+  computeCut: computeCut,
+  sampleData: sampleData,
+  randomData: randomData
+};
+if (typeof globalThis !== 'undefined') { globalThis.PUSHRELABEL_API = PUSHRELABEL_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('sampleSel')) {
+    $('sampleSel').addEventListener('change', function () {
+      var v = $('sampleSel').value;
+      if (v === 'custom') { return; }
+      applySample(v);
+    });
+  }
+  if ($('btnApply')) { $('btnApply').addEventListener('click', applyCustom); }
+  if ($('btnRand')) { $('btnRand').addEventListener('click', randApply); }
+  if ($('opInput')) {
+    $('opInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+  }
+
+  if ($('btnFirst')) { $('btnFirst').addEventListener('click', function () { pause(); go(0); }); }
+  if ($('btnPrev')) { $('btnPrev').addEventListener('click', function () { stepBy(-1); }); }
+  if ($('btnNext')) { $('btnNext').addEventListener('click', function () { stepBy(1); }); }
+  if ($('btnLast')) { $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); }); }
+  if ($('btnPlay')) { $('btnPlay').addEventListener('click', play); }
+
+  if ($('scrub')) {
+    $('scrub').addEventListener('input', function () {
+      pause();
+      go(parseInt($('scrub').value, 10));
+    });
+  }
+  if ($('speedSel')) {
+    $('speedSel').addEventListener('change', function () {
+      speed = parseFloat($('speedSel').value);
+      if (playing) { schedule(); }
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applySample($('sampleSel') ? $('sampleSel').value : 'default');
+});
+</script>
+</body>
+</html>

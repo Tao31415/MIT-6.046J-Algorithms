@@ -1,0 +1,1133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huffman 编码 · 贪心 + 最小堆 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:230px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc,.desc.t-pick{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-skip{border-left-color:#51698c}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cok{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  /* ---------- 哈夫曼树 ---------- */
+  .treepanel{margin-top:12px;border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:9px 11px}
+  .tree{
+    position:relative;width:100%;overflow:auto;
+    border:1px solid #14203a;border-radius:10px;
+    background:radial-gradient(560px 260px at 50% 0%,#0e1a2d 0%,#0a1220 74%,#080e19 100%);
+  }
+  .tree .edges,.tree .nodes{position:absolute;left:0;top:0}
+  .tree .nodes{z-index:2}
+  .tedge{position:absolute;height:2px;background:#24354f;border-radius:2px;transform-origin:0 50%;z-index:1;pointer-events:none;transition:background .2s,height .2s}
+  .tedge.te-x{background:#fbbf24;height:3px;box-shadow:0 0 10px rgba(251,191,36,.75)}
+  .tedge.te-y{background:#38bdf8;height:3px;box-shadow:0 0 10px rgba(56,189,248,.7)}
+  .tedge.te-new{background:#2dd4bf;height:3px;box-shadow:0 0 12px rgba(45,212,191,.8)}
+  .tedge.te-zero{background:#2e7d5c}
+  .tbit{
+    position:absolute;z-index:3;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:10px;font-weight:800;line-height:1;
+    padding:2px 4px;border-radius:4px;background:#0c1626;border:1px solid #24354f;color:#8ea6c5;
+  }
+  .tbit.b0{border-color:#1d5f57;color:#7defd6}
+  .tbit.b1{border-color:#6b5113;color:#ffd76a}
+  .tnode{
+    position:absolute;transform:translate(-50%,-50%);z-index:3;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border-radius:10px;padding:4px 8px;min-width:44px;text-align:center;
+    font-family:ui-monospace,monospace;
+    border:1px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .tnode .nc{font-size:12px;font-weight:700;line-height:1.1}
+  .tnode .nf{font-size:9.5px;opacity:.85;line-height:1.2;margin-top:1px}
+  .tnode.leaf{background:linear-gradient(180deg,#2b3d5c,#22314a);border-color:#3b5175}
+  .tnode.leaf .nc{color:#dbe8fb}
+  .tnode.nx{background:linear-gradient(180deg,#ffd76a,#f0a91c);border-color:#ffe08f;color:#402700;box-shadow:0 0 0 3px rgba(251,191,36,.35)}
+  .tnode.ny{background:linear-gradient(180deg,#5fe3c6,#22b39a);border-color:#7defd6;color:#04231f;box-shadow:0 0 0 3px rgba(45,212,191,.35)}
+  .tnode.nnew{background:linear-gradient(180deg,#c4b5fd,#a78bfa);border-color:#ddd0ff;color:#1b1338;box-shadow:0 0 0 3px rgba(167,139,250,.4)}
+  .tnode.nroot{box-shadow:0 0 0 2px rgba(56,189,248,.45)}
+  .tree-empty{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:12.5px;color:#51698c;z-index:0}
+
+  /* ---------- 子面板 ---------- */
+  .panelrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+  .sp{border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:10px 12px;min-width:0}
+  .sp-title{
+    font-size:11.5px;color:#7e94b4;margin-bottom:8px;letter-spacing:.3px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  }
+  .sp-title em{font-style:normal;color:#5f7799;font-size:10.5px}
+  .sp p{margin:0 0 8px;font-size:12.5px;line-height:1.85;color:#93a9c8}
+  .sp p b{color:#dbe8fb}
+  .sp p code{
+    font-family:ui-monospace,monospace;font-size:11.5px;color:#8fdcff;
+    background:#0e1c30;border:1px solid #1d2c44;border-radius:5px;padding:1px 5px;
+  }
+
+  /* 最小堆面板 */
+  .heaprow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:26px}
+  .hitem{
+    font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;
+    background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;transition:background .2s,border-color .2s;
+  }
+  .hitem.top{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .hitem.hx{background:#2a2008;border-color:#fbbf24;color:#ffe08f;box-shadow:0 0 0 2px rgba(251,191,36,.3)}
+  .hitem.hy{background:#0e2b28;border-color:#2dd4bf;color:#7defd6;box-shadow:0 0 0 2px rgba(45,212,191,.3)}
+  .hitem.hnew{background:#241f45;border-color:#a78bfa;color:#e2d8ff;box-shadow:0 0 0 2px rgba(167,139,250,.3)}
+  .harrow{color:#43587a;font-size:11px}
+  .hempty{font-size:11.5px;color:#51698c}
+  .heapnote{font-size:11px;color:#6b82a3;line-height:1.7;margin-top:7px;padding-top:6px;border-top:1px dashed #1c2a41}
+
+  /* 码表 */
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:4px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini td.code{color:#8fdcff;letter-spacing:1px}
+  .mini td.yes{color:#7defd6}
+  .mini td.no{color:#5f7699}
+  .mini tr.sum td{border-top:1px solid #24354f;font-weight:700;color:#b9ccea;background:#0e1727}
+  .lenbar{position:relative;height:8px;border-radius:4px;background:#16233a;overflow:hidden;min-width:40px}
+  .lenbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#22b39a,#38bdf8)}
+
+  /* 性质面板 */
+  .props{display:flex;flex-direction:column;gap:8px}
+  .prop{display:flex;align-items:center;gap:9px;font-size:12px;color:#93a9c8}
+  .prop .pn{flex:none;width:150px;font-family:ui-monospace,monospace;font-size:11.5px;color:#8ea6c5}
+  .prop .pv{flex:1 1 auto;font-family:ui-monospace,monospace;font-size:12px;color:#e3ecfa}
+  .prop .pv b{color:#ffd76a}
+  .prop .pv .ok{color:#7defd6}
+  .gauge{position:relative;height:10px;border-radius:5px;background:#16233a;overflow:hidden;min-width:90px}
+  .gauge i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#22b39a,#38bdf8)}
+  .gauge em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--pivot)}
+
+  .notes{
+    margin-top:14px;border:1px solid #17243c;border-radius:12px;background:linear-gradient(180deg,#101a2b,#0c1424);
+    padding:13px 15px;
+  }
+  .notes h2{margin:0 0 9px;font-size:14px;color:#c8dcf5;letter-spacing:.3px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{font-size:12.5px;color:#93a9c8;line-height:1.85;margin-bottom:3px}
+  .notes li b{color:#dbe8fb}
+  .notes li code{
+    font-family:ui-monospace,monospace;font-size:11.5px;color:#8fdcff;
+    background:#0e1c30;border:1px solid #1d2c44;border-radius:5px;padding:1px 5px;
+  }
+  .notes .warn{
+    margin-top:10px;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.7;
+    background:rgba(251,191,36,.07);border:1px solid #6b5113;color:#ffd76a;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panelrow{grid-template-columns:1fr}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Huffman 编码 · <em>贪心 + 最小堆</em></h1>
+    <p class="sub">《算法导论》第 16 章 §16.3 · <b>Huffman 编码</b> · 每次合并当前频率最小的两个节点 · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      左侧是伪代码与最小堆面板，右侧是<b>哈夫曼树</b>（纯 div 绘制，无 canvas）与<b>码表 / 性质面板</b>（平均码长 L 与熵 H 的对照）<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/14_贪心算法.md"><code>07_算法专题笔记/14_贪心算法.md</code></a>（CLRS 第 3 版 §16.3 全节 · MIT 6.046J 讲义 L16 Greedy Algorithms）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">字符集</span>
+    <select id="presetSel">
+      <option value="balanced" selected>均衡（a–f）</option>
+      <option value="skew">偏斜（一个高频）</option>
+      <option value="uniform">均匀（四字符等频）</option>
+      <option value="seven">七字符</option>
+      <option value="single">单字符（退化）</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <input class="txtinput" id="customInput" placeholder="自定义：a:5 b:9 c:12（字符:频率，空格分隔，3–7 个）">
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="hf">
+        <div class="fn">HUFFMAN(C) <span>← §16.3</span></div>
+        <div class="ln" data-line="h1"><span class="no">1</span><span>n = |C|</span></div>
+        <div class="ln" data-line="h2"><span class="no">2</span><span>Q ← makeQueue()</span></div>
+        <div class="ln" data-line="h3"><span class="no">3</span><span>for i = 1 to n</span></div>
+        <div class="ln" data-line="h4"><span class="no">4</span><span>    Q.insert((C[i], 0))</span></div>
+        <div class="ln" data-line="h5"><span class="no">5</span><span>while Q.getSize() &gt; 1</span></div>
+        <div class="ln" data-line="h6"><span class="no">6</span><span>    x = Q.extractMin()</span></div>
+        <div class="ln" data-line="h7"><span class="no">7</span><span>    y = Q.extractMin()</span></div>
+        <div class="ln" data-line="h8"><span class="no">8</span><span>    node ← Node(x.freq + y.freq, x, y)</span></div>
+        <div class="ln" data-line="h9"><span class="no">9</span><span>    Q.insert((node, 0))</span></div>
+        <div class="ln" data-line="h10"><span class="no">10</span><span>return Q.extractMin()</span></div>
+      </div>
+
+      <div class="blk" data-blk="gc">
+        <div class="fn">GET-CODE(node, prefix) <span>← 从树回溯码字</span></div>
+        <div class="ln" data-line="g1"><span class="no">1</span><span>if node is leaf:</span></div>
+        <div class="ln" data-line="g2"><span class="no">2</span><span>    code[node.char] ← prefix</span></div>
+        <div class="ln" data-line="g3"><span class="no">3</span><span>    return</span></div>
+        <div class="ln" data-line="g4"><span class="no">4</span><span>GET-CODE(node.left,  prefix + "0")</span></div>
+        <div class="ln" data-line="g5"><span class="no">5</span><span>GET-CODE(node.right, prefix + "1")</span></div>
+      </div>
+
+      <div class="code-note">
+        约定：左分支记 <b>0</b>，右分支记 <b>1</b>。<br>
+        Q 是一个<b>最小堆</b>（按频率 key 排序），<code>extractMin()</code> 取频率最小的节点。<br>
+        循环不变量：堆里每个节点代表一组字符，其 key = 这组字符的<b>频率之和</b>。<br>
+        终止时堆里只剩一个节点 → 它就是整棵哈夫曼树的根。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="treepanel">
+        <div class="sp-title"><span>Huffman 树</span><em id="treeInfo">左分支 0 · 右分支 1</em></div>
+        <div class="tree" id="tree">
+          <div class="edges" id="tedges"></div>
+          <div class="nodes" id="tnodes"></div>
+          <div class="tree-empty" id="treeEmpty">（尚未建立任何节点）</div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>本轮取出的 x（频率最小）</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>本轮取出的 y（频率次小）</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>刚合并产生的新节点</span>
+        <span class="lg"><i class="dot" style="background:#33445c"></i>叶子（字符 + 频率）</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>合并历史</span>
+        <span id="mergeHist"></span>
+      </div>
+
+      <div class="panelrow">
+        <div class="sp">
+          <div class="sp-title"><span>最小堆 Q</span><em>按频率升序</em></div>
+          <div class="heaprow" id="heaprow"></div>
+          <div class="heapnote" id="heapnote"></div>
+
+          <div class="sp-title" style="margin-top:12px"><span>编码结果</span><em id="codeInfo">码字随合并逐级加长</em></div>
+          <div class="mini">
+            <table id="codeTable">
+              <thead><tr><th>字符</th><th>频率</th><th>码字</th><th>码长</th><th></th></tr></thead>
+              <tbody id="codeBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sp">
+          <div class="sp-title"><span>性质面板</span><em>码长界 · 平均码长 vs 熵</em></div>
+          <div class="props">
+            <div class="prop">
+              <span class="pn">字符数 k</span>
+              <span class="pv" id="pK">—</span>
+            </div>
+            <div class="prop">
+              <span class="pn">最大码长</span>
+              <span class="pv" id="pMax">—</span>
+            </div>
+            <div class="prop">
+              <span class="pn">哈夫曼码长界</span>
+              <span class="pv" id="pBound">l<sub>i</sub> ≤ k − 1</span>
+            </div>
+            <div class="prop">
+              <span class="pn">平均码长 L</span>
+              <span class="pv" id="pL">—</span>
+            </div>
+            <div class="prop">
+              <span class="pn">熵 H(X)</span>
+              <span class="pv" id="pH">—</span>
+            </div>
+            <div class="prop">
+              <span class="pn">差距 L − H(X)</span>
+              <span class="pv" id="pGap">—</span>
+            </div>
+            <div class="prop">
+              <span class="pn">编码总长（比特）</span>
+              <span class="pv" id="pTotal">—</span>
+            </div>
+          </div>
+          <div class="heapnote" id="propNote"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <h2>教学要点 · 为什么哈夫曼编码是贪心的</h2>
+    <ol>
+      <li><b>问题</b>：给定 n 个字符及出现频率 <code>f_i</code>，为每个字符设计一个二进制前缀码，使<b>平均码长</b> <code>L = Σ p_i l_i</code>（<code>p_i = f_i / Σf</code>）最小。前缀码 ⇔ 编码树中每个内部节点都有两个孩子。</li>
+      <li><b>贪心选择</b>：在所有节点中挑出<b>频率最小</b>的两个（记 x、y），把它们合并成一个新节点，频率 = <code>x.freq + y.freq</code>，作为 x 与 y 的父亲。</li>
+      <li><b>为什么正确（交换论证）</b>：在最优树中，频率最小的两个叶子必定是<b>最深的一对兄弟</b>（否则把它们换到更深的位置不会变差）。既然它们是兄弟，就可以合并成一个频率为两者之和的子树，问题规模减 1 而最优结构不变——于是可以<b>归纳</b>下去，这正是上面的循环。</li>
+      <li><b>前缀性质</b>：左分支 0、右分支 1，任何字符都不会是另一个字符码字的前缀，解码时可以从左到右无歧义地还原。</li>
+      <li><b>两个界</b>：哈夫曼码满足 <code>l_i ≤ k − 1</code>（k 为字符数，树高至多 k−1）；同时 <code>H(X) ≤ L &lt; H(X) + 1</code>，即平均码长不会超过熵 1 比特以上——所以当 L 逼近 H(X) 时说明这个编码已经非常接近理论极限。</li>
+      <li><b>实现</b>：用最小堆（优先队列）维护当前所有"节点组"，<code>extractMin()</code> O(log n)、<code>insert</code> O(log n)，整体 <code>O(n log n)</code>；本工具左侧的"最小堆 Q"面板按频率升序实时显示堆内容。</li>
+    </ol>
+    <div class="warn">
+      ⚠ 频率必须为<b>正整数</b>（本工具限制 1–99）；若某个字符频率为 0，它的码长可以任意长（不影响最优性），通常直接不参与编码。
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   Huffman 编码 · 贪心 + 最小堆 · 分步可视化
+   架构照搬《快速排序 · 分步可视化》母版：
+   带仪器的算法 → 每步生成不可变快照压入 steps[] → render(cur) 画 DOM。
+   ========================================================================== */
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];        /* 每一步的不可变快照 */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var chars = [];        /* [{ch, f}] 当前字符表 */
+
+/* 生成步骤时使用的可变状态 */
+var nodes = [];        /* 所有已创建节点：{id, ch, f, l, r}，l/r 为孩子 id（-1 表示无） */
+var heapArr = [];      /* 最小堆（数组存 id，按频率升序） */
+var nextId = 0;
+var mergeCnt = 0;
+
+/* DOM 缓存 */
+var tnodeEls = [];
+var tedgeEls = [];
+var tbitEls = [];
+var lastTreeSig = '';
+
+/* ===== 小工具 ===== */
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function nodeById(id) {
+  for (var i = 0; i < nodes.length; i++) { if (nodes[i].id === id) { return nodes[i]; } }
+  return null;
+}
+function snapNode(st, id) {
+  if (id === null || id === undefined) { return null; }
+  for (var i = 0; i < st.nodes.length; i++) { if (st.nodes[i].id === id) { return st.nodes[i]; } }
+  return null;
+}
+function isLeaf(nd) { return !nd || nd.l < 0 || nd.r < 0; }
+function labelOf(nd) {
+  if (!nd) { return '—'; }
+  return (nd.ch !== null && nd.ch !== undefined) ? nd.ch : ('(' + nd.f + ')');
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    nodes: nodes.map(function (nd) {
+      return { id: nd.id, ch: nd.ch, f: nd.f, l: nd.l, r: nd.r };
+    }),
+    heap: heapArr.slice(),
+    x: o.x === undefined ? null : o.x,
+    y: o.y === undefined ? null : o.y,
+    fresh: o.fresh === undefined ? null : o.fresh,
+    line: o.line === null ? null : (o.line || null),
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    merges: mergeCnt,
+    pop: o.pop === undefined ? null : o.pop
+  });
+}
+
+/* ===== 最小堆（按频率升序，频率相同按 id 升序，保证可复现） ===== */
+function heapLess(a, b) {
+  var na = nodeById(a), nb = nodeById(b);
+  if (na.f !== nb.f) { return na.f < nb.f; }
+  return a < b;
+}
+function heapPush(id) {
+  heapArr.push(id);
+  var i = heapArr.length - 1;
+  while (i > 0) {
+    var p = (i - 1) >> 1;
+    if (!heapLess(heapArr[i], heapArr[p])) { break; }
+    var t = heapArr[i]; heapArr[i] = heapArr[p]; heapArr[p] = t;
+    i = p;
+  }
+}
+function heapPop() {
+  if (!heapArr.length) { return -1; }
+  var top = heapArr[0];
+  var last = heapArr.pop();
+  if (heapArr.length) {
+    heapArr[0] = last;
+    var i = 0, n = heapArr.length;
+    while (true) {
+      var l = 2 * i + 1, r = l + 1, m = i;
+      if (l < n && heapLess(heapArr[l], heapArr[m])) { m = l; }
+      if (r < n && heapLess(heapArr[r], heapArr[m])) { m = r; }
+      if (m === i) { break; }
+      var t2 = heapArr[i]; heapArr[i] = heapArr[m]; heapArr[m] = t2;
+      i = m;
+    }
+  }
+  return top;
+}
+function heapSorted() {
+  return heapArr.slice().sort(function (a, b) {
+    return heapLess(a, b) ? -1 : (heapLess(b, a) ? 1 : 0);
+  });
+}
+
+/* ===== 从当前森林回溯码字 ===== */
+function computeCodes(nodeList) {
+  var codes = {}, i;
+  var byId = {};
+  for (i = 0; i < nodeList.length; i++) { byId[nodeList[i].id] = nodeList[i]; }
+  for (i = 0; i < nodeList.length; i++) {
+    if (nodeList[i].ch !== null && nodeList[i].ch !== undefined) { codes[nodeList[i].ch] = { code: '', len: 0 }; }
+  }
+  /* 从每个"根"（未被任何节点当作孩子）出发回溯 */
+  var isChild = {};
+  for (i = 0; i < nodeList.length; i++) {
+    if (nodeList[i].l >= 0) { isChild[nodeList[i].l] = true; }
+    if (nodeList[i].r >= 0) { isChild[nodeList[i].r] = true; }
+  }
+  var roots = [];
+  for (i = 0; i < nodeList.length; i++) { if (!isChild[nodeList[i].id]) { roots.push(nodeList[i]); } }
+  function walk(nd, prefix) {
+    if (!nd) { return; }
+    if (nd.ch !== null && nd.ch !== undefined) {
+      codes[nd.ch] = { code: prefix, len: prefix.length };
+      return;
+    }
+    walk(byId[nd.l], prefix + '0');
+    walk(byId[nd.r], prefix + '1');
+  }
+  for (i = 0; i < roots.length; i++) { walk(roots[i], ''); }
+  return codes;
+}
+
+/* ===== 带仪器的 HUFFMAN ===== */
+function runHuffman() {
+  var n = chars.length;
+  var i;
+
+  snap({
+    line: 'h1', tag: 'init', desc: 'n = |C| = ' + n + '：本次编码的字符集共有 ' + n + ' 个字符，频率分别为 ' +
+      chars.map(function (c) { return c.ch + ':' + c.f; }).join('、') + '。'
+  });
+
+  snap({
+    line: 'h2', tag: 'init', desc: 'Q ← makeQueue()：建立一个<b>最小堆</b>（按频率 key 排序的优先队列），此时为空。'
+  });
+
+  for (i = 0; i < n; i++) {
+    var nd = { id: nextId++, ch: chars[i].ch, f: chars[i].f, l: -1, r: -1 };
+    nodes.push(nd);
+    heapPush(nd.id);
+    snap({
+      line: 'h4', tag: 'init', fresh: nd.id,
+      desc: 'Q.insert((C[' + (i + 1) + '], 0))：把字符 ' + chars[i].ch + '（频率 ' + chars[i].f +
+        '）作为叶子放进堆里。堆中现在有 ' + heapArr.length + ' 个节点。'
+    });
+  }
+
+  while (heapArr.length > 1) {
+    snap({
+      line: 'h5', tag: 'compare',
+      desc: 'while Q.getSize() > 1：堆里还有 ' + heapArr.length + ' 个节点（> 1），需要合并。'
+    });
+
+    var x = heapPop();
+    snap({
+      line: 'h6', tag: 'pick', x: x,
+      desc: 'x = Q.extractMin()：取出堆中频率最小的节点（频率 ' + nodeById(x).f + '）。堆中还剩 ' +
+        heapArr.length + ' 个节点。'
+    });
+
+    var y = heapPop();
+    snap({
+      line: 'h7', tag: 'pick', x: x, y: y,
+      desc: 'y = Q.extractMin()：取出第二小的节点（频率 ' + nodeById(y).f + '）。堆中还剩 ' +
+        heapArr.length + ' 个节点。'
+    });
+
+    var parent = { id: nextId++, ch: null, f: nodeById(x).f + nodeById(y).f, l: x, r: y };
+    nodes.push(parent);
+    mergeCnt++;
+    snap({
+      line: 'h8', tag: 'place', x: x, y: y, fresh: parent.id,
+      desc: 'node ← Node(' + nodeById(x).f + ' + ' + nodeById(y).f + ', x, y) = 频率 ' + parent.f +
+        ' 的新节点，x 作左孩子（码 0），y 作右孩子（码 1）。'
+    });
+
+    heapPush(parent.id);
+    snap({
+      line: 'h9', tag: 'inc', x: x, y: y, fresh: parent.id,
+      desc: 'Q.insert((node, 0))：把新节点放回堆里。堆中现在有 ' + heapArr.length + ' 个节点。'
+    });
+  }
+
+  snap({
+    line: 'h10', tag: 'return', pop: heapArr[0],
+    desc: 'return Q.extractMin()：堆里只剩一个节点（频率 ' + nodeById(heapArr[0]).f +
+      '），它就是整棵哈夫曼树的根。共做了 ' + mergeCnt + ' 次合并。'
+  });
+}
+
+/* ===== 构造全部步骤 ===== */
+function buildSteps() {
+  steps = [];
+  nodes = [];
+  heapArr = [];
+  nextId = 0;
+  mergeCnt = 0;
+  runHuffman();
+}
+
+/* ===== 树的布局：叶子按中序排 x，内部节点取两子树中点 ===== */
+function layoutTree(nodeList) {
+  var byId = {}, i;
+  for (i = 0; i < nodeList.length; i++) { byId[nodeList[i].id] = nodeList[i]; }
+  var isChild = {};
+  for (i = 0; i < nodeList.length; i++) {
+    if (nodeList[i].l >= 0) { isChild[nodeList[i].l] = true; }
+    if (nodeList[i].r >= 0) { isChild[nodeList[i].r] = true; }
+  }
+  var roots = [];
+  for (i = 0; i < nodeList.length; i++) { if (!isChild[nodeList[i].id]) { roots.push(nodeList[i]); } }
+
+  /* 尚未合并成树时，多棵子树各自成"森林"，按根的顺序并排排开 */
+  roots.sort(function (a, b) {
+    var ai = (a.ch === null || a.ch === undefined) ? 0 : 1;
+    var bi = (b.ch === null || b.ch === undefined) ? 0 : 1;
+    if (ai !== bi) { return ai - bi; }
+    return a.id - b.id;
+  });
+
+  var xs = {}, depth = {}, leafC = 0, maxDepth = 0;
+
+  /* 递归放置：叶子按中序依次拿到 x（叶子序号），内部节点取两子树中点 */
+  function place(nd, d) {
+    if (!nd) { return; }
+    depth[nd.id] = d;
+    if (d > maxDepth) { maxDepth = d; }
+    if (nd.l < 0 && nd.r < 0) { xs[nd.id] = leafC++; return; }
+    place(byId[nd.l], d + 1);
+    place(byId[nd.r], d + 1);
+    var lx = xs[byId[nd.l].id], rx = xs[byId[nd.r].id];
+    if (lx === undefined) { lx = leafC; }
+    if (rx === undefined) { rx = leafC; }
+    xs[nd.id] = (lx + rx) / 2;
+  }
+  for (i = 0; i < roots.length; i++) { place(roots[i], 0); }
+
+  return { xs: xs, depth: depth, leafC: leafC, maxDepth: maxDepth, byId: byId, root: roots[0] || null };
+}
+
+/* ===== 渲染：哈夫曼树 ===== */
+function renderTree(st) {
+  var lay = layoutTree(st.nodes);
+  var GAP = 96, LEVEL = 66, PADX = 46, PADY = 44;
+  var leaves = Math.max(1, lay.leafC);
+  var w = leaves * GAP + PADX * 2;
+  var h = (lay.maxDepth + 1) * LEVEL + PADY * 2;
+
+  var box = $('tree');
+  box.style.height = h + 'px';
+  $('tedges').style.width = w + 'px';
+  $('tedges').style.height = h + 'px';
+  $('tnodes').style.width = w + 'px';
+  $('tnodes').style.height = h + 'px';
+
+  /* 节点位置 */
+  var pos = {}, i;
+  for (i = 0; i < st.nodes.length; i++) {
+    var nd = st.nodes[i];
+    var x = lay.xs[nd.id];
+    var d = lay.depth[nd.id];
+    if (x === undefined) { x = 0; }
+    if (d === undefined) { d = 0; }
+    pos[nd.id] = { x: PADX + x * GAP, y: PADY + d * LEVEL };
+  }
+
+  /* --- 边 --- */
+  var sigEdges = '';
+  for (i = 0; i < st.nodes.length; i++) {
+    sigEdges += st.nodes[i].id + ':' + st.nodes[i].l + ',' + st.nodes[i].r + ';';
+  }
+  if (sigEdges !== lastTreeSig) {
+    $('tedges').innerHTML = '';
+    $('tnodes').innerHTML = '';
+    tnodeEls = [];
+    tedgeEls = [];
+    tbitEls = [];
+    lastTreeSig = sigEdges;
+
+    for (i = 0; i < st.nodes.length; i++) {
+      var n2 = st.nodes[i];
+      var el = document.createElement('div');
+      el.className = 'tnode';
+      var nc = document.createElement('span');
+      nc.className = 'nc';
+      nc.textContent = (n2.ch !== null && n2.ch !== undefined) ? n2.ch : String(n2.f);
+      var nf = document.createElement('span');
+      nf.className = 'nf';
+      nf.textContent = (n2.ch !== null && n2.ch !== undefined) ? ('频率 ' + n2.f) : ('合并 ' + n2.f);
+      el.appendChild(nc);
+      el.appendChild(nf);
+      $('tnodes').appendChild(el);
+      tnodeEls.push({ id: n2.id, el: el, nc: nc, nf: nf });
+    }
+
+    for (i = 0; i < st.nodes.length; i++) {
+      var p = st.nodes[i];
+      var kids = [];
+      if (p.l >= 0) { kids.push({ id: p.l, bit: '0' }); }
+      if (p.r >= 0) { kids.push({ id: p.r, bit: '1' }); }
+      for (var k = 0; k < kids.length; k++) {
+        var cp = pos[p.id], ccp = pos[kids[k].id];
+        if (!cp || !ccp) { continue; }
+        var dx = ccp.x - cp.x, dy = ccp.y - cp.y;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+
+        var line = document.createElement('div');
+        line.className = 'tedge';
+        line.style.left = cp.x + 'px';
+        line.style.top = (cp.y - 1) + 'px';
+        line.style.width = len + 'px';
+        line.style.transform = 'rotate(' + ang.toFixed(2) + 'deg)';
+        $('tedges').appendChild(line);
+
+        var bit = document.createElement('div');
+        bit.className = 'tbit b' + kids[k].bit;
+        bit.style.left = (cp.x + dx * 0.36 - 9) + 'px';
+        bit.style.top = (cp.y + dy * 0.36 - 9) + 'px';
+        bit.textContent = kids[k].bit;
+        $('tedges').appendChild(bit);
+
+        tedgeEls.push({ parent: p.id, child: kids[k].id, bit: kids[k].bit, line: line, bitEl: bit });
+        tbitEls.push(bit);
+      }
+    }
+  }
+
+  /* --- 更新节点位置与状态 --- */
+  for (i = 0; i < tnodeEls.length; i++) {
+    var rec = tnodeEls[i];
+    var p2 = pos[rec.id];
+    if (!p2) { continue; }
+    rec.el.style.left = p2.x + 'px';
+    rec.el.style.top = p2.y + 'px';
+    var cls = 'tnode';
+    var nd2 = null;
+    for (var z = 0; z < st.nodes.length; z++) { if (st.nodes[z].id === rec.id) { nd2 = st.nodes[z]; break; } }
+    if (nd2 && (nd2.ch === null || nd2.ch === undefined)) { cls += ' leaf'; }
+    if (st.x !== null && rec.id === st.x) { cls += ' nx'; }
+    if (st.y !== null && rec.id === st.y) { cls += ' ny'; }
+    if (st.fresh !== null && rec.id === st.fresh) { cls += ' nnew'; }
+    if (st.pop !== null && rec.id === st.pop) { cls += ' nroot'; }
+    rec.el.className = cls;
+  }
+
+  /* --- 更新边颜色 --- */
+  for (i = 0; i < tedgeEls.length; i++) {
+    var e = tedgeEls[i];
+    var c = 'tedge';
+    if (st.fresh !== null && e.parent === st.fresh) { c += ' te-new'; }
+    if (st.x !== null && e.child === st.x) { c += ' te-x'; }
+    if (st.y !== null && e.child === st.y) { c += ' te-y'; }
+    e.line.className = c;
+  }
+
+  $('treeEmpty').style.display = st.nodes.length ? 'none' : 'block';
+  $('treeInfo').textContent = '叶子 ' + leaves + ' 个 · 树高 ' + (lay.maxDepth + 1) + ' 层 · 左 0 右 1';
+}
+
+/* ===== 渲染：最小堆面板 ===== */
+function renderHeap(st) {
+  var sorted = st.heap.slice().sort(function (a, b) {
+    var na = snapNode(st, a), nb = snapNode(st, b);
+    if (!na || !nb) { return 0; }
+    if (na.f !== nb.f) { return na.f - nb.f; }
+    return a - b;
+  });
+  var html = '', i;
+  if (!sorted.length) {
+    html = '<span class="hempty">（空）</span>';
+  } else {
+    for (i = 0; i < sorted.length; i++) {
+      var nd = snapNode(st, sorted[i]);
+      if (!nd) { continue; }
+      var cls = 'hitem';
+      if (sorted[i] === st.x) { cls += ' hx'; }
+      else if (sorted[i] === st.y) { cls += ' hy'; }
+      else if (sorted[i] === st.fresh) { cls += ' hnew'; }
+      else if (sorted[i] === st.pop) { cls += ' top'; }
+      var nm = (nd.ch !== null && nd.ch !== undefined) ? (nd.ch + '·' + nd.f) : ('(' + nd.f + ')');
+      html += '<span class="' + cls + '">' + esc(nm) + '</span>';
+      if (i < sorted.length - 1) { html += '<span class="harrow">→</span>'; }
+    }
+  }
+  $('heaprow').innerHTML = html;
+  $('heapnote').innerHTML = '堆中 ' + sorted.length + ' 个节点，按频率升序排列（左端最小）。' +
+    '<br>本轮取出的 x / y 与刚插入的新节点会分别用<b style="color:#ffd76a">金色</b>、' +
+    '<b style="color:#7defd6">青色</b>、<b style="color:#ddd0ff">紫色</b>标出。';
+}
+
+/* ===== 渲染：码表 ===== */
+function renderCodes(st) {
+  var codes = computeCodes(st.nodes);
+  var html = '', i;
+  var maxLen = 1;
+  for (i = 0; i < chars.length; i++) {
+    var info = codes[chars[i].ch];
+    var len = info ? info.len : 0;
+    if (len > maxLen) { maxLen = len; }
+    var code = info ? info.code : '';
+    var shown = (code === '') ? '·' : code;
+    html += '<tr><td>' + esc(chars[i].ch) + '</td><td>' + chars[i].f + '</td>' +
+      '<td class="code">' + esc(shown) + '</td>' +
+      '<td>' + (info ? len : '—') + '</td>' +
+      '<td><span class="lenbar"><i style="width:' + (len / maxLen * 100) + '%"></i></span></td></tr>';
+  }
+  $('codeBody').innerHTML = html;
+  $('codeInfo').textContent = '码字随合并逐级加长 · 长度条以当前最大码长为满格';
+}
+
+/* ===== 渲染：性质面板 ===== */
+function renderProps(st) {
+  var codes = computeCodes(st.nodes);
+  var total = 0, i;
+  for (i = 0; i < chars.length; i++) { total += chars[i].f; }
+  var k = chars.length;
+
+  var L = 0, totalBits = 0, maxLen = 0, counted = 0;
+  for (i = 0; i < k; i++) {
+    var info = codes[chars[i].ch];
+    if (!info) { continue; }
+    counted++;
+    totalBits += chars[i].f * info.len;
+    if (info.len > maxLen) { maxLen = info.len; }
+    if (total > 0) { L += (chars[i].f / total) * info.len; }
+  }
+
+  var H = 0;
+  for (i = 0; i < k; i++) {
+    var p = chars[i].f / total;
+    if (p > 0) { H -= p * Math.log(p) / Math.log(2); }
+  }
+
+  $('pK').innerHTML = '<b>' + k + '</b> 个字符';
+  $('pMax').innerHTML = '当前最大码长 <b>' + maxLen + '</b>';
+  $('pBound').innerHTML = (maxLen <= k - 1)
+    ? '<span class="ok">满足 l<sub>i</sub> ≤ k − 1 = ' + (k - 1) + ' ✔</span>'
+    : '<span style="color:#fb7185">超出 k − 1（树还没建完）</span>';
+  $('pL').innerHTML = 'L = <b>' + (L ? L.toFixed(4) : '0.0000') + '</b> 比特/符号';
+  $('pH').innerHTML = 'H(X) = <b>' + H.toFixed(4) + '</b> 比特/符号';
+  var gap = L - H;
+  $('pGap').innerHTML = (counted === 0)
+    ? '—'
+    : '<b>' + (gap >= 0 ? gap.toFixed(4) : '−' + (-gap).toFixed(4)) + '</b> 比特　' +
+      (gap >= 0 ? '（L ≥ H(X)，哈夫曼码逼近熵）' : '（树尚未建完，L 暂小于 H）');
+  $('pTotal').innerHTML = 'Σ f·l = <b>' + totalBits + '</b> 比特（编码 ' + chars.length + ' 个符号所需总长）';
+
+  $('propNote').innerHTML =
+    '哈夫曼码满足 <b>H(X) ≤ L &lt; H(X) + 1</b>：平均码长不会比熵高出 1 比特以上。' +
+    '<br>当前 L 与 H(X) 的差距 <b>' + (gap >= 0 ? gap.toFixed(4) : '—') + '</b> 比特，' +
+    '差距越小说明编码越接近理论极限。';
+}
+
+/* ===== 渲染：伪代码（支持多行高亮） ===== */
+function renderCode(line) {
+  var active = {};
+  var i;
+  if (Array.isArray(line)) {
+    for (i = 0; i < line.length; i++) { active[line[i]] = true; }
+  } else if (line !== null && line !== undefined && line !== '') {
+    active[line] = true;
+  }
+  var lines = document.querySelectorAll('.ln');
+  for (i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', !!active[lines[i].getAttribute('data-line')]);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', Object.keys(active).length > 0 && !has);
+  }
+}
+
+/* ===== 渲染：状态条 ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + esc(value) + '</b></span>';
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  var nx = snapNode(st, st.x);
+  if (st.x !== null && nx) {
+    chips.push(pill('cx', 'x', (nx.ch !== null && nx.ch !== undefined) ? (nx.ch + '·' + nx.f) : nx.f));
+  }
+  var ny = snapNode(st, st.y);
+  if (st.y !== null && ny) {
+    chips.push(pill('ci', 'y', (ny.ch !== null && ny.ch !== undefined) ? (ny.ch + '·' + ny.f) : ny.f));
+  }
+  var nf2 = snapNode(st, st.fresh);
+  if (st.fresh !== null && nf2) {
+    chips.push(pill('', '新节点', nf2.f));
+  }
+  chips.push('<span class="chip">堆大小 <b>' + st.heap.length + '</b></span>');
+  chips.push('<span class="chip">已合并 <b>' + st.merges + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 渲染：合并历史 ===== */
+function renderHistory(st) {
+  var el = $('mergeHist');
+  var merges = st.nodes.filter(function (nd) { return nd.ch === null || nd.ch === undefined; });
+  merges.sort(function (a, b) { return a.id - b.id; });
+  if (!merges.length) {
+    el.innerHTML = '<span class="arrow">（还没有发生过合并）</span>';
+    return;
+  }
+  var html = '', i;
+  for (i = 0; i < merges.length; i++) {
+    var m = merges[i];
+    var l = null, r = null, k;
+    for (k = 0; k < st.nodes.length; k++) {
+      if (st.nodes[k].id === m.l) { l = st.nodes[k]; }
+      if (st.nodes[k].id === m.r) { r = st.nodes[k]; }
+    }
+    var nm = function (nd) {
+      if (!nd) { return '?'; }
+      return (nd.ch !== null && nd.ch !== undefined) ? (nd.ch + '(' + nd.f + ')') : ('(' + nd.f + ')');
+    };
+    html += '<span class="fr' + (i === merges.length - 1 ? ' top' : '') + '">' +
+      esc(nm(l)) + ' + ' + esc(nm(r)) + ' → ' + m.f + '</span>';
+    if (i < merges.length - 1) { html += '<span class="arrow">→</span>'; }
+  }
+  el.innerHTML = html;
+}
+
+/* ===== 主渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderTree(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHeap(st);
+  renderCodes(st);
+  renderProps(st);
+  renderHistory(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据集 ===== */
+var PRESETS = {
+  balanced: [
+    { ch: 'a', f: 5 }, { ch: 'b', f: 9 }, { ch: 'c', f: 12 },
+    { ch: 'd', f: 13 }, { ch: 'e', f: 16 }, { ch: 'f', f: 45 }
+  ],
+  skew: [
+    { ch: 'a', f: 40 }, { ch: 'b', f: 12 }, { ch: 'c', f: 8 },
+    { ch: 'd', f: 5 }, { ch: 'e', f: 3 }
+  ],
+  uniform: [
+    { ch: 'a', f: 10 }, { ch: 'b', f: 10 }, { ch: 'c', f: 10 }, { ch: 'd', f: 10 }
+  ],
+  seven: [
+    { ch: 'a', f: 3 }, { ch: 'b', f: 5 }, { ch: 'c', f: 7 }, { ch: 'd', f: 11 },
+    { ch: 'e', f: 13 }, { ch: 'f', f: 17 }, { ch: 'g', f: 19 }
+  ],
+  single: [
+    { ch: 'a', f: 100 }
+  ]
+};
+
+function parseCustom(raw) {
+  var toks = raw.trim().split(/[\s,]+/).filter(function (t) { return t.length > 0; });
+  if (toks.length < 3 || toks.length > 7) { return null; }
+  var out = [], seen = {}, i;
+  for (i = 0; i < toks.length; i++) {
+    var p = toks[i].split(':');
+    if (p.length !== 2) { return null; }
+    var ch = p[0], f = parseInt(p[1], 10);
+    if (!ch.length || !isFinite(f) || f < 1 || f > 99) { return null; }
+    if (seen[ch]) { return null; }
+    seen[ch] = true;
+    out.push({ ch: ch, f: f });
+  }
+  return out;
+}
+
+function applyDataset(list) {
+  pause();
+  chars = list.slice();
+  lastTreeSig = '@@reset@@';
+  buildSteps();
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', function () {
+    var key = $('presetSel').value;
+    applyDataset(PRESETS[key] || PRESETS.balanced);
+  });
+
+  $('btnApply').addEventListener('click', function () {
+    var list = parseCustom($('customInput').value || '');
+    if (!list) {
+      $('desc').textContent = '自定义输入无效：需要 3–7 组「字符:频率」，空格分隔，频率为 1–99 的整数，字符不能重复。';
+      $('desc').className = 'desc t-skip';
+      return;
+    }
+    applyDataset(list);
+  });
+
+  $('customInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('presetSel').addEventListener('change', function () {
+    var key = $('presetSel').value;
+    applyDataset(PRESETS[key] || PRESETS.balanced);
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applyDataset(PRESETS.balanced);
+});
+
+/* ===== 对外测试接口 ===== */
+var HUFFMAN_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.HUFFMAN_API = HUFFMAN_API; }
+</script>
+</body>
+</html>

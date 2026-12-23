@@ -1,0 +1,1507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra 单源最短路 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* ---------- 图画布 ---------- */
+  .graph{
+    position:relative;width:100%;overflow:auto;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .gcanvas{position:relative;width:720px;height:430px}
+  .gcanvas .edges,.gcanvas .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .gcanvas .nodes{z-index:3}
+
+  .edge{
+    position:absolute;height:2px;background:#24354f;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,box-shadow .2s;
+  }
+  .ah{
+    position:absolute;width:0;height:0;z-index:1;pointer-events:none;
+    border-left:10px solid #24354f;border-top:6px solid transparent;border-bottom:6px solid transparent;
+    transform-origin:100% 50%;transition:border-left-color .2s;
+  }
+  .edge.e-tree{background-color:#2dd4bf;box-shadow:0 0 9px rgba(45,212,191,.55)}
+  .ah.e-tree{border-left-color:#2dd4bf}
+  .edge.e-path{background-color:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,.65)}
+  .ah.e-path{border-left-color:#38bdf8}
+  .edge.e-relax{background-color:#fbbf24;box-shadow:0 0 11px rgba(251,191,36,.75);height:3px}
+  .ah.e-relax{border-left-color:#fbbf24}
+  .edge.e-exam{background-color:#5d7699}
+  .ah.e-exam{border-left-color:#5d7699}
+  .edge.e-skip{background-color:#2c3a52}
+  .ah.e-skip{border-left-color:#2c3a52}
+
+  .ew{
+    position:absolute;z-index:2;pointer-events:none;
+    transform:translate(-50%,-50%);
+    font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;line-height:1;
+    padding:3px 5px;border-radius:6px;
+    background:#0c1626;border:1px solid #24354f;color:#9fb6d4;
+    transition:background .2s,color .2s,border-color .2s;
+  }
+  .ew.w-tree{background:#0d2a26;border-color:#1d5f57;color:#63dcc2}
+  .ew.w-path{background:#0d2a3d;border-color:#1e6a86;color:#8fdcff}
+  .ew.w-relax{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .ew.w-exam{border-color:#4a6284;color:#cfe0f5}
+
+  .vtx{position:absolute;width:58px;transform:translate(-50%,-23px);z-index:3;pointer-events:none;text-align:center}
+  .vcircle{
+    position:relative;width:46px;height:46px;margin:0 auto;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:15px;font-weight:700;
+    border:2px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    transition:background .22s,border-color .22s,box-shadow .22s,color .22s;
+  }
+  .vbadge{
+    margin-top:4px;font-family:ui-monospace,monospace;font-size:10.5px;
+    color:#8ea6c5;white-space:nowrap;
+  }
+  .vsrc,.vflag{display:none}
+  .vsrc{
+    position:absolute;left:-7px;top:-7px;font-size:9px;font-weight:700;
+    padding:1px 4px;border-radius:6px;background:#13485c;border:1px solid #1e6a86;color:#c8f0ff;
+  }
+  .vflag{
+    position:absolute;right:-6px;top:-6px;font-size:9px;font-weight:800;
+    width:16px;height:16px;line-height:14px;border-radius:50%;
+    background:#1d5741;border:1px solid #2f7f5f;color:#9ff0d2;
+  }
+  .v-src .vsrc{display:block}
+  .v-settled .vflag{display:block}
+
+  .v-tent{background:linear-gradient(180deg,#41566f,#33445c);border-color:#2b3d5c;color:#d3e2f5}
+  .v-settled{background:linear-gradient(180deg,#359470,#1d5741);border-color:#2f7f5f;color:#c6f3e2}
+  .v-pick{background:linear-gradient(180deg,#ffd76a,#f0a91c);border-color:#ffe08f;color:#402700;box-shadow:0 0 0 3px rgba(251,191,36,.35)}
+  .v-cur{box-shadow:0 0 0 3px rgba(251,191,36,.45);border-color:#fbbf24}
+  .v-relax{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.55)}
+  .v-cand{border-color:#7f9dc4;box-shadow:0 0 0 2px rgba(127,157,196,.45)}
+  .v-inf .vbadge{color:#5f7699}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pick{border-left-color:var(--pivot)}
+  .desc.t-place{border-left-color:var(--leftc)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-relax{border-left-color:var(--pivot)}
+  .desc.t-skip{border-left-color:#51698c}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-path{border-left-color:var(--accent)}
+  .desc.t-init{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 子面板 ---------- */
+  .panelrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+  .sp{border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:9px 11px}
+  .sp-title{
+    font-size:11.5px;color:#7e94b4;margin-bottom:7px;letter-spacing:.3px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  }
+  .sp-title em{font-style:normal;color:#5f7799;font-size:10.5px}
+
+  .dtab{display:flex;flex-direction:column;gap:3px}
+  .dhead,.drow{display:grid;grid-template-columns:30px 1fr 34px 46px;gap:6px;align-items:center;
+    font-family:ui-monospace,monospace;font-size:11px}
+  .dhead{color:#5f7799;font-size:10px;padding-bottom:2px;border-bottom:1px dashed #1c2a41}
+  .drow{color:#a9c0dd}
+  .drow .dv{color:#e3ecfa;font-weight:700}
+  .drow .dd{color:#ffd76a;text-align:right}
+  .drow .dp{color:#8fdcff;text-align:right}
+  .drow .ds{color:#5f7799;font-size:10px;text-align:right}
+  .drow.in{background:rgba(45,212,191,.08);border-radius:6px;padding:2px 4px;margin:0 -4px}
+  .drow.in .ds{color:#63dcc2}
+  .drow.un .dd{color:#5f7699}
+  .drow.tgt{outline:1px solid rgba(251,191,36,.55);border-radius:6px;padding:2px 4px;margin:0 -4px}
+
+  .heaprow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:26px}
+  .hitem{
+    font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;
+    background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+  }
+  .hitem.top{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .harrow{color:#43587a;font-size:11px}
+  .hempty{font-size:11.5px;color:#51698c}
+  .heapnote{font-size:11px;color:#6b82a3;line-height:1.6;margin-top:7px;padding-top:6px;border-top:1px dashed #1c2a41}
+
+  /* ---------- 前驱树 ---------- */
+  .treepanel{margin-top:12px;border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:9px 11px}
+  .tree{
+    position:relative;width:100%;overflow-x:auto;overflow-y:hidden;
+    border:1px solid #14203a;border-radius:10px;
+    background:radial-gradient(520px 220px at 50% 0%,#0e1a2d 0%,#0a1220 74%,#080e19 100%);
+  }
+  .tree .edges,.tree .nodes{position:absolute;left:0;top:0}
+  .tree .nodes{z-index:2}
+  .tedge{position:absolute;height:2px;background:#24354f;border-radius:2px;transform-origin:0 50%;z-index:1;pointer-events:none}
+  .tedge.te-on{background:#2dd4bf;box-shadow:0 0 8px rgba(45,212,191,.5)}
+  .tnode{
+    position:absolute;width:26px;height:26px;border-radius:50%;transform:translate(-50%,-50%);
+    display:flex;align-items:center;justify-content:center;z-index:2;
+    font-family:ui-monospace,monospace;font-size:11.5px;font-weight:700;
+    border:1px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+  }
+  .tnode.t-on{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#7defd6}
+  .tnode.t-src{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#ffe08f}
+  .tree-empty{position:absolute;left:0;right:0;top:42%;text-align:center;font-size:12.5px;color:#51698c;z-index:0}
+
+  /* ---------- 教学要点 ---------- */
+  .notes{
+    margin-top:14px;border:1px solid #17243c;border-radius:12px;background:linear-gradient(180deg,#101a2b,#0c1424);
+    padding:13px 15px;
+  }
+  .notes h2{margin:0 0 9px;font-size:14px;color:#c8dcf5;letter-spacing:.3px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{font-size:12.5px;color:#93a9c8;line-height:1.85;margin-bottom:3px}
+  .notes li b{color:#dbe8fb}
+  .notes li code{
+    font-family:ui-monospace,monospace;font-size:11.5px;color:#8fdcff;
+    background:#0e1c30;border:1px solid #1d2c44;border-radius:5px;padding:1px 5px;
+  }
+  .notes .warn{
+    margin-top:10px;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.7;
+    background:rgba(251,191,36,.07);border:1px solid #6b5113;color:#ffd76a;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panelrow{grid-template-columns:1fr}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Dijkstra 单源最短路 · <em>分步可视化</em></h1>
+    <p class="sub">
+      《算法导论》第 24 章 · <b>单源最短路</b> · 贪心 + 松弛
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a>（本目录暂无最短路专篇；本页按 CLRS 第 3 版 §24.3 自制，属讲义 L17 Shortest-Paths-I）
+    <br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">图类型</span>
+    <select id="typeSel">
+      <option value="undirected" selected>无向图</option>
+      <option value="directed">有向图</option>
+    </select>
+    <span class="lbl">顶点数</span>
+    <select id="nSel">
+      <option value="5">5</option>
+      <option value="6">6</option>
+      <option value="7" selected>7</option>
+      <option value="8">8</option>
+      <option value="9">9</option>
+      <option value="10">10</option>
+      <option value="12">12</option>
+    </select>
+    <span class="lbl">边密度</span>
+    <select id="denSel">
+      <option value="sparse">稀疏</option>
+      <option value="medium" selected>中等</option>
+      <option value="dense">稠密</option>
+    </select>
+    <span class="lbl">源点 s</span>
+    <select id="srcSel"></select>
+    <span class="lbl">目标点</span>
+    <select id="tgtSel"></select>
+    <span class="lbl">版本</span>
+    <select id="verSel">
+      <option value="heap" selected>堆版（优先队列）</option>
+      <option value="naive">朴素版（线性扫描）</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="dj">
+        <div class="fn">DIJKSTRA(G, w, s)</div>
+        <div class="ln" data-line="dj1"><span class="no">1</span><span>for each vertex v ∈ V(G)</span></div>
+        <div class="ln" data-line="dj2"><span class="no">2</span><span>    d[v] = ∞</span></div>
+        <div class="ln" data-line="dj3"><span class="no">3</span><span>    π[v] = NIL</span></div>
+        <div class="ln" data-line="dj4"><span class="no">4</span><span>d[s] = 0</span></div>
+        <div class="ln" data-line="dj5"><span class="no">5</span><span>Q = Make-Heap(V(G))</span></div>
+        <div class="ln" data-line="dj6"><span class="no">6</span><span>while Q ≠ ∅</span></div>
+        <div class="ln" data-line="dj7"><span class="no">7</span><span>    u = MIN-EXTRACT-MIN(Q)</span></div>
+        <div class="ln" data-line="dj8"><span class="no">8</span><span>    S = S ∪ {u}</span></div>
+        <div class="ln" data-line="dj9"><span class="no">9</span><span>    for each vertex v ∈ Adj[u]</span></div>
+        <div class="ln" data-line="dj10"><span class="no">10</span><span>        RELAX(u, v)</span></div>
+      </div>
+
+      <div class="blk" data-blk="rl">
+        <div class="fn">RELAX(u, v)</div>
+        <div class="ln" data-line="rl0"><span class="no">1</span><span>if v ∈ S then return</span></div>
+        <div class="ln" data-line="rl1"><span class="no">2</span><span>w = w(u, v)</span></div>
+        <div class="ln" data-line="rl2"><span class="no">3</span><span>if d[u] + w &lt; d[v]</span></div>
+        <div class="ln" data-line="rl3"><span class="no">4</span><span>    d[v] = d[u] + w</span></div>
+        <div class="ln" data-line="rl4"><span class="no">5</span><span>    π[v] = u</span></div>
+      </div>
+
+      <div class="blk" data-blk="mm">
+        <div class="fn">MIN-EXTRACT-MIN(Q) <span>← 堆版</span></div>
+        <div class="ln" data-line="mm1"><span class="no">1</span><span>u = Q[1]  <span style="color:#5f7799">// 堆顶</span></span></div>
+        <div class="ln" data-line="mm2"><span class="no">2</span><span>REMOVE-MIN(Q)  <span style="color:#5f7799">// SIFT-DOWN</span></span></div>
+        <div class="ln" data-line="mm3"><span class="no">3</span><span>return u</span></div>
+      </div>
+
+      <div class="blk" data-blk="dk">
+        <div class="fn">DECREASE-KEY(Q, v, key) <span>← 堆版专用</span></div>
+        <div class="ln" data-line="dk1"><span class="no">1</span><span>Q[POS[v]].key = key</span></div>
+        <div class="ln" data-line="dk2"><span class="no">2</span><span>SIFT-UP(Q, POS[v])</span></div>
+      </div>
+
+      <div class="blk" data-blk="nm">
+        <div class="fn">MIN-EXTRACT-MIN(Q) <span>← 朴素版（无优先队列）</span></div>
+        <div class="ln" data-line="nm1"><span class="no">1</span><span>best = NIL</span></div>
+        <div class="ln" data-line="nm2"><span class="no">2</span><span>for each vertex v ∈ V(G) \ S</span></div>
+        <div class="ln" data-line="nm3"><span class="no">3</span><span>    if best = NIL or d[v] &lt; d[best]</span></div>
+        <div class="ln" data-line="nm4"><span class="no">4</span><span>        best = v</span></div>
+        <div class="ln" data-line="nm5"><span class="no">5</span><span>return best</span></div>
+      </div>
+
+      <div class="code-note">
+        关键不变量：<br>
+        · d[v] 对 v ∈ S 是<b style="color:#63dcc2">已确定</b>的最短距离；<br>
+        · d[v] 对 v ∉ S 只是<b style="color:#ffd76a">暂定</b>上界，还可能被改小；<br>
+        · π[v] 记录当前最优路径上 v 的前驱，π 构成以 s 为根的树。<br>
+        前提：所有边权非负（w ≥ 0），否则贪心性质不成立。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graph">
+        <div class="gcanvas" id="gcanvas">
+          <div class="edges" id="edges"></div>
+          <div class="nodes" id="nodes"></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>S 内（d 已确定）</span>
+        <span class="lg"><i class="dot" style="background:#33445c"></i>S 外（d 暂定）</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>本轮选中 u</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>正在松弛的边</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>前驱树边</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>最短路径边</span>
+        <span class="lg"><i class="dot" style="background:#5d7699"></i>正在检查的边</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panelrow">
+        <div class="sp">
+          <div class="sp-title"><span>距离 / 前驱表</span><em>d[v] 与 π[v]</em></div>
+          <div class="dtab" id="dtab"></div>
+        </div>
+        <div class="sp">
+          <div class="sp-title"><span>优先队列 Q</span><em id="qmode">最小堆</em></div>
+          <div class="heaprow" id="heaprow"></div>
+          <div class="heapnote" id="heapnote"></div>
+        </div>
+      </div>
+
+      <div class="treepanel">
+        <div class="sp-title"><span>前驱树 π（根 = 源点 s）</span><em id="treeinfo"></em></div>
+        <div class="tree" id="tree">
+          <div class="edges" id="tedges"></div>
+          <div class="nodes" id="tnodes"></div>
+          <div class="tree-empty" id="treeEmpty">（尚未产生前驱关系）</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <h2>教学要点 · 为什么 Dijkstra 是对的</h2>
+    <ol>
+      <li><b>贪心性质（正确性的核心）</b>：每轮从 <code>V \ S</code> 中挑出 <code>d</code> 最小的顶点 <code>u</code>。由于边权非负（<code>w ≥ 0</code>），任何经过尚未确定顶点的绕路都不可能更短，所以 <code>d[u]</code> 此时已经等于真实最短距离，可以放心"定死"。</li>
+      <li><b>为什么需要集合 S</b>：<code>d[v]</code> 在 <code>v</code> 加入 <code>S</code> 之前只是<b>暂定值</b>（一个上界），之后还可能被松弛改小；加入 <code>S</code> 之后才是<b>已确定值</b>。图中用<b>绿色（S 内）</b>与<b>蓝灰色（S 外）</b>区分，这是初学者最容易混淆的地方。</li>
+      <li><b>松弛（RELAX）</b>：<code>d[u] + w(u,v) &lt; d[v]</code> 时更新 <code>d[v]</code> 并令 <code>π[v] = u</code>。注意 <code>v ∈ S</code> 时必须跳过——<code>d[v]</code> 已经是最短距离，再松弛只会破坏不变量。</li>
+      <li><b>前驱树 π 与最短路径</b>：算法结束后，把每个 <code>v ≠ s</code> 与 <code>π[v]</code> 连起来，得到一棵以 <code>s</code> 为根的树（<code>|V|</code> 个点、<code>|V|−1</code> 条边）。沿 <code>π</code> 回溯得到的路径就是最短路径，其长度恰好等于 <code>d[v]</code>。</li>
+      <li><b>复杂度</b>：带二叉堆优先队列为 <code>O((V+E)lg V)</code>；若不用堆、每轮线性扫描找最小值，则退化为 <code>O(V²)</code>。工具栏可切换两种版本，右侧"优先队列 Q"面板会实时对比两者的操作次数。</li>
+    </ol>
+    <div class="warn">
+      ⚠ 前提：<b>Dijkstra 要求所有边权非负</b>（本工具生成的边权范围是 1–9，恒为正）。若存在负权边，贪心性质失效，必须改用 Bellman-Ford（<code>O(VE)</code>）或 Johnson 算法。
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   Dijkstra 单源最短路 · 分步可视化
+   结构完全照搬《快速排序 · 分步可视化》母版：
+   先跑一遍"带仪器"的算法，把每一步做成不可变快照存进 steps[]，
+   再由 render(cur) 把快照画到 DOM，从而支持单步前进/后退/拖进度条/自动播放。
+   ========================================================================== */
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照（不可变） */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var graph = null;        /* { n, type, edges, adj, edgeMap, src, pos, W, H } */
+var version = 'heap';    /* 'heap' = 堆版；'naive' = 朴素版 */
+var targetMode = 'tree'; /* 'tree' = 整棵前驱树；否则为目标点下标 */
+var seed = 20240101;     /* 随机种子，改变即换图（可复现） */
+
+/* 生成步骤时使用的可变状态 */
+var dWork = [];          /* 暂定/已确定距离 */
+var piWork = [];         /* 前驱 */
+var sSet = new Set();    /* S 集合（已确定） */
+var heapArr = [];        /* 最小堆，元素形如 { v:顶点, key:d 值 } */
+var heapPos = [];        /* 顶点 -> 堆内下标 */
+var relaxCnt = 0;        /* 松弛成功次数 */
+var heapCmpCnt = 0;      /* 堆内 sift 比较次数 */
+var naiveCmpCnt = 0;     /* 朴素版线性扫描比较次数 */
+var round = 0;           /* 当前轮次 */
+
+var nodeEls = [];        /* 顶点 DOM 缓存 */
+var edgeEls = [];        /* 边 DOM 缓存（每条边：线 + 箭头 + 权值标签） */
+var tnodeEls = [];       /* 前驱树顶点 DOM 缓存 */
+var tedgeEls = [];       /* 前驱树边 DOM 缓存 */
+
+/* 顶点半径（像素），画边时要避开圆心 */
+var NODE_R = 23;
+
+/* ===== 小工具 ===== */
+function fmt(x) {
+  return (x === Infinity) ? '∞' : String(x);
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ===== 图的生成（固定坐标、可复现） ===== */
+function makeGraph(type, n, density, sd) {
+  var rnd = mulberry32(sd);
+  var edges = [];
+  var seen = {};
+
+  function key(u, v) {
+    if (type === 'directed') { return u + '>' + v; }
+    return Math.min(u, v) + '-' + Math.max(u, v);
+  }
+  function addEdge(u, v) {
+    if (u === v) { return false; }
+    var k = key(u, v);
+    if (seen[k]) { return false; }
+    seen[k] = true;
+    if (type === 'undirected' && u > v) { var t = u; u = v; v = t; }
+    edges.push({ u: u, v: v, w: 1 + Math.floor(rnd() * 9) });
+    return true;
+  }
+
+  var target;
+  if (type === 'directed') {
+    /* 有向图：先铺一条双向链，保证强连通（否则某些源点会到不了某些点） */
+    target = (density === 'sparse') ? 2 * n : (density === 'medium' ? 3 * n : 4 * n);
+    for (var i = 1; i < n; i++) { addEdge(i - 1, i); addEdge(i, i - 1); }
+  } else {
+    /* 无向图：先铺一棵随机生成树，保证连通 */
+    target = (density === 'sparse') ? (n + 1) : (density === 'medium') ? 2 * n : 3 * n;
+    for (var j = 1; j < n; j++) { addEdge(j, Math.floor(rnd() * j)); }
+  }
+
+  var guard = 0;
+  while (edges.length < target && guard < 6000) {
+    guard++;
+    var u = Math.floor(rnd() * n);
+    var v = Math.floor(rnd() * n);
+    if (u !== v) { addEdge(u, v); }
+  }
+
+  /* 邻接表 + 边索引表（回溯前驱路径时要用） */
+  var adj = [];
+  var edgeMap = {};
+  var i2;
+  for (i2 = 0; i2 < n; i2++) { adj.push([]); }
+  for (i2 = 0; i2 < edges.length; i2++) {
+    var e = edges[i2];
+    adj[e.u].push({ to: e.v, w: e.w, ei: i2 });
+    if (type === 'undirected') { adj[e.v].push({ to: e.u, w: e.w, ei: i2 }); }
+    edgeMap[e.u * 1000 + e.v] = i2;
+    if (type === 'undirected') { edgeMap[e.v * 1000 + e.u] = i2; }
+  }
+
+  /* 固定坐标：顶点按索引均匀排在圆上，完全可复现（不做 force-directed） */
+  var W = 720, H = 430;
+  var cx = W / 2, cy = H / 2;
+  var R = Math.min(W, H) / 2 - 62;
+  var pos = [];
+  for (i2 = 0; i2 < n; i2++) {
+    var a = -Math.PI / 2 + i2 * 2 * Math.PI / n;
+    pos.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+  }
+
+  return {
+    n: n, type: type, edges: edges, adj: adj, edgeMap: edgeMap,
+    src: 0, pos: pos, W: W, H: H
+  };
+}
+
+/* ===== 二叉最小堆（堆版优先队列，带仪器） ===== */
+function hLt(a, b) {
+  if (a.key !== b.key) { return a.key < b.key; }
+  return a.v < b.v;                       /* 键值相同时按顶点编号，保证可复现 */
+}
+function hSwap(i, j) {
+  var t = heapArr[i]; heapArr[i] = heapArr[j]; heapArr[j] = t;
+  heapPos[heapArr[i].v] = i; heapPos[heapArr[j].v] = j;
+}
+function hUp(i) {
+  while (i > 0) {
+    var p = (i - 1) >> 1;
+    heapCmpCnt++;
+    if (!hLt(heapArr[i], heapArr[p])) { break; }
+    hSwap(i, p); i = p;
+  }
+}
+function hDown(i) {
+  var n = heapArr.length;
+  while (true) {
+    var l = 2 * i + 1, r = l + 1, m = i;
+    if (l < n) { heapCmpCnt++; if (hLt(heapArr[l], heapArr[m])) { m = l; } }
+    if (r < n) { heapCmpCnt++; if (hLt(heapArr[r], heapArr[m])) { m = r; } }
+    if (m === i) { break; }
+    hSwap(i, m); i = m;
+  }
+  return i;
+}
+function hPush(v, key) {
+  heapArr.push({ v: v, key: key });
+  heapPos[v] = heapArr.length - 1;
+  hUp(heapArr.length - 1);
+}
+function hExtractMin() {
+  var top = heapArr[0];
+  var last = heapArr.pop();
+  heapPos[top.v] = -1;
+  if (heapArr.length) {
+    heapArr[0] = last; heapPos[last.v] = 0;
+    hDown(0);
+  }
+  return top;
+}
+function hDecrease(v, key) {
+  var i = heapPos[v];
+  if (i < 0) { return; }
+  heapArr[i].key = key;
+  hUp(i);
+}
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    d: dWork.slice(),                       /* 各点当前 d 值 */
+    pi: piWork.slice(),                     /* 各点当前前驱 */
+    S: Array.from(sSet),                    /* 已确定集合 */
+    heap: heapArr.map(function (x) { return x.v; }),
+    heapKeys: heapArr.map(function (x) { return x.key; }),
+    line: o.line || null,                   /* 高亮的伪代码行 */
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    relax: relaxCnt,
+    hcmp: heapCmpCnt,
+    ncmp: naiveCmpCnt,
+    round: o.round === undefined ? round : o.round,
+    u: o.u === undefined ? null : o.u,       /* 当前选中的点 */
+    v: o.v === undefined ? null : o.v,       /* 当前松弛的目标点 */
+    edge: o.edge === undefined ? null : o.edge,   /* 当前处理的边下标 */
+    edgeMode: o.edgeMode || null,           /* 'exam' | 'relax' | 'skip' */
+    candV: o.candV === undefined ? null : o.candV,
+    bestV: o.bestV === undefined ? null : o.bestV,
+    treeEdges: o.treeEdges || [],           /* 已确认属于前驱树的边 */
+    pathEdges: o.pathEdges || [],           /* 最短路径上的边 */
+    pathFocus: o.pathFocus === undefined ? -1 : o.pathFocus,
+    final: !!o.final
+  });
+}
+
+/* ===== 朴素版：线性扫描找最小 ===== */
+function naiveExtract() {
+  var n = graph.n;
+  var best = -1, bestKey = Infinity;
+  var vi;
+  for (vi = 0; vi < n; vi++) {
+    if (sSet.has(vi)) { continue; }
+    if (best === -1) {
+      best = vi; bestKey = dWork[vi];
+      snap({
+        line: 'nm2', tag: 'pick', u: vi, candV: vi, bestV: vi,
+        desc: '扫描候选：第一个候选 v = ' + (vi + 1) + '，d[v] = ' + fmt(dWork[vi]) + '，先把它当作当前最小值 best。'
+      });
+    } else {
+      naiveCmpCnt++;
+      var better = dWork[vi] < bestKey;
+      snap({
+        line: 'nm3', tag: 'compare', u: better ? vi : best, candV: vi, bestV: best,
+        desc: '比较候选 v = ' + (vi + 1) + '（d = ' + fmt(dWork[vi]) + '）与当前最小 best = ' + (best + 1) +
+          '（d = ' + fmt(bestKey) + '）：' + (better ? 'd[' + (vi + 1) + '] 更小 → best 改为 ' + (vi + 1)
+            : '不比 best 小 → best 保持 ' + (best + 1)) + '。'
+      });
+      if (better) {
+        snap({
+          line: 'nm4', tag: 'pick', u: vi, candV: vi, bestV: vi,
+          desc: '更新 best = ' + (vi + 1) + '（d = ' + fmt(dWork[vi]) + '）。'
+        });
+        best = vi; bestKey = dWork[vi];
+      }
+    }
+  }
+  snap({
+    line: 'nm5', tag: 'pick', u: best,
+    desc: '扫描完毕，MIN-EXTRACT-MIN 返回 ' + (best + 1) + '，d = ' + fmt(dWork[best]) + '。'
+  });
+  return best;
+}
+
+/* ===== 带仪器的 Dijkstra 主流程 ===== */
+function runDijkstra() {
+  var n = graph.n;
+  var s = graph.src;
+  var i;
+
+  /* 初始化 */
+  dWork = new Array(n);
+  piWork = new Array(n);
+  for (i = 0; i < n; i++) { dWork[i] = Infinity; piWork[i] = null; }
+  sSet = new Set();
+  heapArr = [];
+  heapPos = new Array(n);
+  for (i = 0; i < n; i++) { heapPos[i] = -1; }
+  relaxCnt = 0;
+  heapCmpCnt = 0;
+  round = 0;
+  /* 朴素版每轮要线性扫描 V\S，第 k 轮比较 (n-k-1) 次，合计 n(n-1)/2 */
+  naiveCmpCnt = (version === 'heap') ? (n * (n - 1) / 2) : 0;
+
+  snap({
+    line: 'dj1', tag: 'init',
+    desc: '初始化：对所有顶点 v 令 d[v] = ∞、π[v] = NIL。注意 d[v] = ∞ 只是"暂定值"，' +
+      '只有当 v 被加入集合 S 之后，d[v] 才是被确定下来的最短距离。'
+  });
+  snap({
+    line: 'dj2', tag: 'init',
+    desc: '逐个顶点置 d[v] = ∞：除源点外，现在所有顶点都"不可达"，它们的 d 都只是暂定值。'
+  });
+  snap({
+    line: 'dj3', tag: 'init',
+    desc: '逐个顶点置 π[v] = NIL：还没有任何前驱信息。等松弛发生时，π[v] 会被更新为让 d[v] 变小的那个邻居。'
+  });
+  dWork[s] = 0;                            /* 源点距离置 0 */
+  snap({
+    line: 'dj4', tag: 'init',
+    desc: '设置源点：d[' + (s + 1) + '] = 0（从自己到自己走 0 条边），其余顶点的 d 仍是 ∞。' +
+      '当前 S = ∅，Q = V(G)。'
+  });
+  for (i = 0; i < n; i++) { hPush(i, dWork[i]); }
+  snap({
+    line: 'dj5', tag: 'init',
+    desc: '把所有顶点连同它们的 d 值放进最小堆 Q（堆顶是 d 最小的那个，现在是 ' + (s + 1) + '）。' +
+      '当前 S = ∅，d 全为 ∞（源点除外）。'
+  });
+
+  /* 主循环 */
+  while (sSet.size < n) {
+    round++;
+    var u;
+
+    if (version === 'heap') {
+      if (!heapArr.length) { break; }
+      snap({
+        line: 'dj6', tag: 'init',
+        desc: '第 ' + round + ' 轮：Q 中还剩 ' + heapArr.length + ' 个顶点（尚未确定最短距离），继续。'
+      });
+      var topV = heapArr[0].v, topK = heapArr[0].key;
+      snap({
+        line: 'mm1', tag: 'pick', u: topV,
+        desc: 'MIN-EXTRACT-MIN（堆版）：堆顶是顶点 ' + (topV + 1) + '，键值 d = ' + fmt(topK) +
+          '。最小堆的堆顶一定是所有候选中 d 最小的那个。'
+      });
+      hExtractMin();
+      snap({
+        line: 'mm2', tag: 'pick', u: topV,
+        desc: '把堆顶移到末尾删除并沿路径向下调整（SIFT-DOWN），堆里还剩 ' + heapArr.length + ' 个元素。'
+      });
+      snap({
+        line: 'mm3', tag: 'pick', u: topV,
+        desc: 'MIN-EXTRACT-MIN 返回 u = ' + (topV + 1) + '（d = ' + fmt(dWork[topV]) + '）。'
+      });
+      u = topV;
+    } else {
+      snap({
+        line: 'nm1', tag: 'pick',
+        desc: '第 ' + round + ' 轮：MIN-EXTRACT-MIN（朴素版）——没有堆，只能线性扫描 S 外 ' +
+          (n - sSet.size) + ' 个顶点，找出 d 最小的那个。'
+      });
+      u = naiveExtract();
+      hExtractMin();               /* 静默维护堆，好统计堆版的操作次数 */
+    }
+
+    /* 贪心性质 + 把 u 加入 S */
+    snap({
+      line: 'dj7', tag: 'place', u: u,
+      desc: '贪心性质：u = ' + (u + 1) + ' 是 S 外 d 最小的顶点。因为所有边权非负（w ≥ 0），' +
+        '任何还绕经未确定顶点的路径都不可能更短（否则那个未确定顶点的 d 会更小，与 u 最小矛盾），' +
+        '所以 d[' + (u + 1) + '] = ' + fmt(dWork[u]) + ' 已经就是最终最短距离。'
+    });
+    sSet.add(u);
+    snap({
+      line: 'dj8', tag: 'place', u: u,
+      desc: 'u = ' + (u + 1) + ' 加入 S，d[' + (u + 1) + '] = ' + fmt(dWork[u]) + ' 正式确定（绿色）。' +
+        'S 中已有 ' + sSet.size + ' 个顶点，剩下 ' + (n - sSet.size) + ' 个仍在 S 外（d 只是暂定值）。'
+    });
+
+    /* 松弛 u 的所有邻边 */
+    var adjU = graph.adj[u];
+    snap({
+      line: 'dj9', tag: 'init', u: u,
+      desc: adjU.length
+        ? '现在遍历 u = ' + (u + 1) + ' 的所有邻边（共 ' + adjU.length + ' 条），逐条尝试 RELAX。'
+        : '顶点 ' + (u + 1) + ' 没有出边（' + (graph.type === 'directed' ? '有向图中它出度为 0' : '孤立点') +
+          '），跳过松弛。'
+    });
+    for (var ai = 0; ai < adjU.length; ai++) {
+      var e = adjU[ai];
+      var v = e.to, w = e.w;
+
+      /* v ∈ S：已确定，不能再改 */
+      if (sSet.has(v)) {
+        snap({
+          line: 'dj10', tag: 'compare', u: u, v: v, edge: e.ei, edgeMode: 'exam',
+          desc: 'RELAX(u, v) 被调用：u = ' + (u + 1) + '，v = ' + (v + 1) + '，w(' + (u + 1) + ',' + (v + 1) + ') = ' + w + '。'
+        });
+        snap({
+          line: 'rl0', tag: 'skip', u: u, v: v, edge: e.ei, edgeMode: 'skip',
+          desc: '但 v 已在 S 中，d[' + (v + 1) + '] 已经是最短距离；又因为 w ≥ 0，不可能出现更短的路径，直接 return。'
+        });
+        continue;
+      }
+
+      snap({
+        line: 'dj10', tag: 'compare', u: u, v: v, edge: e.ei, edgeMode: 'exam',
+        desc: 'RELAX(u, v) 被调用：u = ' + (u + 1) + '，v = ' + (v + 1) + '，w(' + (u + 1) + ',' + (v + 1) + ') = ' + w +
+          '。v 不在 S 中，d[v] 还是暂定值，可以尝试改小。'
+      });
+
+      snap({
+        line: 'rl1', tag: 'compare', u: u, v: v, edge: e.ei, edgeMode: 'exam',
+        desc: '取边权 w = ' + w + '，准备比较 d[u] + w 与 d[v]。'
+      });
+
+      var alt = dWork[u] + w;
+      var oldD = dWork[v];
+      var canRelax = (alt < oldD);
+      snap({
+        line: 'rl2', tag: 'compare', u: u, v: v, edge: e.ei, edgeMode: 'exam',
+        desc: '比较 d[u] + w(u,v) = ' + fmt(dWork[u]) + ' + ' + w + ' = ' + fmt(alt) +
+          ' 与 d[' + (v + 1) + '] = ' + fmt(oldD) + '。' +
+          (canRelax ? '前者更小 → 满足松弛条件。' : '前者不小于后者 → 不满足松弛条件。')
+      });
+
+      if (canRelax) {
+        dWork[v] = alt;
+        relaxCnt++;
+        /* 两种版本都维护堆，这样右侧面板里的"堆 sift 比较"始终可以拿来对比 */
+        hDecrease(v, alt);
+        snap({
+          line: 'rl3', tag: 'relax', u: u, v: v, edge: e.ei, edgeMode: 'relax',
+          desc: 'd[' + (v + 1) + '] = ' + fmt(oldD) + ' ＞ d[' + (u + 1) + '] + w(' + (u + 1) + ',' + (v + 1) +
+            ') = ' + fmt(dWork[u]) + ' + ' + w + ' = ' + fmt(alt) + '，所以松弛：d[' + (v + 1) + '] 改为 ' +
+            fmt(alt) + '（旧值 ' + fmt(oldD) + ' → 新值 ' + fmt(alt) + '）。'
+        });
+        piWork[v] = u;
+        snap({
+          line: 'rl4', tag: 'relax', u: u, v: v, edge: e.ei, edgeMode: 'relax',
+          desc: '前驱 π[' + (v + 1) + '] = ' + (u + 1) + '：记住“走到 ' + (v + 1) + ' 的这条最短路是从 ' +
+            (u + 1) + ' 过来的”。以后沿 π 回溯就能拼出完整的最短路径。'
+        });
+        if (version === 'heap') {
+          snap({
+            line: 'dk1', tag: 'relax', u: u, v: v, edge: e.ei, edgeMode: 'relax',
+            desc: 'DECREASE-KEY：把堆中顶点 ' + (v + 1) + ' 的键值从 ' + fmt(oldD) + ' 改为 ' + fmt(alt) + '。'
+          });
+          snap({
+            line: 'dk2', tag: 'relax', u: u, v: v, edge: e.ei, edgeMode: 'relax',
+            desc: 'SIFT-UP：键值变小了，它可能在堆里排得不够靠前，向上调整直到重新满足小根堆性质。'
+          });
+        }
+      } else {
+        snap({
+          line: 'rl2', tag: 'compare', u: u, v: v, edge: e.ei, edgeMode: 'exam',
+          desc: 'd[' + (v + 1) + '] = ' + fmt(oldD) + ' ≤ d[' + (u + 1) + '] + w(' + (u + 1) + ',' + (v + 1) +
+            ') = ' + fmt(dWork[u]) + ' + ' + w + ' = ' + fmt(alt) + '，不满足松弛条件（需要严格小于），' +
+            'd[' + (v + 1) + '] 保持 ' + fmt(oldD) + '，前驱不变。'
+        });
+      }
+    }
+  }
+
+  /* ===== 算法结束：整理前驱树 ===== */
+  var treeEdges = [];
+  for (i = 0; i < n; i++) {
+    if (i === s) { continue; }
+    if (piWork[i] === null || piWork[i] === undefined) { continue; }
+    var ei = graph.edgeMap[piWork[i] * 1000 + i];
+    if (ei !== undefined) { treeEdges.push(ei); }
+  }
+
+  snap({
+    line: null, tag: 'finish', final: true, treeEdges: treeEdges,
+    desc: '主循环结束：Q 为空，S = V(G)，全部 ' + n + ' 个顶点的最短距离都已确定。d[] 就是从 s 出发的最短距离数组。' +
+      '把每个 v ≠ s 与 π[v] 连起来，就得到一棵以 s 为根的前驱树（' + treeEdges.length + ' 条树边）。'
+  });
+
+  if (targetMode === 'tree') {
+    /* 逐条点亮前驱树边 */
+    for (i = 0; i < treeEdges.length; i++) {
+      var te = graph.edges[treeEdges[i]];
+      snap({
+        line: null, tag: 'place', final: true, treeEdges: treeEdges.slice(0, i + 1),
+        desc: '前驱树边：π[' + (te.v + 1) + '] = ' + (te.u + 1) + '，所以树上有边 (' + (te.u + 1) + ' → ' +
+          (te.v + 1) + ')，权重 ' + te.w + '。已点亮 ' + (i + 1) + ' / ' + treeEdges.length + ' 条树边。'
+      });
+    }
+    snap({
+      line: null, tag: 'finish', final: true, treeEdges: treeEdges,
+      desc: '前驱树完成：以 s = ' + (s + 1) + ' 为根，包含 ' + n + ' 个顶点、' + treeEdges.length +
+        ' 条边。树上从根到任意顶点 v 的唯一路径，就是 s 到 v 的最短路径，其长度恰好等于 d[v]。'
+    });
+  } else {
+    /* 沿前驱回溯出目标点的最短路径 */
+    var t = targetMode;
+    var path = [];
+    var x = t;
+    var guard = 0;
+    while (x !== null && x !== undefined && x !== s && guard++ < 1000) {
+      var par = piWork[x];
+      if (par === null || par === undefined) { break; }
+      var pe = graph.edgeMap[par * 1000 + x];
+      var pw = (pe === undefined) ? 0 : graph.edges[pe].w;
+      path.unshift({ from: par, to: x, w: pw, ei: pe });
+      x = par;
+    }
+
+    if (!path.length) {
+      snap({
+        line: null, tag: 'finish', final: true, treeEdges: treeEdges,
+        desc: '目标点 t = ' + (t + 1) + ' 的 d[t] = ' + fmt(dWork[t]) +
+          (dWork[t] === Infinity ? '，即从源点出发不可达（图中没有从 s 通向它的路径）。' :
+            '，它就是源点本身，路径长度为 0。')
+      });
+    } else {
+      var acc = 0;
+      var pe2;
+      for (var pi2 = 0; pi2 < path.length; pi2++) {
+        pe2 = path[pi2];
+        acc += pe2.w;
+        var cut = path.slice(0, pi2 + 1);
+        var eids = cut.map(function (p) { return p.ei; });
+        var names = [String(s + 1)];
+        for (var k2 = 0; k2 < cut.length; k2++) { names.push(String(cut[k2].to + 1)); }
+        snap({
+          line: null, tag: 'path', final: true, treeEdges: treeEdges,
+          pathEdges: eids, pathFocus: pe2.ei,
+          desc: '沿前驱回溯第 ' + (pi2 + 1) + ' 步：π[' + (pe2.to + 1) + '] = ' + (pe2.from + 1) +
+            '，把边 (' + (pe2.from + 1) + ' → ' + (pe2.to + 1) + ')（权重 ' + pe2.w + '）计入路径。' +
+            '当前路径 ' + names.join(' → ') + '，累计长度 ' + acc + '。'
+        });
+      }
+      snap({
+        line: null, tag: 'finish', final: true, treeEdges: treeEdges,
+        pathEdges: path.map(function (p) { return p.ei; }),
+        desc: '目标点 t = ' + (t + 1) + ' 的最短距离 d[t] = ' + fmt(dWork[t]) +
+          '，沿前驱回溯得到的路径长度 = ' + acc + '，两者相等 ✔。' +
+          '这条路径正是前驱树上从根 s 到 t 的那条唯一路径。'
+      });
+    }
+  }
+}
+
+/* ===== 构造全部步骤 ===== */
+function buildSteps() {
+  steps = [];
+  round = 0;
+  runDijkstra();
+}
+
+/* ===== 渲染：图 ===== */
+function ensureGraphDom() {
+  var i;
+  if (nodeEls.length !== graph.n) {
+    $('nodes').innerHTML = '';
+    nodeEls = [];
+    for (i = 0; i < graph.n; i++) {
+      var el = document.createElement('div');
+      el.className = 'vtx';
+      var cir = document.createElement('div');
+      cir.className = 'vcircle';
+      var lab = document.createElement('span');
+      lab.className = 'vlab';
+      lab.textContent = String(i + 1);
+      var src = document.createElement('span');
+      src.className = 'vsrc';
+      src.textContent = '源';
+      var flg = document.createElement('span');
+      flg.className = 'vflag';
+      flg.textContent = 'S';
+      cir.appendChild(lab); cir.appendChild(src); cir.appendChild(flg);
+      var badge = document.createElement('div');
+      badge.className = 'vbadge';
+      el.appendChild(cir); el.appendChild(badge);
+      $('nodes').appendChild(el);
+      nodeEls.push({ el: el, badge: badge });
+    }
+  }
+
+  if (edgeEls.length !== graph.edges.length) {
+    $('edges').innerHTML = '';
+    edgeEls = [];
+    var pos = graph.pos;
+    for (i = 0; i < graph.edges.length; i++) {
+      var e = graph.edges[i];
+      var a = pos[e.u], b = pos[e.v];
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      var ang = Math.atan2(dy, dx);
+      var ux = dx / len, uy = dy / len;
+      var sx = a.x + ux * NODE_R, sy = a.y + uy * NODE_R;
+      var ex, ey;
+      if (graph.type === 'directed') {
+        ex = b.x - ux * (NODE_R + 6); ey = b.y - uy * (NODE_R + 6);
+      } else {
+        ex = b.x - ux * NODE_R; ey = b.y - uy * NODE_R;
+      }
+      var lx = ex - sx, ly = ey - sy;
+
+      var line = document.createElement('div');
+      line.className = 'edge';
+      line.style.left = sx + 'px';
+      line.style.top = (sy - 1) + 'px';
+      line.style.width = Math.sqrt(lx * lx + ly * ly) + 'px';
+      line.style.transform = 'rotate(' + (ang * 180 / Math.PI).toFixed(2) + 'deg)';
+      $('edges').appendChild(line);
+
+      var ah = null;
+      if (graph.type === 'directed') {
+        ah = document.createElement('div');
+        ah.className = 'ah';
+        /* 箭头是“右边尖”的三角形（border-left 着色），尖端即旋转原点，
+           让它正好落在线的末端 ex,ey 上 */
+        ah.style.left = (ex - 10) + 'px';
+        ah.style.top = (ey - 6) + 'px';
+        ah.style.transform = 'rotate(' + (ang * 180 / Math.PI).toFixed(2) + 'deg)';
+        $('edges').appendChild(ah);
+      }
+
+      /* 边权标在边的中点，沿法线方向偏移，且总是朝圆外偏，避免压住线或顶点 */
+      var midx = (sx + ex) / 2, midy = (sy + ey) / 2;
+      var pvx = -uy, pvy = ux;
+      var ox = midx - graph.W / 2, oy = midy - graph.H / 2;
+      if (pvx * ox + pvy * oy < 0) { pvx = -pvx; pvy = -pvy; }
+      var mx = midx + pvx * 11, my = midy + pvy * 11;
+      var w = document.createElement('div');
+      w.className = 'ew';
+      w.style.left = mx + 'px';
+      w.style.top = my + 'px';
+      w.textContent = String(e.w);
+      $('edges').appendChild(w);
+
+      edgeEls.push({ line: line, ah: ah, w: w });
+    }
+  }
+}
+
+function nodeClass(i, st) {
+  var c = 'vtx';
+  var inS = st.S.indexOf(i) >= 0;
+  if (inS) { c += ' v-settled'; } else { c += ' v-tent'; }
+  if (st.u !== null && i === st.u) {
+    /* 正在被挑选（还没进 S）用金色；已经在 S 里、正拿它去松弛则保持绿底加金环 */
+    c += inS ? ' v-cur' : ' v-pick';
+  }
+  if (st.v !== null && i === st.v) { c += ' v-relax'; }
+  if (st.candV !== null && i === st.candV && st.v === null) { c += ' v-cand'; }
+  if (i === graph.src) { c += ' v-src'; }
+  if (st.d[i] === Infinity) { c += ' v-inf'; }
+  return c;
+}
+
+/* 当前快照下，由前驱指针 π 构成的“前驱森林”边下标集合（树面板实时生长用） */
+function liveTreeEdges(st) {
+  var res = [];
+  for (var v = 0; v < graph.n; v++) {
+    var p = st.pi[v];
+    if (p === null || p === undefined || p === v) { continue; }
+    var ei = graph.edgeMap[p * 1000 + v];
+    if (ei !== undefined) { res.push(ei); }
+  }
+  return res;
+}
+
+function renderGraph(st) {
+  ensureGraphDom();
+  var i;
+  var live = liveTreeEdges(st);
+
+  for (i = 0; i < graph.n; i++) {
+    var rec = nodeEls[i];
+    rec.el.className = nodeClass(i, st);
+    rec.badge.textContent = 'd=' + fmt(st.d[i]);
+    rec.el.style.left = graph.pos[i].x + 'px';
+    rec.el.style.top = graph.pos[i].y + 'px';
+  }
+
+  for (i = 0; i < graph.edges.length; i++) {
+    var er = edgeEls[i];
+    var st1 = '', st2 = '';
+    /* 最终态：亮出完整的前驱树；算法进行中：前驱森林随松弛逐步长出 */
+    var isTree = st.treeEdges.indexOf(i) >= 0;
+    if (isTree || (!st.final && live.indexOf(i) >= 0)) { st1 += ' e-tree'; st2 += ' w-tree'; }
+    if (st.pathEdges.indexOf(i) >= 0) { st1 += ' e-path'; st2 += ' w-path'; }
+    if (st.edge === i) {
+      if (st.edgeMode === 'relax') { st1 += ' e-relax'; st2 += ' w-relax'; }
+      else if (st.edgeMode === 'skip') { st1 += ' e-skip'; }
+      else { st1 += ' e-exam'; st2 += ' w-exam'; }
+    }
+    /* 回溯最短路径时，当前正在走的那一条边用金色突出 */
+    if (st.pathFocus >= 0 && i === st.pathFocus) { st1 += ' e-relax'; st2 += ' w-relax'; }
+    er.line.className = 'edge' + st1;
+    if (er.ah) { er.ah.className = 'ah' + st1; }
+    er.w.className = 'ew' + st2;
+  }
+}
+
+/* ===== 渲染：前驱树 ===== */
+function treeLayout(st) {
+  var kids = [], i;
+  for (i = 0; i < graph.n; i++) { kids.push([]); }
+  for (i = 0; i < graph.n; i++) {
+    var p = st.pi[i];
+    if (p === null || p === undefined || p === i) { continue; }
+    kids[p].push(i);
+  }
+  var depth = {};
+  var order = [];
+  var q = [graph.src];
+  depth[graph.src] = 0;
+  var qi = 0;
+  while (qi < q.length) {
+    var u = q[qi++];
+    order.push(u);
+    for (var c = 0; c < kids[u].length; c++) {
+      var v = kids[u][c];
+      if (depth[v] === undefined) { depth[v] = depth[u] + 1; q.push(v); }
+    }
+  }
+  var leafC = 0, xs = {};
+  function place(u) {
+    if (!kids[u].length) { xs[u] = leafC++; return xs[u]; }
+    var first = null, last = null;
+    for (var c2 = 0; c2 < kids[u].length; c2++) {
+      var cx = place(kids[u][c2]);
+      if (first === null) { first = cx; }
+      last = cx;
+    }
+    xs[u] = (first + last) / 2;
+    return xs[u];
+  }
+  if (order.length) { place(graph.src); }
+  var maxD = 0;
+  for (var k in depth) { if (depth[k] > maxD) { maxD = depth[k]; } }
+  return { kids: kids, depth: depth, xs: xs, order: order, leafC: leafC, maxD: maxD };
+}
+
+function renderTree(st) {
+  var lay = treeLayout(st);
+  var GAP = 36, LEVEL = 44;
+  var box = $('tree');
+  var live = liveTreeEdges(st);
+  var w = Math.max(1, lay.leafC) * GAP + 40;
+  var h = (lay.maxD + 1) * LEVEL + 30;
+
+  /* 复用缓存：只增删变化了的结点 */
+  var i;
+  for (i = 0; i < tnodeEls.length; i++) {
+    if (lay.depth[tnodeEls[i].vid] === undefined) {
+      if (tnodeEls[i].el.parentNode) { tnodeEls[i].el.parentNode.removeChild(tnodeEls[i].el); }
+      tnodeEls.splice(i, 1); i--;
+    }
+  }
+  $('tnodes').style.width = w + 'px';
+  $('tnodes').style.height = h + 'px';
+  $('tedges').style.width = w + 'px';
+  $('tedges').style.height = h + 'px';
+  box.style.height = h + 'px';
+
+  for (i = 0; i < lay.order.length; i++) {
+    var vid = lay.order[i];
+    var rec = null;
+    for (var j = 0; j < tnodeEls.length; j++) {
+      if (tnodeEls[j].vid === vid) { rec = tnodeEls[j]; break; }
+    }
+    if (!rec) {
+      var el = document.createElement('div');
+      el.className = 'tnode';
+      el.textContent = String(vid + 1);
+      $('tnodes').appendChild(el);
+      rec = { vid: vid, el: el };
+      tnodeEls.push(rec);
+    }
+    /* on：这条父子边是否已经点亮（最终态按 treeEdges；进行中按实时前驱森林） */
+    var parV = st.pi[vid];
+    var on = false;
+    if (parV !== null && parV !== undefined) {
+      var pei = graph.edgeMap[parV * 1000 + vid];
+      if (pei !== undefined) {
+        if (st.treeEdges.indexOf(pei) >= 0) { on = true; }
+        else if (!st.final && live.indexOf(pei) >= 0) { on = true; }
+      }
+    }
+    rec.el.className = 'tnode' + (vid === graph.src ? ' t-src' : (on ? ' t-on' : ''));
+    rec.el.style.left = (30 + lay.xs[vid] * GAP) + 'px';
+    rec.el.style.top = (24 + lay.depth[vid] * LEVEL) + 'px';
+  }
+
+  /* 树边 */
+  $('tedges').innerHTML = '';
+  tedgeEls = [];
+  for (i = 0; i < lay.order.length; i++) {
+    var v2 = lay.order[i];
+    if (v2 === graph.src) { continue; }
+    var par = st.pi[v2];
+    if (par === null || par === undefined) { continue; }
+    if (lay.depth[par] === undefined) { continue; }
+    var x1 = 30 + lay.xs[par] * GAP, y1 = 24 + lay.depth[par] * LEVEL;
+    var x2 = 30 + lay.xs[v2] * GAP, y2 = 24 + lay.depth[v2] * LEVEL;
+    var ddx = x2 - x1, ddy = y2 - y1;
+    var te = document.createElement('div');
+    var ei = graph.edgeMap[par * 1000 + v2];
+    if (ei === undefined) { ei = -1; }
+    var lit = (ei >= 0 && st.treeEdges.indexOf(ei) >= 0);
+    if (!lit && !st.final && ei >= 0 && live.indexOf(ei) >= 0) { lit = true; }
+    te.className = 'tedge' + (lit ? ' te-on' : '');
+    te.style.left = x1 + 'px';
+    te.style.top = (y1 - 1) + 'px';
+    te.style.width = Math.sqrt(ddx * ddx + ddy * ddy) + 'px';
+    te.style.transform = 'rotate(' + (Math.atan2(ddy, ddx) * 180 / Math.PI).toFixed(2) + 'deg)';
+    $('tedges').appendChild(te);
+    tedgeEls.push(te);
+  }
+
+  $('treeEmpty').style.display = lay.order.length ? 'none' : 'block';
+  $('treeinfo').textContent = lay.order.length
+    ? ('顶点数 ' + lay.order.length + ' · 树边 ' + (lay.order.length - 1) + ' 条 · 深度 ' + lay.maxD)
+    : '';
+}
+
+/* ===== 渲染：伪代码 ===== */
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+/* ===== 渲染：状态 / chips ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '轮次', st.round));
+  chips.push(pill('ci', '|S|', st.S.length));
+  if (st.u !== null) {
+    chips.push(pill('cx', '当前点 u', st.u + 1));
+    chips.push(pill('', 'd[u]', fmt(st.d[st.u])));
+  }
+  if (st.v !== null) { chips.push(pill('cj', '松弛目标 v', st.v + 1)); }
+  if (st.edge !== null) {
+    var ed = graph.edges[st.edge];
+    chips.push(pill('', '边', '(' + (ed.u + 1) + '→' + (ed.v + 1) + ') w=' + ed.w));
+  }
+  chips.push(pill('', '松弛次数', st.relax));
+  chips.push(pill('', '堆 sift 比较', st.hcmp));
+  chips.push(pill('', '朴素扫描比较', st.ncmp));
+  chips.push(pill('', '版本', version === 'heap' ? '堆版 O((V+E)lgV)' : '朴素版 O(V²)'));
+  chips.push(pill('', '边数', graph.edges.length));
+  chips.push(pill('', '种子', seed));
+  if (targetMode === 'tree') {
+    chips.push(pill('ci', '前驱树边', st.treeEdges.length));
+  } else {
+    chips.push(pill('ci', '目标 d[t]', fmt(st.d[targetMode])));
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 渲染：距离 / 前驱表 ===== */
+function renderDtab(st) {
+  var html = '<div class="dhead"><span>v</span><span>d[v]</span><span>π[v]</span><span>状态</span></div>';
+  for (var i = 0; i < graph.n; i++) {
+    var inS = st.S.indexOf(i) >= 0;
+    var cls = 'drow ' + (inS ? 'in' : (st.d[i] === Infinity ? 'un' : 'tent'));
+    if (targetMode !== 'tree' && i === targetMode) { cls += ' tgt'; }
+    html += '<div class="' + cls + '">' +
+      '<span class="dv">' + (i + 1) + '</span>' +
+      '<span class="dd">' + fmt(st.d[i]) + '</span>' +
+      '<span class="dp">' + (st.pi[i] === null ? '—' : (st.pi[i] + 1)) + '</span>' +
+      '<span class="ds">' + (inS ? 'S·已定' : (st.d[i] === Infinity ? '不可达' : '暂定')) + '</span>' +
+      '</div>';
+  }
+  $('dtab').innerHTML = html;
+}
+
+/* ===== 渲染：优先队列 ===== */
+function renderHeap(st) {
+  var el = $('heaprow');
+  if (version === 'heap') {
+    $('qmode').textContent = '最小堆（键值 = d）';
+    if (!st.heap.length) {
+      el.innerHTML = '<span class="hempty">（空）</span>';
+    } else {
+      var html = '';
+      for (var i = 0; i < st.heap.length; i++) {
+        if (i > 0) { html += '<span class="harrow">·</span>'; }
+        html += '<span class="hitem' + (i === 0 ? ' top' : '') + '">' +
+          (st.heap[i] + 1) + ':' + fmt(st.heapKeys[i]) + '</span>';
+      }
+      el.innerHTML = html;
+    }
+    $('heapnote').textContent = '堆顶（左端）就是 d 最小的候选。取出堆顶后做 SIFT-DOWN；松弛成功时做 DECREASE-KEY（向上调整）。';
+  } else {
+    $('qmode').textContent = '无优先队列 · 候选集 V\\S';
+    var cands = [];
+    for (var v = 0; v < graph.n; v++) { if (st.S.indexOf(v) < 0) { cands.push(v); } }
+    if (!cands.length) {
+      el.innerHTML = '<span class="hempty">（空）</span>';
+    } else {
+      var h2 = '';
+      for (var j = 0; j < cands.length; j++) {
+        if (j > 0) { h2 += '<span class="harrow">·</span>'; }
+        h2 += '<span class="hitem' + (cands[j] === st.bestV ? ' top' : '') + '">' +
+          (cands[j] + 1) + ':' + fmt(st.d[cands[j]]) + '</span>';
+      }
+      el.innerHTML = h2;
+    }
+    $('heapnote').textContent = '朴素版没有堆：每轮线性扫描 V\\S 找出 d 最小的顶点，扫描长度 = |V\\S|，' +
+      '因此总比较次数固定为 n(n−1)/2。';
+  }
+}
+
+/* ===== 总渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderTree(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderDtab(st);
+  renderHeap(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 应用数据（重建全部步骤） ===== */
+function applyAll(rebuildGraph) {
+  pause();
+  if (rebuildGraph) {
+    var keepSrc = graph ? graph.src : 0;
+    graph = makeGraph($('typeSel').value, parseInt($('nSel').value, 10), $('denSel').value, seed);
+    /* 尽量保留用户选的源点（顶点数变小时夹紧范围） */
+    graph.src = Math.max(0, Math.min(keepSrc, graph.n - 1));
+    nodeEls = []; edgeEls = []; tnodeEls = []; tedgeEls = [];
+    $('nodes').innerHTML = ''; $('edges').innerHTML = '';
+    $('tnodes').innerHTML = ''; $('tedges').innerHTML = '';
+    fillSelects();
+  }
+  buildSteps();
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* 填充源点 / 目标点下拉框 */
+function fillSelects() {
+  var srcSel = $('srcSel'), tgtSel = $('tgtSel');
+  var prevSrc = graph.src;
+  var prevTgt = targetMode;
+  var h1 = '', h2 = '';
+  for (var i = 0; i < graph.n; i++) {
+    h1 += '<option value="' + i + '">' + (i + 1) + '</option>';
+    h2 += '<option value="' + i + '">' + (i + 1) + '</option>';
+  }
+  srcSel.innerHTML = h1;
+  tgtSel.innerHTML = '<option value="tree">整棵前驱树</option>' + h2;
+  graph.src = Math.max(0, Math.min(prevSrc, graph.n - 1));
+  srcSel.value = String(graph.src);
+  if (prevTgt === 'tree' || prevTgt >= graph.n) {
+    targetMode = 'tree';
+  } else {
+    targetMode = prevTgt;
+  }
+  tgtSel.value = String(targetMode);
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    seed = (seed * 1103515245 + 12345) % 2147483647;
+    applyAll(true);
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('typeSel').addEventListener('change', function () { applyAll(true); });
+  $('nSel').addEventListener('change', function () { applyAll(true); });
+  $('denSel').addEventListener('change', function () { applyAll(true); });
+
+  $('srcSel').addEventListener('change', function () {
+    graph.src = parseInt($('srcSel').value, 10);
+    applyAll(false);
+  });
+
+  $('tgtSel').addEventListener('change', function () {
+    var val = $('tgtSel').value;
+    targetMode = (val === 'tree') ? 'tree' : parseInt(val, 10);
+    applyAll(false);
+  });
+
+  $('verSel').addEventListener('change', function () {
+    version = $('verSel').value;
+    applyAll(false);
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applyAll(true);
+});
+
+/* ===== 对外测试接口 ===== */
+var DIJKSTRA_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.DIJKSTRA_API = DIJKSTRA_API; }
+</script>
+</body>
+</html>

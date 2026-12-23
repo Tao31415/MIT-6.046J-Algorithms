@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>矩阵快速幂 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput.narrow{width:120px}
+  .txtinput:disabled{opacity:.45}
+  .txtinput::placeholder{color:#5a6f8f}
+  .chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);cursor:pointer}
+  .chk input{accent-color:#38bdf8;cursor:pointer}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-left-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .panel{
+    background:#0b1524;border:1px solid #1b2942;border-radius:11px;
+    padding:10px 12px;margin-bottom:10px;
+  }
+  .ptitle{
+    font-size:11.5px;color:#7e94b4;letter-spacing:.4px;margin-bottom:8px;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+  .ptitle em{font-style:normal;color:#a9c0dd;font-family:ui-monospace,monospace;font-size:11px}
+
+  /* 二进制位条 */
+  .bitrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .bit{
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    width:28px;height:30px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+    transition:all .18s;
+  }
+  .bit.one{background:#14324a;border-color:#1e6a86;color:#9fe0ff}
+  .bit.consumed{opacity:.3}
+  .bit.cur{
+    background:#3a2c08;border-color:#a3801a;color:#ffd76a;
+    box-shadow:0 0 0 2px rgba(251,191,36,.28);
+    transform:translateY(-2px);
+  }
+  .bit.cur.one{background:#4a3208;border-color:#d69a12;color:#ffe6a3}
+  .bitlabel{font-size:11px;color:#5f7699;font-family:ui-monospace,monospace;margin-left:6px}
+
+  /* 矩阵 */
+  .matrow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:10px}
+  .matbox{
+    flex:1 1 150px;min-width:132px;
+    background:#0b1524;border:1px solid #1b2942;border-radius:10px;padding:9px 10px;
+  }
+  .matbox.hot{border-color:#2c4267;box-shadow:0 0 0 1px rgba(56,189,248,.18) inset}
+  .matcap{
+    font-size:11px;color:#8ea6c5;margin-bottom:7px;
+    font-family:ui-monospace,monospace;
+    display:flex;justify-content:space-between;gap:6px;align-items:baseline;
+  }
+  .matcap b{color:#e3ecfa;font-weight:700}
+  .matgrid{display:grid;gap:4px;justify-content:start}
+  .mcell{
+    min-width:60px;padding:7px 8px;border-radius:6px;text-align:center;
+    font-family:ui-monospace,monospace;font-size:12.5px;font-variant-numeric:tabular-nums;
+    background:#16233a;border:1px solid #22324e;color:#d3e2f5;
+    transition:background .16s,border-color .16s,color .16s;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .mcell.rrow{background:#123a35;border-color:#1d6a5c;color:#8ff0d8}
+  .mcell.ccol{background:#3a1220;border-color:#7a3044;color:#ffb3c0}
+  .mcell.rrow.ccol{background:#3a2a08;border-color:#8a6416;color:#ffd98a}
+  .mcell.cur{
+    background:linear-gradient(180deg,#ffd76a,#f0a91c);border-color:#f0a91c;color:#402700;font-weight:700;
+    box-shadow:0 0 0 2px rgba(251,191,36,.35);
+  }
+  .mcell.zero{color:#54688a}
+  .matop{
+    align-self:center;font-size:18px;color:#43587a;font-family:ui-monospace,monospace;
+    padding:0 2px;user-select:none;
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* 对照表 */
+  .cmp{width:100%;border-collapse:collapse;font-size:12px;display:block;overflow-x:auto}
+  .cmp th,.cmp td{
+    text-align:left;padding:6px 8px;border-bottom:1px dashed #1c2a41;vertical-align:top;
+  }
+  .cmp th{color:#5f7699;font-weight:600;font-size:11px}
+  .cmp td{color:#c8d7ee}
+  .cmp td.v{font-family:ui-monospace,monospace;color:#eaf3ff;white-space:nowrap}
+  .cmp tr.hi td{background:rgba(56,189,248,.07)}
+  .cmp tr.hi td.v{color:#9fe0ff}
+  .cmp .ok{color:#34d399;font-weight:700}
+  .cmp .warn{color:#fbbf24}
+
+  /* 参考序列 */
+  .seqrow{display:flex;flex-wrap:wrap;gap:4px}
+  .seq{
+    font-family:ui-monospace,monospace;font-size:11px;
+    padding:3px 6px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+  }
+  .seq .ix{color:#4a6284;margin-right:3px}
+  .seq.mark{border-color:#1d6a86;background:#103040;color:#b7ecff}
+  .seq.mark .ix{color:#5fa9c4}
+  .seq.target{border-color:#b3881c;background:#33280a;color:#ffd76a;font-weight:700}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  .footnote{
+    margin-top:14px;padding:11px 13px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid #a78bfa;
+    font-size:12px;line-height:1.8;color:#8ea6c5;
+  }
+  .footnote b{color:#c8d7ee}
+  .footnote code{font-family:ui-monospace,monospace;color:#9fe0ff}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .matrow{gap:6px}
+    .mcell{min-width:52px;font-size:11.5px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>矩阵快速幂 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》习题 4-4 · <b>MAT-POW 平方-乘</b> · 用 Θ(lg n) 次矩阵乘法取代 Θ(n) 次加法<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">序列</span>
+    <select id="modeSel">
+      <option value="fib" selected>斐波那契（2×2）</option>
+      <option value="tri">三阶递推（3×3）</option>
+      <option value="custom">自定义矩阵（2×2）</option>
+    </select>
+    <span class="lbl">指数 n</span>
+    <select id="expSel">
+      <option value="10" selected>10</option>
+      <option value="32">32</option>
+      <option value="100">100</option>
+      <option value="200">200</option>
+      <option value="1000">1000</option>
+      <option value="10000">10000</option>
+      <option value="1000000">1000000</option>
+    </select>
+    <input class="txtinput narrow" id="expInput" placeholder="自定义 n">
+    <button class="btn" id="btnExp">应用</button>
+    <span class="lbl">模</span>
+    <label class="chk"><input type="checkbox" id="modChk"> 取模</label>
+    <input class="txtinput narrow" id="modInput" value="1000000007" disabled>
+    <span class="lbl">自定义矩阵</span>
+    <input class="txtinput narrow" id="matInput" placeholder="a,b,c,d" disabled>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="mp">
+        <div class="fn">MAT-POW(M, n) <span>← 平方-乘</span></div>
+        <div class="ln" data-line="mp1"><span class="no">1</span><span>R = I</span></div>
+        <div class="ln" data-line="mp2"><span class="no">2</span><span>while n &gt; 0</span></div>
+        <div class="ln" data-line="mp3"><span class="no">3</span><span>    if n is odd</span></div>
+        <div class="ln" data-line="mp4"><span class="no">4</span><span>        R = R · M</span></div>
+        <div class="ln" data-line="mp5"><span class="no">5</span><span>    M = M · M</span></div>
+        <div class="ln" data-line="mp6"><span class="no">6</span><span>    n = ⌊n / 2⌋</span></div>
+        <div class="ln" data-line="mp7"><span class="no">7</span><span>return R</span></div>
+      </div>
+      <div class="blk" data-blk="mm">
+        <div class="fn">MAT-MUL(X, Y) <span>← k×k 矩阵乘法</span></div>
+        <div class="ln" data-line="mm1"><span class="no">1</span><span>for i = 1 to k</span></div>
+        <div class="ln" data-line="mm2"><span class="no">2</span><span>    for j = 1 to k</span></div>
+        <div class="ln" data-line="mm3"><span class="no">3</span><span>        C[i][j] = Σ_t X[i][t]·Y[t][j]</span></div>
+        <div class="ln" data-line="mm4"><span class="no">4</span><span>return C</span></div>
+      </div>
+      <div class="blk" data-blk="ff">
+        <div class="fn">FIB-FAST(n) <span>← 矩阵法求 F_n</span></div>
+        <div class="ln" data-line="ff1"><span class="no">1</span><span>M = [[1,1],[1,0]]</span></div>
+        <div class="ln" data-line="ff2"><span class="no">2</span><span>R = MAT-POW(M, n)</span></div>
+        <div class="ln" data-line="ff3"><span class="no">3</span><span>return R[1][2]</span></div>
+      </div>
+      <div class="code-note">
+        关键恒等式（讲义 p.25–26）：<br>
+        M<sup>n</sup> = [[F<sub>n+1</sub>, F<sub>n</sub>],[F<sub>n</sub>, F<sub>n−1</sub>]]<br>
+        所以 <b>F<sub>n</sub> = R[1][2]</b>（第 1 行第 2 列）。<br>
+        <span style="color:#5f7699">下标基准：F<sub>0</sub>=0, F<sub>1</sub>=1。</span>
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle">指数 n 的二进制 <em>从最低位（右边）开始消耗</em></div>
+        <div class="bitrow" id="bitRow"></div>
+      </div>
+
+      <div class="matrow">
+        <div class="matbox" id="boxR">
+          <div class="matcap"><span>R（累乘器）</span><b id="capR">M^0</b></div>
+          <div class="matgrid" id="gridR"></div>
+        </div>
+        <div class="matop">·</div>
+        <div class="matbox" id="boxM">
+          <div class="matcap"><span>M（底数）</span><b id="capM">M^1</b></div>
+          <div class="matgrid" id="gridM"></div>
+        </div>
+        <div class="matop">⇒</div>
+        <div class="matbox" id="boxP">
+          <div class="matcap"><span id="capP">本次乘积</span><b id="capPk">—</b></div>
+          <div class="matgrid" id="gridP"></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>正在计算的格子</span>
+        <span class="lg"><i class="dot" style="background:#1d6a5c"></i>参与的行（X）</span>
+        <span class="lg"><i class="dot" style="background:#7a3044"></i>参与的列（Y）</span>
+        <span class="lg"><i class="dot" style="background:#ffd76a"></i>当前二进制位</span>
+        <span class="lg"><i class="dot" style="background:#1e6a86"></i>二进制位 = 1</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel" style="margin-top:12px">
+        <div class="ptitle">对照：三种算法算同一个数</div>
+        <table class="cmp">
+          <thead>
+            <tr><th style="width:31%">方法</th><th style="width:38%">运算次数</th><th>结果</th></tr>
+          </thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="ptitle" id="seqTitle">参考序列（自底向上递推）</div>
+        <div class="seqrow" id="seqRow"></div>
+      </div>
+
+      <div class="stackrow">
+        <span>不变量</span>
+        <span id="invariant"></span>
+      </div>
+
+      <div class="footnote">
+        <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/02_斐波那契与矩阵快速幂.md"><code>07_算法专题笔记/02_斐波那契与矩阵快速幂.md</code></a>
+        （辅以 <code>01_矩阵乘法与矩阵运算.md</code>）。<br>
+        <b>出处</b>：CLRS 第 3 版 习题 4-4（Fibonacci numbers）、§3.2（Binet 通项）、§31.6（模幂）；
+        6.046J 讲义 <b>L03 Divide-and-Conquer p.19–26</b> 给出转移矩阵与归纳证明。
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+/* ===== 数据配置 ===== */
+var MODE = 'fib';        /* 'fib' | 'tri' | 'custom' */
+var NEXP = 10;           /* 指数 n */
+var USE_MOD = false;     /* 是否取模 */
+var MODV = 1000000007n;
+var CUSTOM_MAT = [[1n, 2n], [3n, 4n]];
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    op: o.op || 'init',
+    k: o.k || 2,
+    exp: o.exp === undefined ? 0 : o.exp,
+    acc: o.acc === undefined ? 0 : o.acc,
+    bits: o.bits ? o.bits.slice() : [],
+    pos: o.pos === undefined ? -1 : o.pos,
+    R: o.R ? deepCopy(o.R) : null,
+    M: o.M ? deepCopy(o.M) : null,
+    P: o.P ? deepCopy(o.P) : null,
+    cur: o.cur ? [o.cur[0], o.cur[1]] : null,
+    prodLabel: o.prodLabel || '',
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    matMuls: o.matMuls === undefined ? 0 : o.matMuls,
+    scMuls: o.scMuls === undefined ? 0 : o.scMuls,
+    origN: o.origN === undefined ? NEXP : o.origN,
+    sqCount: o.sqCount === undefined ? 0 : o.sqCount,
+    mulCount: o.mulCount === undefined ? 0 : o.mulCount
+  });
+}
+
+function deepCopy(m) {
+  var r = [];
+  for (var i = 0; i < m.length; i++) { r.push(m[i].slice()); }
+  return r;
+}
+
+/* ===== 数值工具（一律用 BigInt 保证精确） ===== */
+function reduce(x) {
+  if (!USE_MOD) { return x; }
+  var r = x % MODV;
+  if (r < 0n) { r += MODV; }
+  return r;
+}
+function mulmod(a, b) { return reduce(a * b); }
+function addmod(a, b) { return reduce(a + b); }
+
+function fmt(v) {
+  if (v === null || v === undefined) { return '—'; }
+  var s = String(v);
+  if (s.length <= 26) { return s; }
+  return s.slice(0, 14) + '…' + s.slice(-8);
+}
+
+/* ===== 矩阵基础 ===== */
+function idMat(k) {
+  var r = [];
+  for (var i = 0; i < k; i++) {
+    r.push([]);
+    for (var j = 0; j < k; j++) { r[i][j] = (i === j) ? 1n : 0n; }
+  }
+  return r;
+}
+function baseMatrix(k) {
+  if (MODE === 'fib') { return [[1n, 1n], [1n, 0n]]; }
+  if (MODE === 'tri') { return [[1n, 1n, 1n], [1n, 0n, 0n], [0n, 1n, 0n]]; }
+  return deepCopy(CUSTOM_MAT);
+}
+function modeK() { return MODE === 'tri' ? 3 : 2; }
+/* 答案在结果矩阵中的位置：[行, 列]；自定义模式没有自然答案 */
+function answerEntry(k) {
+  if (MODE === 'fib') { return [0, 1]; }
+  if (MODE === 'tri') { return [0, 0]; }
+  return null;
+}
+function bitsOf(n) {
+  if (n <= 0) { return []; }
+  var b = [];
+  while (n > 0) { b.push(n % 2); n = Math.floor(n / 2); }
+  b.reverse();                 /* MSB 在前 */
+  return b;
+}
+
+/* ===== 仪器化的矩阵乘法：每算出一个格子就回调一次 ===== */
+function mulInstrumented(X, Y, k, cb) {
+  var C = [];
+  for (var i = 0; i < k; i++) {
+    C.push([]);
+    for (var j = 0; j < k; j++) { C[i][j] = 0n; }
+  }
+  for (var i = 0; i < k; i++) {
+    for (var j = 0; j < k; j++) {
+      var s = 0n;
+      for (var t = 0; t < k; t++) {
+        s = addmod(s, mulmod(X[i][t], Y[t][j]));
+      }
+      C[i][j] = s;
+      if (cb) { cb(i, j, deepCopy(C)); }
+    }
+  }
+  return C;
+}
+
+/* ===== 主流程：MAT-POW ===== */
+function buildSteps() {
+  steps = [];
+  var k = modeK();
+  var B = baseMatrix(k);
+  var R = idMat(k);
+  var n = NEXP;
+  var origN = NEXP;
+  var acc = 0;                    /* R = M^acc */
+  var matMuls = 0;                /* 矩阵乘法次数 */
+  var scMuls = 0;                 /* 标量乘法次数 */
+  var sqCount = 0;
+  var mulCount = 0;
+  var bits = bitsOf(origN);
+  var L = bits.length;
+  var pos = L - 1;                /* 当前考察的位（MSB 在前，从右往左消耗） */
+  var answer = answerEntry(k);
+
+  snap({
+    op: 'init', k: k, exp: n, acc: 0, bits: bits, pos: pos,
+    R: R, M: B, line: ['ff1', 'ff2', 'mp1'], tag: 'init', origN: origN,
+    desc: 'MAT-POW(M, ' + origN + ')：R ← 单位阵 I，底数 M ← ' + modeName() +
+      '。' + (L > 0 ? ('n = ' + origN + ' 的二进制是 ' + bits.join('') + '，共 ' + L + ' 位。')
+                    : 'n = 0，循环不执行，直接返回单位阵。')
+  });
+
+  while (n > 0) {
+    var bit = bits[pos];
+    var weight = Math.pow(2, L - 1 - pos);
+
+    /* --- 第 3 行：判断奇偶 --- */
+    snap({
+      op: 'bit', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+      R: R, M: B, line: ['mp2', 'mp3'], tag: 'compare', origN: origN,
+      matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+      desc: '检查 n = ' + n + ' 的最低位：二进制位是 ' + bit +
+        (bit ? '（奇数）' : '（偶数）') + '，这一位的权值是 2^' + (L - 1 - pos) + ' = ' + weight + '。'
+    });
+
+    if (bit === 1) {
+      /* --- 第 4 行：R = R · M --- */
+      snap({
+        op: 'mulR-start', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+        R: R, M: B, line: ['mp4', 'mm1', 'mm2'], tag: 'place', origN: origN,
+        matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+        desc: 'n 是奇数 → 执行 R ← R · M（R = M^' + acc + '，M = M^' +
+          (weight * 1) + ' 的下一层），把这一位的权值 ' + weight + ' 累加进指数。'
+      });
+      var Rn = mulInstrumented(R, B, k, function (i, j, partial) {
+        scMuls += k;
+        snap({
+          op: 'mulR', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+          R: R, M: B, P: partial, cur: [i, j], prodLabel: 'R · M',
+          line: 'mm3', tag: 'place', origN: origN,
+          matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+          desc: 'MAT-MUL：算 C[' + (i + 1) + '][' + (j + 1) + '] = ' +
+            'Σ' + ' X[' + (i + 1) + '][t]·Y[t][' + (j + 1) + ']' +
+            '（取 t = 1..' + k + '，共 ' + k + ' 次标量乘）。'
+        });
+      });
+      R = Rn;
+      acc += weight;
+      matMuls++;
+      mulCount++;
+      snap({
+        op: 'mulR-done', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+        R: R, M: B, P: R, prodLabel: 'R · M',
+        line: 'mm4', tag: 'inc', origN: origN,
+        matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+        desc: 'R 更新完毕。现在 R = M^' + acc + '（累乘器吸收了权值 ' + weight +
+          ' 这一位）。'
+      });
+    }
+
+    /* --- 第 5 行：M = M · M（平方） --- */
+    snap({
+      op: 'sq-start', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+      R: R, M: B, line: ['mp5', 'mm1', 'mm2'], tag: 'pivot', origN: origN,
+      matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+      desc: '执行 M ← M · M（平方），把底数的指数翻倍，为下一位做准备。'
+    });
+    var Bn = mulInstrumented(B, B, k, function (i, j, partial) {
+      scMuls += k;
+      snap({
+        op: 'sq', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+        R: R, M: B, P: partial, cur: [i, j], prodLabel: 'M · M',
+        line: 'mm3', tag: 'pivot', origN: origN,
+        matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+        desc: 'MAT-MUL：算平方结果的第 ' + (i + 1) + ' 行第 ' + (j + 1) +
+          ' 列（' + k + ' 次标量乘）。'
+      });
+    });
+    B = Bn;
+    matMuls++;
+    sqCount++;
+    snap({
+      op: 'sq-done', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+      R: R, M: B, P: B, prodLabel: 'M · M',
+      line: 'mm4', tag: 'pivot', origN: origN,
+      matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+      desc: '平方完成：底数指数翻倍。'
+    });
+
+    /* --- 第 6 行：n = ⌊n/2⌋ --- */
+    n = Math.floor(n / 2);
+    pos--;
+    snap({
+      op: 'halve', k: k, exp: n, acc: acc, bits: bits, pos: pos,
+      R: R, M: B, line: 'mp6', tag: 'descend', origN: origN,
+      matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+      desc: 'n ← ⌊n/2⌋ = ' + n + '。指数被砍掉一半，' +
+        (n > 0 ? '循环继续，下一位的权值是 ' + Math.pow(2, L - 1 - pos) + '。'
+               : 'n = 0，循环结束。')
+    });
+  }
+
+  /* --- 第 7 行：返回 R --- */
+  var ansTxt = '';
+  if (answer) {
+    ansTxt = '，答案 ' + seqName() + ' = ' + fmt(R[answer[0]][answer[1]]);
+  }
+  snap({
+    op: 'done', k: k, exp: 0, acc: acc, bits: bits, pos: pos,
+    R: R, M: B, P: R, prodLabel: '最终结果 R = M^' + origN,
+    line: ['mp7', 'ff3'], tag: 'finish', origN: origN,
+    matMuls: matMuls, scMuls: scMuls, sqCount: sqCount, mulCount: mulCount,
+    desc: '返回 R = M^' + origN + ansTxt + '。全程只做了 ' + matMuls +
+      ' 次 ' + k + '×' + k + ' 矩阵乘法（' + sqCount + ' 次平方 + ' + mulCount +
+      ' 次累乘），而自底向上递推需要 ' + origN + ' 次加法。'
+  });
+}
+
+function modeName() {
+  if (MODE === 'fib') { return '斐波那契转移矩阵 [[1,1],[1,0]]'; }
+  if (MODE === 'tri') { return '三阶递推伴随矩阵 [[1,1,1],[1,0,0],[0,1,0]]'; }
+  return '自定义矩阵 ' + fmt(CUSTOM_MAT[0][0]) + ' …';
+}
+function seqName() {
+  if (MODE === 'fib') { return 'F_n'; }
+  if (MODE === 'tri') { return 'T_{n+2}'; }
+  return 'R';
+}
+
+/* ===== 参考序列（自底向上递推，用于交叉验证） ===== */
+function refSeq(count) {
+  var s = [];
+  if (MODE === 'fib') {
+    s.push(0n, 1n);
+    for (var i = 2; i < count; i++) { s.push(addmod(s[i - 1], s[i - 2])); }
+    return s;
+  }
+  if (MODE === 'tri') {
+    s.push(0n, 0n, 1n);
+    for (var i = 3; i < count; i++) { s.push(addmod(addmod(s[i - 1], s[i - 2]), s[i - 3])); }
+    return s;
+  }
+  return s;
+}
+function refAnswer(n) {
+  if (MODE === 'custom') { return null; }
+  var need = (MODE === 'tri') ? n + 3 : n + 1;
+  var s = refSeq(need);
+  return (MODE === 'tri') ? s[n + 2] : s[n];
+}
+
+/* ===== 渲染 ===== */
+function renderBits(st) {
+  var row = $('bitRow');
+  var html = '';
+  for (var i = 0; i < st.bits.length; i++) {
+    var cls = 'bit';
+    if (st.bits[i]) { cls += ' one'; }
+    if (st.pos >= 0 && i > st.pos) { cls += ' consumed'; }
+    if (st.pos >= 0 && i === st.pos) { cls += ' cur'; }
+    html += '<div class="' + cls + '">' + st.bits[i] + '</div>';
+  }
+  if (st.pos < 0) {
+    html += '<span class="bitlabel">全部位已消耗完毕 ✓</span>';
+  } else {
+    html += '<span class="bitlabel">当前位权值 2^' + (st.bits.length - 1 - st.pos) +
+      ' = ' + Math.pow(2, st.bits.length - 1 - st.pos) + '</span>';
+  }
+  row.innerHTML = html;
+}
+
+function matCells(mat, k) {
+  var html = '';
+  for (var i = 0; i < k; i++) {
+    for (var j = 0; j < k; j++) {
+      var v = mat[i][j];
+      var cls = 'mcell';
+      if (v === 0n) { cls += ' zero'; }
+      html += '<div class="' + cls + '">' + fmt(v) + '</div>';
+    }
+  }
+  return html;
+}
+
+/* 真正建 DOM 节点（便于高亮与测试） */
+function mkCell(txt, cls) {
+  var e = document.createElement('div');
+  e.className = cls;
+  e.textContent = txt;
+  return e;
+}
+function buildMatCells(mat, k) {
+  var out = [];
+  for (var i = 0; i < k; i++) {
+    for (var j = 0; j < k; j++) {
+      var v = mat[i][j];
+      var cls = 'mcell';
+      if (v === 0n) { cls += ' zero'; }
+      out.push(mkCell(fmt(v), cls));
+    }
+  }
+  return out;
+}
+function clearEl(el) {
+  el.innerHTML = '';
+  while (el.firstChild) { el.removeChild(el.firstChild); }
+}
+
+function renderMatrices(st) {
+  var k = st.k;
+  var gR = $('gridR'), gM = $('gridM'), gP = $('gridP');
+  var colSpec = 'repeat(' + k + ', minmax(58px, max-content))';
+  gR.style.gridTemplateColumns = colSpec;
+  gM.style.gridTemplateColumns = colSpec;
+  gP.style.gridTemplateColumns = colSpec;
+
+  var cR = buildMatCells(st.R, k);
+  var cM = buildMatCells(st.M, k);
+  var cP;
+  if (st.P) {
+    cP = buildMatCells(st.P, k);
+  } else {
+    cP = [];
+    for (var z = 0; z < k * k; z++) { cP.push(mkCell('·', 'mcell zero')); }
+  }
+
+  /* 高亮：正在计算的格子、贡献行、贡献列 */
+  if (st.cur) {
+    var i = st.cur[0], j = st.cur[1];
+    if (cP[i * k + j]) { cP[i * k + j].classList.add('cur'); }
+    if (st.op === 'mulR') {
+      for (var t = 0; t < k; t++) { if (cR[i * k + t]) { cR[i * k + t].classList.add('rrow'); } }
+      for (var u = 0; u < k; u++) { if (cM[u * k + j]) { cM[u * k + j].classList.add('ccol'); } }
+    } else if (st.op === 'sq') {
+      for (var t2 = 0; t2 < k; t2++) { if (cM[i * k + t2]) { cM[i * k + t2].classList.add('rrow'); } }
+      for (var u2 = 0; u2 < k; u2++) { if (cM[u2 * k + j]) { cM[u2 * k + j].classList.add('ccol'); } }
+    }
+  }
+
+  clearEl(gR); for (var a = 0; a < cR.length; a++) { gR.appendChild(cR[a]); }
+  clearEl(gM); for (var b = 0; b < cM.length; b++) { gM.appendChild(cM[b]); }
+  clearEl(gP); for (var c = 0; c < cP.length; c++) { gP.appendChild(cP[c]); }
+
+  $('boxR').className = 'matbox';
+  $('boxM').className = 'matbox';
+  $('boxP').className = 'matbox';
+  if (st.op === 'mulR') { $('boxR').className = 'matbox hot'; $('boxM').className = 'matbox hot'; }
+  if (st.op === 'sq') { $('boxM').className = 'matbox hot'; }
+  if (st.op === 'mulR' || st.op === 'sq') { $('boxP').className = 'matbox hot'; }
+
+  $('capR').textContent = 'M^' + st.acc;
+  $('capM').textContent = 'M^' + Math.pow(2, st.bits.length - 1 - Math.max(0, st.pos));
+  $('capP').textContent = st.prodLabel || '本次乘积';
+  $('capPk').textContent = st.P ? 'k×k' : '—';
+}
+
+function renderCode(line) {
+  var act = null;
+  if (line !== null && line !== undefined) {
+    act = (typeof line === 'string') ? [line] : line.slice();
+  }
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    var on = false;
+    if (act) {
+      for (var j = 0; j < act.length; j++) {
+        if (lines[i].getAttribute('data-line') === act[j]) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', act !== null && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', 'n', st.exp));
+  chips.push(pill('ci', 's (R=M^s)', st.acc));
+  var ans = answerEntry(st.k);
+  if (ans && st.R) {
+    chips.push(pill('cx', 'R[' + (ans[0] + 1) + '][' + (ans[1] + 1) + ']',
+      fmt(st.R[ans[0]][ans[1]])));
+  }
+  chips.push(pill('cj', '矩阵乘', st.matMuls));
+  chips.push(pill('', '标量乘', st.scMuls));
+  $('chips').innerHTML = chips.join('');
+
+  /* 不变量 */
+  $('invariant').innerHTML =
+    '<span class="fr top">R = M^' + st.acc + '</span>' +
+    '<span class="arrow">·</span>' +
+    '<span class="fr">M = M^' + Math.pow(2, st.bits.length - 1 - Math.max(0, st.pos)) + '</span>' +
+    '<span class="arrow">·</span>' +
+    '<span class="fr">已消耗 ' + (st.bits.length - 1 - st.pos) + ' / ' + st.bits.length + ' 位</span>';
+}
+
+function renderCompare(st) {
+  var body = $('cmpBody');
+  var k = st.k;
+  var ans = answerEntry(k);
+  var got = (ans && st.R) ? fmt(st.R[ans[0]][ans[1]]) : null;
+  var ref = refAnswer(st.origN);
+  var refTxt = (ref === null) ? '—' : fmt(ref);
+  var ok = (ref === null) ? '' :
+    (String(ref) === String(ans ? st.R[ans[0]][ans[1]] : '') ? '<span class="ok">✓ 与递推一致</span>'
+      : '<span class="warn">✗ 不一致</span>');
+
+  var L = st.bits.length;
+  var rows = [];
+  rows.push({
+    cls: 'hi', name: '矩阵快速幂 MAT-POW',
+    cnt: '2⌈lg n⌉ 次 ' + k + '×' + k + ' 矩阵乘',
+    val: got === null ? '—' : got, extra: ok
+  });
+  rows.push({
+    cls: '', name: '自底向上递推',
+    cnt: 'n = ' + st.origN + ' 次加法',
+    val: refTxt, extra: ''
+  });
+  rows.push({
+    cls: '', name: '朴素递归 FIB(n−1)+FIB(n−2)',
+    cnt: 'Θ(φ^n)，n = ' + st.origN + ' 时规模 ' + Math.pow(1.618, Math.min(st.origN, 300)).toExponential(2),
+    val: '不可行', extra: ''
+  });
+  rows.push({
+    cls: '', name: '本次实际',
+    cnt: st.sqCount + ' 次平方 + ' + st.mulCount + ' 次累乘 = ' + st.matMuls + ' 次矩阵乘',
+    val: st.scMuls + ' 次标量乘', extra: '位长 ' + L
+  });
+
+  var html = '';
+  for (var i = 0; i < rows.length; i++) {
+    html += '<tr class="' + rows[i].cls + '"><td>' + rows[i].name + '</td><td class="v">' +
+      rows[i].cnt + '</td><td class="v">' + rows[i].val +
+      (rows[i].extra ? ' <span style="color:#7e94b4">' + rows[i].extra + '</span>' : '') +
+      '</td></tr>';
+  }
+  body.innerHTML = html;
+}
+
+function renderSeq(st) {
+  var row = $('seqRow');
+  if (MODE === 'custom') {
+    $('seqTitle').innerHTML = '参考序列 <em>自定义矩阵模式下无自然数列，此处列出矩阵自身的幂</em>';
+    var html = '';
+    for (var i = 0; i <= 8 && i < st.bits.length + 1; i++) {
+      html += '<span class="seq"><span class="ix">M^' + Math.pow(2, i) + '</span></span>';
+    }
+    row.innerHTML = html;
+    return;
+  }
+  var count = Math.min(st.origN + 3, 16);
+  var s = refSeq(count);
+  var targetIdx = (MODE === 'tri') ? st.origN + 2 : st.origN;
+  var html = '';
+  for (var i = 0; i < s.length; i++) {
+    var cls = 'seq';
+    if (i === targetIdx) { cls += ' target'; }
+    else if (i % 5 === 0) { cls += ' mark'; }
+    html += '<span class="' + cls + '"><span class="ix">' + i + '</span>' + fmt(s[i]) + '</span>';
+  }
+  if (targetIdx >= s.length) {
+    html += '<span class="seq mark">… 第 ' + targetIdx + ' 项 = ' + fmt(refAnswer(st.origN)) + '</span>';
+  }
+  row.innerHTML = html;
+  $('seqTitle').innerHTML = '参考序列（自底向上递推，用于交叉验证） <em>目标项 #' + targetIdx +
+    ' = ' + fmt(refAnswer(st.origN)) + '</em>';
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBits(st);
+  renderMatrices(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderCompare(st);
+  renderSeq(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 应用数据 ===== */
+function applyDataset() {
+  pause();
+  buildSteps();
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function syncModeUI() {
+    var custom = (MODE === 'custom');
+    $('matInput').disabled = !custom;
+    $('expSel').disabled = custom ? true : false;
+  }
+  function syncModUI() {
+    $('modInput').disabled = !$('modChk').checked;
+  }
+
+  $('modeSel').addEventListener('change', function () {
+    MODE = $('modeSel').value;
+    syncModeUI();
+    applyDataset();
+  });
+
+  $('expSel').addEventListener('change', function () {
+    NEXP = parseInt($('expSel').value, 10);
+    autoMod();
+    applyDataset();
+  });
+
+  $('btnExp').addEventListener('click', function () {
+    var v = parseInt($('expInput').value, 10);
+    if (isNaN(v) || v < 0) {
+      $('desc').textContent = '请输入一个非负整数作为指数 n。';
+      $('desc').className = 'desc t-pivot';
+      return;
+    }
+    NEXP = v;
+    autoMod();
+    applyDataset();
+  });
+
+  $('expInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnExp').click(); }
+  });
+
+  $('modChk').addEventListener('change', function () {
+    USE_MOD = $('modChk').checked;
+    syncModUI();
+    var v = parseInt($('modInput').value, 10);
+    if (!isNaN(v) && v > 0) { MODV = BigInt(v); }
+    applyDataset();
+  });
+
+  $('modInput').addEventListener('change', function () {
+    var v = parseInt($('modInput').value, 10);
+    if (!isNaN(v) && v > 0) { MODV = BigInt(v); }
+    applyDataset();
+  });
+
+  /* 指数变化后若已经切到取模模式，保持取模 */
+  function syncModFlag() { USE_MOD = $('modChk').checked; }
+
+  $('matInput').addEventListener('change', function () {
+    var raw = $('matInput').value || '';
+    var nums = raw.split(/[^0-9-]+/).filter(function (s) { return s.length > 0; })
+      .map(function (s) { return BigInt(s); });
+    if (nums.length !== 4) {
+      $('desc').textContent = '请输入 4 个整数，格式 a,b,c,d（对应 [[a,b],[c,d]]）。';
+      $('desc').className = 'desc t-pivot';
+      return;
+    }
+    CUSTOM_MAT = [[nums[0], nums[1]], [nums[2], nums[3]]];
+    applyDataset();
+  });
+
+  $('btnNew').addEventListener('click', function () { applyDataset(); });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  function autoMod() {
+    /* n 很大时精确值会有上十万位，必须切到取模，否则浏览器会卡死 */
+    if (NEXP > 300) {
+      $('modChk').checked = true;
+      USE_MOD = true;
+    }
+    syncModUI();
+  }
+
+  syncModeUI();
+  syncModUI();
+  applyDataset();
+});
+
+/* ===== 对外测试接口 ===== */
+var MATEXP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.MATEXP_API = MATEXP_API; }
+</script>
+</body>
+</html>

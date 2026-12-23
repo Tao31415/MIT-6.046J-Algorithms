@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>度量 TSP 2-近似 · MST + 抄近路 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --green:#34d399; --amber:#fbbf24; --red:#fb7185; --purple:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:330px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre-wrap;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:17px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #1f5f51;border-left:4px solid var(--green);
+    background:linear-gradient(90deg,#0d251f,#091813);
+    color:#d9ffef;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff}
+  .banner.bad{border-color:#6a2f38;border-left-color:var(--red);background:linear-gradient(90deg,#2a1119,#1a0d14);color:#ffd9df}
+  .banner.warn{border-color:#6b5113;border-left-color:var(--amber);background:linear-gradient(90deg,#2a2008,#1a1407);color:#ffedb8}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(52,211,153,.55)}to{box-shadow:0 0 0 14px rgba(52,211,153,0)}}
+
+  .graph-stage{
+    position:relative;margin-top:10px;padding:8px 6px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;max-width:100%;min-height:360px;
+  }
+  .graph-wrap{min-width:100%;display:flex;justify-content:center}
+  #graphView svg{display:block;flex:none}
+  .graph-empty{display:none;align-items:center;justify-content:center;min-height:330px;color:#5a6f8f;font-size:13px;font-family:ui-monospace,monospace;text-align:center;padding:16px}
+
+  .alledge{stroke:#22344f;stroke-width:1.2;opacity:.42}
+  .mstedge{stroke:var(--amber);stroke-width:3.2;opacity:.92;fill:none}
+  .mstedge.cur{stroke:var(--accent);stroke-width:4.6;opacity:1}
+  .touredge{stroke:#22d3ee;stroke-width:3.6;opacity:.95;fill:none}
+  .touredge.cur{stroke:var(--green);stroke-width:4.8;opacity:1}
+  .walkedge{stroke:#a78bfa;stroke-width:2.2;opacity:.55;stroke-dasharray:5 3}
+
+  .vnode .body{fill:#16233a;stroke:#3b5b7d;stroke-width:2;transition:fill .18s,stroke .18s}
+  .vnode.inTree .body{fill:#171a30;stroke:var(--amber);stroke-width:2.2}
+  .vnode.visited .body{fill:#0d251f;stroke:var(--green);stroke-width:2.4}
+  .vnode .ring{fill:none;stroke:var(--amber);stroke-width:2;stroke-dasharray:4 3;opacity:0}
+  .vnode.cur .ring{opacity:1}
+  .vnode.cur .body{fill:#332709;stroke:var(--amber);stroke-width:2.6}
+  .vnode .vlab{font-family:ui-monospace,monospace;font-size:13px;font-weight:700;fill:#cfe0f5;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .vnode.visited .vlab{fill:#8fe3cf}
+  .vnode.cur .vlab{fill:#ffe6a1}
+  .vnode .ordlab{font-family:ui-monospace,monospace;font-size:9.5px;fill:#7e94b4;text-anchor:middle;pointer-events:none}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:8px 0 0;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .legend-note{margin:6px 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-prim{border-left-color:var(--amber);background:#1d180a}
+  .desc.t-walk{border-left-color:var(--purple);background:#151228}
+  .desc.t-shortcut{border-left-color:#22d3ee;background:#0b1b24}
+  .desc.t-finish{border-left-color:var(--green);background:#0b1e19}
+  .desc.t-fail{border-left-color:var(--red);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+
+  .panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0;overflow-x:auto}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:left;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace;vertical-align:top}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini td.num{text-align:right}
+  .mini tr.cur td{background:rgba(251,191,36,.13);color:#ffe6a1}
+  .mini tr.chg td{background:rgba(52,211,153,.10);color:#9ff0d0}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:var(--red);font-weight:700}
+  .mini td.na{color:#4a5d7a}
+
+  .cmpwrap{border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:var(--red)}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .panels{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>度量 TSP 2-近似 · <em>MST + 双倍走法 + 抄近路</em></h1>
+    <p class="sub">《算法导论》第 35 章 §35.2 · <b>Approximation Algorithms · Traveling-Salesman Problem</b>：满足三角形不等式的度量 TSP 有多项式时间 2-近似：求 MST <code>T</code>，对 <code>T</code> 做 DFS 得完整走法（代价 <code>2w(T) ≤ 2·OPT</code>），抄近路跳过重复点得到哈密顿回路。<br>
+      <b>页面模型</b>：平面欧氏距离（自动满足三角不等式），输入若干点 <code>x,y</code>，点之间用 <code>;</code> 分隔，取 3–9 个点（坐标 0–999）；终点用 Held–Karp 精确 DP 与暴力排列独立校验。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/50_近似算法.md"><code>07_算法专题笔记/50_近似算法.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default" selected>默认 6 点</option>
+      <option value="square">正方形 4 点</option>
+      <option value="clustered">两簇 7 点</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">点列表</span>
+    <input class="txtinput" id="pointInput" value="461,86; 319,258; 74,197; 262,62; 581,166; 337,62" placeholder="如 80,210; 240,70; 430,120">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机点集</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk">
+        <div class="fn">MST-APPROX-TSP(P) <span>← 度量 TSP 的 2-近似</span></div>
+        <div class="ln" data-line="t1"><span class="no">1</span><span>按欧氏距离建完全图，Prim 求 MST T</span></div>
+        <div class="ln" data-line="t2"><span class="no">2</span><span>从任一点出发，对 T 做 DFS，记先序遍历 π</span></div>
+        <div class="ln" data-line="t3"><span class="no">3</span><span>把 T 的每条边往返走一遍，得完整走法 W（代价 = 2·w(T)）</span></div>
+        <div class="ln" data-line="t4"><span class="no">4</span><span>在 W 中遇到已访问点就跳过（抄近路），得到哈密顿回路 H</span></div>
+        <div class="ln" data-line="t5"><span class="no">5</span><span>return H</span></div>
+      </div>
+      <div class="code-note">
+        <b>为什么是 2-近似</b>：设 OPT 为最优哈密顿回路。<br>
+        ① 去掉 OPT 任意一条边得到一条生成路径，它本身是一棵生成树，故 <code>w(T) ≤ OPT</code>（MST 是最小生成树）。<br>
+        ② 对 T 做 DFS 并把每条树边往返各走一次，得到闭合走法 W，其代价恰为 <code>2·w(T) ≤ 2·OPT</code>。<br>
+        ③ 在 W 中只保留每个顶点第一次出现，并用「抄近路」直接连接前后两个被保留的顶点。由<b>三角不等式</b> <code>d(u,v) ≤ d(u,x) + d(x,v)</code>，抄近路不会增加总长度；得到的 H 是访问每个点恰好一次的哈密顿回路，故 <code>w(H) ≤ 2·w(T) ≤ 2·OPT</code>。<br>
+        <b>复杂度</b>：MST 用 Prim/ Kruskal <code>O(n²)</code>/<code>O(E lg V)</code>，DFS 与抄近路 <code>O(n)</code>；本页为了精确对比，用 Held–Karp <code>O(n²2ⁿ)</code> 和暴力排列求最优值（只适合小 n）。<br>
+        <b>注意</b>：结论依赖<b>三角不等式</b>（度量 TSP）；一般 TSP 若去掉该条件，在 P ≠ NP 下不存在任意常数近似比。更精细的 Christofides 算法用最小权完美匹配把比值改进到 3/2。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph-stage" id="graphStage">
+        <div class="graph-empty" id="graphEmpty">加载点集…</div>
+        <div class="graph-wrap" id="graphView"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#16233a;border:1px solid #3b5b7d"></i>点</span>
+        <span class="lg"><i class="dot" style="background:#171a30;border:1px solid #fbbf24"></i>已在 MST 树中</span>
+        <span class="lg"><i class="dot" style="background:#0d251f;border:1px solid #34d399"></i>已访问</span>
+        <span class="lg"><i class="dot" style="background:#332709;border:1px solid #fbbf24"></i>当前点</span>
+        <span class="lg"><i style="width:18px;height:0;border-top:3px solid #fbbf24;display:inline-block"></i>MST 边 T</span>
+        <span class="lg"><i style="width:18px;height:0;border-top:4px solid #38bdf8;display:inline-block"></i>当前边</span>
+        <span class="lg"><i style="width:18px;height:0;border-top:4px solid #22d3ee;display:inline-block"></i>回路 H</span>
+      </div>
+      <div class="legend-note">淡线 = 完全图（欧氏距离）；黄色粗边 = MST T；青色粗边 = 抄近路后的哈密顿回路 H；点下方 <code>#k</code> 表示该点在回路中的访问次序。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== MST 边表 + 统计 ===== -->
+    <section class="card">
+      <div class="panels">
+        <div class="mini">
+          <h4>MST 边表 <em>Prim 逐步选边</em></h4>
+          <table>
+            <thead><tr><th>步</th><th>边 (u, v)</th><th style="text-align:right">权重</th></tr></thead>
+            <tbody id="mstBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>遍历与回路 <em>MST → DFS → 抄近路</em></h4>
+          <table>
+            <thead><tr><th>指标</th><th style="text-align:right">值</th></tr></thead>
+            <tbody id="statBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap">
+        <div class="cmp-head" id="checkHead"></div>
+        <div class="mini" style="margin-top:6px">
+          <table>
+            <thead><tr><th>对照项</th><th style="text-align:right">值</th><th>说明</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+var HELD = null;
+var BRUTE = null;
+var SEED = 20250101;
+
+/* ===== 小工具 ===== */
+function fmtNum(x) {
+  if (x === null || x === undefined || !isFinite(x)) { return '—'; }
+  if (Math.abs(x - Math.round(x)) < 1e-9) { return String(Math.round(x)); }
+  return String(Number(x.toFixed(4)));
+}
+function fmtDist(x) {
+  if (x === null || x === undefined || !isFinite(x)) { return '—'; }
+  if (Math.abs(x - Math.round(x)) < 1e-9) { return String(Math.round(x)); }
+  return x.toFixed(2);
+}
+function vertexName(i) { return '点 ' + (i + 1); }
+function labels(arr) {
+  var out = [], i;
+  for (i = 0; i < arr.length; i++) { out.push(arr[i] + 1); }
+  return out.join(' → ');
+}
+function cloneEdges(arr) {
+  var out = [], i;
+  if (!arr) { return out; }
+  for (i = 0; i < arr.length; i++) { out.push({ u: arr[i].u, v: arr[i].v, w: arr[i].w }); }
+  return out;
+}
+
+/* ===== 输入解析 ===== */
+function parsePoints(text) {
+  if (Array.isArray(text)) {
+    text = text.map(function (p) { return Array.isArray(p) ? p.join(',') : String(p); }).join(';');
+  }
+  var tokens = String(text === undefined || text === null ? '' : text)
+    .split(/[;；\n\r|]+/)
+    .map(function (x) { return x.trim(); })
+    .filter(function (x) { return x.length > 0; });
+  var errors = [], points = [], seen = {}, i;
+  if (tokens.length < 3) { errors.push('至少需要 3 个点（当前 ' + tokens.length + ' 个）'); }
+  if (tokens.length > 9) { errors.push('最多 9 个点（当前 ' + tokens.length + ' 个）'); }
+  for (i = 0; i < tokens.length; i++) {
+    var parts = tokens[i].split(/[,，\s]+/).filter(function (x) { return x.length > 0; });
+    if (parts.length !== 2) { errors.push('第 ' + (i + 1) + ' 个点 "' + tokens[i] + '" 不是 x,y 两个坐标'); continue; }
+    if (!/^-?\d+(\.\d+)?$/.test(parts[0]) || !/^-?\d+(\.\d+)?$/.test(parts[1])) {
+      errors.push('第 ' + (i + 1) + ' 个点 "' + tokens[i] + '" 含非数字坐标'); continue;
+    }
+    var x = parseFloat(parts[0]), y = parseFloat(parts[1]);
+    if (x < 0 || x > 999 || y < 0 || y > 999) { errors.push('第 ' + (i + 1) + ' 个点坐标超出范围 0–999'); continue; }
+    var key = x + ',' + y;
+    if (seen[key]) { errors.push('第 ' + (i + 1) + ' 个点与之前的点重合'); continue; }
+    seen[key] = true;
+    points.push({ x: x, y: y });
+  }
+  if (errors.length === 0) {
+    return { points: points, errors: [] };
+  }
+  return { points: [], errors: errors };
+}
+
+/* ===== 预设样例 ===== */
+function presetDataset(kind) {
+  if (kind === 'square') {
+    return { points: [{ x: 100, y: 100 }, { x: 500, y: 100 }, { x: 500, y: 500 }, { x: 100, y: 500 }] };
+  }
+  if (kind === 'clustered') {
+    return { points: [
+      { x: 100, y: 110 }, { x: 160, y: 70 }, { x: 210, y: 160 },
+      { x: 470, y: 90 }, { x: 540, y: 130 }, { x: 520, y: 230 }, { x: 300, y: 300 }
+    ] };
+  }
+  /* default：6 点（MST 抄近路非最优，比值约 1.305） */
+  return { points: [
+    { x: 461, y: 86 }, { x: 319, y: 258 }, { x: 74, y: 197 },
+    { x: 262, y: 62 }, { x: 581, y: 166 }, { x: 337, y: 62 }
+  ] };
+}
+function datasetToText(ds) {
+  return ds.points.map(function (p) { return p.x + ',' + p.y; }).join('; ');
+}
+function sampleData(kind) {
+  if (kind === 'square') { return '100,100; 500,100; 500,500; 100,500'; }
+  if (kind === 'clustered') { return '100,110; 160,70; 210,160; 470,90; 540,130; 520,230; 300,300'; }
+  return datasetToText(presetDataset('default'));
+}
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function randomDataset() {
+  SEED = Math.floor(Math.random() * 2147483646) + 1;
+  var rnd = lcg(SEED);
+  var n = 5 + Math.floor(rnd() * 3); /* 5..7 */
+  var points = [], seen = {}, tries = 0;
+  while (points.length < n && tries < 500) {
+    tries++;
+    var x = 60 + Math.floor(rnd() * 560);
+    var y = 60 + Math.floor(rnd() * 260);
+    var key = x + ',' + y;
+    if (seen[key]) { continue; }
+    seen[key] = true;
+    points.push({ x: x, y: y });
+  }
+  return { points: points };
+}
+function distMatrix(points) {
+  var n = points.length, dist = [], i, j;
+  for (i = 0; i < n; i++) {
+    dist.push([]);
+    for (j = 0; j < n; j++) { dist[i].push(0); }
+  }
+  for (i = 0; i < n; i++) {
+    for (j = i + 1; j < n; j++) {
+      var dx = points[i].x - points[j].x, dy = points[i].y - points[j].y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      dist[i][j] = d; dist[j][i] = d;
+    }
+  }
+  return dist;
+}
+
+/* ===== 精确最优：Held–Karp DP ===== */
+function heldKarp(dist) {
+  var n = dist.length;
+  if (n === 0) { return { cost: 0, order: [] }; }
+  if (n === 1) { return { cost: 0, order: [0] }; }
+  var N = 1 << n, mask, v, u;
+  var dp = [], parent = [];
+  for (mask = 0; mask < N; mask++) {
+    dp.push([]); parent.push([]);
+    for (v = 0; v < n; v++) { dp[mask].push(Infinity); parent[mask].push(-1); }
+  }
+  dp[1][0] = 0;
+  for (mask = 1; mask < N; mask++) {
+    for (v = 0; v < n; v++) {
+      if (!(mask & (1 << v)) || dp[mask][v] === Infinity) { continue; }
+      for (u = 0; u < n; u++) {
+        if (mask & (1 << u)) { continue; }
+        var nmask = mask | (1 << u);
+        var nd = dp[mask][v] + dist[v][u];
+        if (nd < dp[nmask][u] - 1e-12) {
+          dp[nmask][u] = nd;
+          parent[nmask][u] = v;
+        }
+      }
+    }
+  }
+  var full = N - 1, best = Infinity, bestV = -1;
+  for (v = 1; v < n; v++) {
+    var val = dp[full][v] + dist[v][0];
+    if (val < best - 1e-12) { best = val; bestV = v; }
+  }
+  var order = [], m = full, curV = bestV, guard = 0;
+  while (curV !== -1 && guard < n + 2) {
+    order.push(curV);
+    var p = parent[m][curV];
+    m = m & ~(1 << curV);
+    curV = p;
+    guard++;
+  }
+  order.reverse();
+  return { cost: best, order: order };
+}
+
+/* ===== 独立暴力：枚举所有排列 ===== */
+function brutePerm(dist) {
+  var n = dist.length;
+  if (n < 2) { return { minCost: 0, optCount: 1, permCount: 1 }; }
+  var arr = [], i;
+  for (i = 1; i < n; i++) { arr.push(i); }
+  var best = Infinity, optCount = 0, permCount = 0;
+  function permute(a, l) {
+    if (l === a.length) {
+      permCount++;
+      var cost = dist[0][a[0]];
+      for (var k = 0; k < a.length - 1; k++) { cost += dist[a[k]][a[k + 1]]; }
+      cost += dist[a[a.length - 1]][0];
+      if (cost < best - 1e-12) { best = cost; optCount = 1; }
+      else if (Math.abs(cost - best) <= 1e-9) { optCount++; }
+      return;
+    }
+    for (var k = l; k < a.length; k++) {
+      var tmp = a[l]; a[l] = a[k]; a[k] = tmp;
+      permute(a, l + 1);
+      tmp = a[l]; a[l] = a[k]; a[k] = tmp;
+    }
+  }
+  permute(arr, 0);
+  return { minCost: best, optCount: optCount, permCount: permCount };
+}
+function triangleCheck(dist) {
+  var n = dist.length, violations = 0, i, j, k;
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < n; j++) {
+      if (j === i) { continue; }
+      for (k = 0; k < n; k++) {
+        if (k === i || k === j) { continue; }
+        if (dist[i][k] > dist[i][j] + dist[j][k] + 1e-9) { violations++; }
+      }
+    }
+  }
+  return { ok: violations === 0, violations: violations };
+}
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  var ln = null;
+  if (o.line !== undefined && o.line !== null) {
+    ln = Array.isArray(o.line) ? o.line.slice() : o.line;
+  }
+  steps.push({
+    phase: o.phase || 'init',
+    inTree: (o.inTree || []).slice(),
+    mstEdges: cloneEdges(o.mstEdges),
+    curEdge: o.curEdge ? { u: o.curEdge.u, v: o.curEdge.v, w: o.curEdge.w } : null,
+    visited: (o.visited || []).slice(),
+    curVertex: (o.curVertex === undefined ? -1 : o.curVertex),
+    preorder: (o.preorder || []).slice(),
+    fullWalk: (o.fullWalk || []).slice(),
+    tour: (o.tour || []).slice(),
+    tourEdges: cloneEdges(o.tourEdges),
+    line: ln,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    final: !!o.final,
+    wMST: (o.wMST === undefined ? null : o.wMST),
+    tourCost: (o.tourCost === undefined ? null : o.tourCost),
+    optCost: (o.optCost === undefined ? null : o.optCost)
+  });
+}
+function failSteps(msg) {
+  CURRENT = null;
+  HELD = null;
+  BRUTE = null;
+  steps = [{
+    phase: 'fail', inTree: [], mstEdges: [], curEdge: null, visited: [], curVertex: -1,
+    preorder: [], fullWalk: [], tour: [], tourEdges: [], line: null,
+    desc: '输入错误：' + msg, tag: 'fail', final: true, wMST: null, tourCost: null, optCost: null
+  }];
+  return steps;
+}
+
+/* ===== 构建全部步骤 ===== */
+function buildSteps(input) {
+  var ds;
+  if (input && input.points && input.points.length) { ds = input; }
+  else { ds = parsePoints(input); }
+  if (ds.errors && ds.errors.length > 0) { return failSteps(ds.errors.join('；')); }
+  var points = ds.points.map(function (p) { return { x: p.x, y: p.y }; });
+  var n = points.length;
+  var dist = distMatrix(points);
+  CURRENT = { points: points, n: n, dist: dist };
+  HELD = heldKarp(dist);
+  BRUTE = brutePerm(dist);
+  steps = [];
+
+  var inTree = [], i, j;
+  for (i = 0; i < n; i++) { inTree.push(false); }
+  inTree[0] = true;
+  var mstEdges = [], wMST = 0;
+  snap({
+    phase: 'init', line: 't1', tag: 'init', inTree: inTree.slice(), mstEdges: [], visited: [],
+    desc: '初始化：共 ' + n + ' 个点，欧氏距离自动满足三角不等式。从点 1 出发做 Prim 求 MST T：初始 S = {1}。'
+  });
+
+  for (var step = 1; step < n; step++) {
+    var bestW = Infinity, bu = -1, bv = -1;
+    for (i = 0; i < n; i++) {
+      if (!inTree[i]) { continue; }
+      for (j = 0; j < n; j++) {
+        if (inTree[j]) { continue; }
+        var w = dist[i][j];
+        if (w < bestW - 1e-12 || (Math.abs(w - bestW) <= 1e-12 && (bu === -1 || i < bu || (i === bu && j < bv)))) {
+          bestW = w; bu = i; bv = j;
+        }
+      }
+    }
+    inTree[bv] = true;
+    mstEdges.push({ u: bu, v: bv, w: bestW });
+    wMST += bestW;
+    snap({
+      phase: 'prim', line: 't1', tag: 'prim', inTree: inTree.slice(), mstEdges: mstEdges.slice(),
+      curEdge: { u: bu, v: bv, w: bestW }, curVertex: bv, wMST: wMST,
+      desc: 'Prim 第 ' + step + ' 步：在割 (S, V−S) 中选最轻跨边 (' + (bu + 1) + ', ' + (bv + 1) +
+        ')，欧氏距离 w = ' + fmtDist(bestW) + '；把' + vertexName(bv) + '加入树 S。当前 w(MST 部分) = ' +
+        fmtDist(wMST) + '。'
+    });
+  }
+
+  /* 建 MST 邻接表（按顶点编号升序做 DFS） */
+  var adj = [];
+  for (i = 0; i < n; i++) { adj.push([]); }
+  for (i = 0; i < mstEdges.length; i++) {
+    adj[mstEdges[i].u].push(mstEdges[i].v);
+    adj[mstEdges[i].v].push(mstEdges[i].u);
+  }
+  for (i = 0; i < n; i++) { adj[i].sort(function (a, b) { return a - b; }); }
+
+  var preorder = [], walk = [];
+  function dfs(u, parent) {
+    preorder.push(u);
+    walk.push(u);
+    for (var k = 0; k < adj[u].length; k++) {
+      var v = adj[u][k];
+      if (v !== parent) {
+        dfs(v, u);
+        walk.push(u);
+      }
+    }
+  }
+  dfs(0, -1);
+
+  /* DFS 先序遍历步骤 */
+  var visited = [];
+  for (i = 0; i < preorder.length; i++) {
+    visited.push(preorder[i]);
+    snap({
+      phase: 'walk', line: ['t2', 't3'], tag: 'walk', inTree: inTree.slice(), mstEdges: mstEdges.slice(),
+      visited: visited.slice(), curVertex: preorder[i], preorder: preorder.slice(0, i + 1), wMST: wMST,
+      desc: '对 MST 做 DFS 先序遍历：第 ' + (i + 1) + ' 个访问' + vertexName(preorder[i]) +
+        '；先序序列 π = [' + labels(preorder.slice(0, i + 1)) + ']。'
+    });
+  }
+  snap({
+    phase: 'walk', line: 't3', tag: 'walk', inTree: inTree.slice(), mstEdges: mstEdges.slice(),
+    visited: preorder.slice(), curVertex: -1, preorder: preorder.slice(), fullWalk: walk.slice(), wMST: wMST,
+    desc: '完整 DFS 走法 W（每条树边往返一次）：' + labels(walk) + '；长度 = 2·w(T) = 2×' +
+      fmtDist(wMST) + ' = ' + fmtDist(2 * wMST) + ' ≤ 2·OPT。接下来抄近路跳过重复点。'
+  });
+
+  /* 抄近路：按先序顺序连接并闭合 */
+  var tour = preorder.slice();
+  var tourEdges = [], tourCost = 0;
+  for (i = 0; i < n; i++) {
+    var u = tour[i], v = tour[(i + 1) % n];
+    var tw = dist[u][v];
+    tourEdges.push({ u: u, v: v, w: tw });
+    tourCost += tw;
+    snap({
+      phase: 'shortcut', line: 't4', tag: 'shortcut', inTree: inTree.slice(), mstEdges: mstEdges.slice(),
+      visited: tour.slice(), curEdge: { u: u, v: v, w: tw }, preorder: preorder.slice(), fullWalk: walk.slice(),
+      tour: tour.slice(), tourEdges: tourEdges.slice(), wMST: wMST, tourCost: tourCost,
+      desc: '抄近路：按先序 π 从' + vertexName(u) + '直接连到' + vertexName(v) + '（欧氏距离 ' +
+        fmtDist(tw) + '）' + (i === n - 1 ? '，闭合回到起点，得到哈密顿回路 H = [' + labels(tour) + ']。' : '。') +
+        ' 当前回路代价 = ' + fmtDist(tourCost) + '，完整走法代价 2·w(T) = ' + fmtDist(2 * wMST) + '。'
+    });
+  }
+
+  var opt = HELD.cost;
+  var ratio = opt > 0 ? (tourCost / opt) : null;
+  snap({
+    phase: 'finish', line: 't5', tag: 'finish', final: true, inTree: inTree.slice(), mstEdges: mstEdges.slice(),
+    visited: tour.slice(), preorder: preorder.slice(), fullWalk: walk.slice(), tour: tour.slice(),
+    tourEdges: tourEdges.slice(), wMST: wMST, tourCost: tourCost, optCost: opt,
+    desc: '算法结束：MST w(T) = ' + fmtDist(wMST) + '，完整走法 2·w(T) = ' + fmtDist(2 * wMST) +
+      '，抄近路回路 H = [' + labels(tour) + ']，代价 = ' + fmtDist(tourCost) + ' = ' + fmtNum(ratio) +
+      '×OPT（Held–Karp 最优 = ' + fmtDist(opt) + '）≤ 2·OPT ✓；暴力排列 ' + BRUTE.permCount +
+      ' 种也得 ' + fmtDist(BRUTE.minCost) + '。'
+  });
+  return steps;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) { want = (typeof line === 'string') ? [line] : line; }
+  var lines = document.querySelectorAll('.ln'), i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) { if (want[w] === id) { on = true; break; } }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+}
+
+/* ===== 渲染：点坐标投影 ===== */
+function project(ds) {
+  var W = 760, H = 400, pad = 55;
+  var n = ds.points.length, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, i;
+  for (i = 0; i < n; i++) {
+    if (ds.points[i].x < minX) { minX = ds.points[i].x; }
+    if (ds.points[i].x > maxX) { maxX = ds.points[i].x; }
+    if (ds.points[i].y < minY) { minY = ds.points[i].y; }
+    if (ds.points[i].y > maxY) { maxY = ds.points[i].y; }
+  }
+  var out = [];
+  for (i = 0; i < n; i++) {
+    var x = (maxX === minX) ? W / 2 : pad + (ds.points[i].x - minX) / (maxX - minX) * (W - 2 * pad);
+    var y = (maxY === minY) ? H / 2 : H - (pad + (ds.points[i].y - minY) / (maxY - minY) * (H - 2 * pad));
+    out.push({ x: x, y: y });
+  }
+  return out;
+}
+
+/* ===== 渲染：图 SVG ===== */
+function renderGraph(st) {
+  var view = $('graphView'), empty = $('graphEmpty');
+  if (!CURRENT) {
+    if (view) { view.innerHTML = ''; }
+    if (empty) { empty.style.display = 'flex'; empty.textContent = '输入无效：请检查点列表（如 80,210; 240,70; 430,120）'; }
+    return;
+  }
+  if (empty) { empty.style.display = 'none'; }
+  var W = 760, H = 400, n = CURRENT.n, pos = project(CURRENT);
+  var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="TSP 近似图">';
+  var i, j;
+  /* 完全图淡线 */
+  for (i = 0; i < n; i++) {
+    for (j = i + 1; j < n; j++) {
+      svg += '<line class="alledge" x1="' + pos[i].x.toFixed(1) + '" y1="' + pos[i].y.toFixed(1) +
+        '" x2="' + pos[j].x.toFixed(1) + '" y2="' + pos[j].y.toFixed(1) + '"></line>';
+    }
+  }
+  /* MST 边 */
+  for (i = 0; i < st.mstEdges.length; i++) {
+    var e = st.mstEdges[i];
+    var ec = 'mstedge';
+    if (st.phase === 'prim' && st.curEdge && st.curEdge.u === e.u && st.curEdge.v === e.v) { ec += ' cur'; }
+    svg += '<line class="' + ec + '" x1="' + pos[e.u].x.toFixed(1) + '" y1="' + pos[e.u].y.toFixed(1) +
+      '" x2="' + pos[e.v].x.toFixed(1) + '" y2="' + pos[e.v].y.toFixed(1) + '"></line>';
+  }
+  /* 回路边 */
+  for (i = 0; i < st.tourEdges.length; i++) {
+    var te = st.tourEdges[i];
+    var tc = 'touredge';
+    if (st.phase === 'shortcut' && st.curEdge &&
+      ((st.curEdge.u === te.u && st.curEdge.v === te.v) || (st.curEdge.u === te.v && st.curEdge.v === te.u))) {
+      tc += ' cur';
+    }
+    svg += '<line class="' + tc + '" x1="' + pos[te.u].x.toFixed(1) + '" y1="' + pos[te.u].y.toFixed(1) +
+      '" x2="' + pos[te.v].x.toFixed(1) + '" y2="' + pos[te.v].y.toFixed(1) + '"></line>';
+  }
+  /* 顶点 */
+  var curSet = {};
+  if (st.curEdge) { curSet[st.curEdge.u] = true; curSet[st.curEdge.v] = true; }
+  if (st.curVertex >= 0) { curSet[st.curVertex] = true; }
+  for (i = 0; i < n; i++) {
+    var cls = 'vnode';
+    var isVisited = (st.visited.indexOf(i) !== -1);
+    if (isVisited) { cls += ' visited'; }
+    else if (st.inTree[i]) { cls += ' inTree'; }
+    if (curSet[i]) { cls += ' cur'; }
+    var ord = '';
+    if (st.tour.length > 0) {
+      var ti = st.tour.indexOf(i);
+      if (ti !== -1) { ord = '#' + (ti + 1); }
+    } else if (st.preorder.length > 0) {
+      var pi = st.preorder.indexOf(i);
+      if (pi !== -1) { ord = '#' + (pi + 1); }
+    }
+    svg += '<g class="' + cls + '" data-v="' + (i + 1) + '" transform="translate(' + pos[i].x.toFixed(1) + ',' +
+      pos[i].y.toFixed(1) + ')">' +
+      '<circle class="ring" r="22"></circle>' +
+      '<circle class="body" r="16"></circle>' +
+      '<text class="vlab" x="0" y="1">' + (i + 1) + '</text>' +
+      (ord ? '<text class="ordlab" x="0" y="28">' + ord + '</text>' : '') +
+      '</g>';
+  }
+  svg += '</svg>';
+  if (view) { view.innerHTML = svg; }
+}
+
+/* ===== 渲染：MST 边表 / 统计 ===== */
+function renderTables(st) {
+  var mh = '', i;
+  if (!CURRENT) {
+    mh = '<tr><td colspan="3" class="na">（输入无效）</td></tr>';
+  } else if (st.mstEdges.length === 0) {
+    mh = '<tr><td colspan="3" class="na">（尚未选择 MST 边）</td></tr>';
+  } else {
+    for (i = 0; i < st.mstEdges.length; i++) {
+      var e = st.mstEdges[i];
+      var rowCls = (st.phase === 'prim' && i === st.mstEdges.length - 1) ? 'cur' : '';
+      mh += '<tr class="' + rowCls + '"><td>' + (i + 1) + '</td><td>(' + (e.u + 1) + ', ' + (e.v + 1) +
+        ')</td><td class="num">' + fmtDist(e.w) + '</td></tr>';
+    }
+    if (st.wMST !== null) {
+      mh += '<tr class="chg"><td>合计</td><td>w(T)</td><td class="num">' + fmtDist(st.wMST) + '</td></tr>';
+    }
+  }
+  if ($('mstBody')) { $('mstBody').innerHTML = mh; }
+
+  var sh = '';
+  if (!CURRENT) {
+    sh = '<tr><td colspan="2" class="na">（输入无效）</td></tr>';
+  } else {
+    var opt = HELD ? HELD.cost : null;
+    var ratio = (opt && st.tourCost !== null) ? (st.tourCost / opt) : null;
+    var tri = triangleCheck(CURRENT.dist);
+    sh += '<tr><td>点数 n</td><td class="num">' + CURRENT.n + '</td></tr>';
+    sh += '<tr><td>MST 权重 w(T)</td><td class="num ' + (st.wMST !== null ? 'ok' : 'na') + '">' +
+      (st.wMST === null ? '—' : fmtDist(st.wMST)) + '</td></tr>';
+    sh += '<tr><td>完整走法 2·w(T)</td><td class="num ' + (st.wMST !== null ? 'ok' : 'na') + '">' +
+      (st.wMST === null ? '—' : fmtDist(2 * st.wMST)) + '</td></tr>';
+    sh += '<tr><td>DFS 先序 π</td><td class="num">' + (st.preorder.length ? labels(st.preorder) : '—') + '</td></tr>';
+    sh += '<tr><td>回路 H</td><td class="num">' + (st.tour.length ? labels(st.tour) : '—') + '</td></tr>';
+    sh += '<tr><td>回路代价 w(H)</td><td class="num ' + (st.tourCost !== null ? 'ok' : 'na') + '">' +
+      (st.tourCost === null ? '—' : fmtDist(st.tourCost)) + '</td></tr>';
+    sh += '<tr><td>最优 TSP（Held–Karp）</td><td class="num ' + (opt !== null ? 'ok' : 'na') + '">' +
+      (opt === null ? '—' : fmtDist(opt)) + '</td></tr>';
+    sh += '<tr><td>暴力排列最小</td><td class="num ' + (BRUTE ? 'ok' : 'na') + '">' +
+      (BRUTE ? fmtDist(BRUTE.minCost) : '—') + '</td></tr>';
+    sh += '<tr><td>近似比 w(H) / OPT</td><td class="num ' + (ratio !== null ? 'ok' : 'na') + '">' +
+      (ratio === null ? '—' : fmtNum(ratio)) + '</td></tr>';
+    sh += '<tr><td>理论上界</td><td class="num">2</td></tr>';
+    sh += '<tr><td>三角不等式</td><td class="num ' + (tri.ok ? 'ok' : 'bad') + '">' +
+      (tri.ok ? '✓ 成立' : '✗ 违反') + '</td></tr>';
+  }
+  if ($('statBody')) { $('statBody').innerHTML = sh; }
+}
+
+/* ===== 渲染：状态 / banner ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function phaseLabel(ph) {
+  if (ph === 'init') { return '初始化'; }
+  if (ph === 'prim') { return 'Prim 求 MST'; }
+  if (ph === 'walk') { return 'DFS 先序遍历'; }
+  if (ph === 'shortcut') { return '抄近路成回路'; }
+  if (ph === 'finish') { return '完成'; }
+  if (ph === 'fail') { return '输入错误'; }
+  return ph;
+}
+function renderStatus(st) {
+  var d = $('desc');
+  if (d) { d.textContent = st.desc; d.className = 'desc t-' + st.tag; }
+  var chips = [];
+  chips.push(pill('', '阶段', phaseLabel(st.phase)));
+  if (CURRENT) {
+    chips.push(pill('', 'n', CURRENT.n));
+    if (st.wMST !== null) { chips.push(pill('cx', 'w(T)', fmtDist(st.wMST))); }
+    if (st.wMST !== null) { chips.push(pill('', '2·w(T)', fmtDist(2 * st.wMST))); }
+    if (st.tourCost !== null) { chips.push(pill('ci', 'w(H)', fmtDist(st.tourCost))); }
+    if (HELD) { chips.push(pill('cv', 'OPT', fmtDist(HELD.cost))); }
+    if (st.tourCost !== null && HELD && HELD.cost > 0) {
+      chips.push(pill('ci', '比值', fmtNum(st.tourCost / HELD.cost)));
+    }
+  }
+  if ($('chips')) { $('chips').innerHTML = chips.join(''); }
+
+  var ban = $('banner');
+  if (!ban) { return; }
+  if (st.phase === 'fail') {
+    ban.className = 'banner show bad';
+    ban.innerHTML = '❌ ' + st.desc;
+  } else if (st.final && CURRENT) {
+    var opt = HELD ? HELD.cost : null;
+    var ratio = opt ? (st.tourCost / opt) : null;
+    ban.className = 'banner show';
+    ban.innerHTML = '✅ <b>度量 TSP 2-近似</b>：MST w(T) = <b>' + fmtDist(st.wMST) + '</b> ≤ OPT；' +
+      '2·w(T) = <b>' + fmtDist(2 * st.wMST) + '</b> ≤ 2·OPT；抄近路回路 H = [' + labels(st.tour) +
+      ']，w(H) = <b>' + fmtDist(st.tourCost) + '</b>；OPT = <b>' + fmtDist(opt) + '</b>；比值 = <b>' +
+      fmtNum(ratio) + '</b> ≤ 2 ✓';
+  } else if (st.phase === 'prim' && st.curEdge) {
+    ban.className = 'banner show warn';
+    ban.innerHTML = '🌲 Prim 加入 MST 边 <b>(' + (st.curEdge.u + 1) + ', ' + (st.curEdge.v + 1) +
+      ')</b>，权重 = ' + fmtDist(st.curEdge.w) + '；当前 w(MST 部分) = ' + fmtDist(st.wMST) + '。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：独立校验 ===== */
+function tourCostFromOrder(dist, order) {
+  var n = order.length, c = 0, i;
+  for (i = 0; i < n; i++) { c += dist[order[i]][order[(i + 1) % n]]; }
+  return c;
+}
+function isHamiltonianOrder(order, n) {
+  if (order.length !== n) { return false; }
+  var seen = {}, i;
+  for (i = 0; i < n; i++) {
+    var v = order[i];
+    if (v < 0 || v >= n || seen[v]) { return false; }
+    seen[v] = true;
+  }
+  return true;
+}
+function renderCheck(st) {
+  var head = $('checkHead'), body = $('cmpBody');
+  if (!CURRENT) {
+    if (body) { body.innerHTML = '<tr><td colspan="3" class="na">（输入无效）</td></tr>'; }
+    if (head) { head.innerHTML = '输入无效，未做独立校验。'; }
+    return;
+  }
+  var n = CURRENT.n, tri = triangleCheck(CURRENT.dist);
+  var opt = HELD ? HELD.cost : null;
+  var ratio = (opt && st.tourCost !== null) ? (st.tourCost / opt) : null;
+  var rows = '';
+  rows += '<tr><td>w(T)（MST 下界）</td><td class="num">' + (st.wMST === null ? '—' : fmtDist(st.wMST)) +
+    '</td><td>≤ OPT（删去最优回路一条边即生成树）</td></tr>';
+  rows += '<tr><td>2·w(T)（完整走法）</td><td class="num">' + (st.wMST === null ? '—' : fmtDist(2 * st.wMST)) +
+    '</td><td>每条树边往返一次 ⇒ = 2·w(T)</td></tr>';
+  rows += '<tr><td>w(H)（抄近路回路）</td><td class="num">' + (st.tourCost === null ? '—' : fmtDist(st.tourCost)) +
+    '</td><td>由三角不等式 ≤ 2·w(T)</td></tr>';
+  rows += '<tr><td>OPT（Held–Karp 精确）</td><td class="num">' + (opt === null ? '—' : fmtDist(opt)) +
+    '</td><td>顺序 ' + (HELD && HELD.order.length ? labels(HELD.order.concat([HELD.order[0]])) : '—') + '</td></tr>';
+  rows += '<tr><td>OPT（暴力排列）</td><td class="num">' + (BRUTE ? fmtDist(BRUTE.minCost) : '—') +
+    '</td><td>' + (BRUTE ? BRUTE.permCount + ' 个排列中 ' + BRUTE.optCount + ' 个最优' : '—') + '</td></tr>';
+  rows += '<tr><td>近似比 w(H) / OPT</td><td class="num">' + (ratio === null ? '—' : fmtNum(ratio)) +
+    '</td><td>理论上界 2</td></tr>';
+  if (body) { body.innerHTML = rows; }
+  if (!head) { return; }
+  if (st.final) {
+    var validTour = isHamiltonianOrder(st.tour, n);
+    var recomputed = tourCostFromOrder(CURRENT.dist, st.tour);
+    var tourCostOk = Math.abs(recomputed - st.tourCost) <= 1e-7;
+    var ratioOk = ratio !== null && ratio <= 2 + 1e-9;
+    var heldVsBrute = (BRUTE && Math.abs(BRUTE.minCost - opt) <= 1e-7);
+    var mstLower = st.wMST <= opt + 1e-7;
+    head.innerHTML = '<b>独立校验结论</b>：H 是哈密顿回路 <b class="' + (validTour ? 'ok' : 'bad') + '">' +
+      (validTour ? '✓' : '✗') + '</b>，重算回路代价 ' + fmtDist(recomputed) + ' <b class="' +
+      (tourCostOk ? 'ok' : 'bad') + '">' + (tourCostOk ? '✓ 一致' : '✗ 不一致') + '</b>；' +
+      'w(T) = ' + fmtDist(st.wMST) + ' ≤ OPT = ' + fmtDist(opt) + ' <b class="' + (mstLower ? 'ok' : 'bad') +
+      '">' + (mstLower ? '✓' : '✗') + '</b>；2·w(T) = ' + fmtDist(2 * st.wMST) + ' ≤ 2·OPT；' +
+      'w(H) = ' + fmtDist(st.tourCost) + ' ≤ 2·w(T) <b class="' + (st.tourCost <= 2 * st.wMST + 1e-7 ? 'ok' : 'bad') +
+      '">' + (st.tourCost <= 2 * st.wMST + 1e-7 ? '✓' : '✗') + '</b>（三角不等式抄近路不增距）；' +
+      '近似比 = <b>' + fmtNum(ratio) + '</b> ≤ 2 <b class="' + (ratioOk ? 'ok' : 'bad') + '">' +
+      (ratioOk ? '✓' : '✗') + '</b>；Held–Karp vs 暴力排列（' + (BRUTE ? BRUTE.permCount : '—') +
+      ' 个排列）：<b class="' + (heldVsBrute ? 'ok' : 'bad') + '">' + (heldVsBrute ? '✓ 一致' : '✗ 不一致') +
+      '</b>；欧氏距离三角不等式：<b class="' + (tri.ok ? 'ok' : 'bad') + '">' + (tri.ok ? '✓ 成立' : '✗ 违反') +
+      '</b>。';
+  } else {
+    head.innerHTML = '独立校验（Held–Karp 精确最优、暴力枚举全部排列、三角不等式检查、验证 w(H) ≤ 2·w(T) ≤ 2·OPT）将在最后一步给出结论；当前阶段：' +
+      phaseLabel(st.phase) + '。';
+  }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderCode(st.line);
+  renderGraph(st);
+  renderTables(st);
+  renderStatus(st);
+  renderCheck(st);
+  if ($('scrub')) { $('scrub').value = String(cur); }
+  if ($('counter')) { $('counter').textContent = (cur + 1) + ' / ' + steps.length; }
+  if ($('btnPrev')) { $('btnPrev').disabled = (cur === 0); }
+  if ($('btnNext')) { $('btnNext').disabled = (cur === steps.length - 1); }
+  if ($('btnFirst')) { $('btnFirst').disabled = (cur === 0); }
+  if ($('btnLast')) { $('btnLast').disabled = (cur === steps.length - 1); }
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 800 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  if ($('btnPlay')) { $('btnPlay').textContent = '⏸ 暂停'; }
+  schedule();
+}
+function stepBy(d) { pause(); go(cur + d); }
+
+/* ===== 应用数据集 ===== */
+function applyDataset(input, updateInput) {
+  pause();
+  if (updateInput && typeof input === 'string' && $('pointInput')) { $('pointInput').value = input; }
+  buildSteps(input);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+function applySample(kind) {
+  var ds = presetDataset(kind);
+  if ($('pointInput')) { $('pointInput').value = datasetToText(ds); }
+  if ($('sampleSel')) { $('sampleSel').value = kind; }
+  applyDataset(ds, false);
+}
+function applyCustom() {
+  var text = $('pointInput') ? $('pointInput').value : '';
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(text, false);
+}
+function randApply() {
+  var ds = randomDataset();
+  if ($('pointInput')) { $('pointInput').value = datasetToText(ds); }
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(ds, false);
+}
+
+/* ===== 对外测试接口 ===== */
+var TSP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getCur: function () { return cur; },
+  getCurrent: function () { return CURRENT; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render,
+  parsePoints: parsePoints,
+  presetDataset: presetDataset,
+  sampleData: sampleData,
+  randomDataset: randomDataset,
+  heldKarp: heldKarp,
+  brutePerm: brutePerm,
+  distMatrix: distMatrix,
+  triangleCheck: triangleCheck
+};
+if (typeof globalThis !== 'undefined') { globalThis.TSP_API = TSP_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('sampleSel')) {
+    $('sampleSel').addEventListener('change', function () {
+      var v = $('sampleSel').value;
+      if (v === 'custom') { return; }
+      applySample(v);
+    });
+  }
+  if ($('btnApply')) { $('btnApply').addEventListener('click', applyCustom); }
+  if ($('btnRand')) { $('btnRand').addEventListener('click', randApply); }
+  if ($('pointInput')) {
+    $('pointInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+  }
+  if ($('btnFirst')) { $('btnFirst').addEventListener('click', function () { pause(); go(0); }); }
+  if ($('btnPrev')) { $('btnPrev').addEventListener('click', function () { stepBy(-1); }); }
+  if ($('btnNext')) { $('btnNext').addEventListener('click', function () { stepBy(1); }); }
+  if ($('btnLast')) { $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); }); }
+  if ($('btnPlay')) { $('btnPlay').addEventListener('click', play); }
+  if ($('scrub')) {
+    $('scrub').addEventListener('input', function () {
+      pause();
+      go(parseInt($('scrub').value, 10));
+    });
+  }
+  if ($('speedSel')) {
+    $('speedSel').addEventListener('change', function () {
+      speed = parseFloat($('speedSel').value);
+      if (playing) { schedule(); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+  applySample($('sampleSel') ? $('sampleSel').value : 'default');
+});
+</script>
+</body>
+</html>

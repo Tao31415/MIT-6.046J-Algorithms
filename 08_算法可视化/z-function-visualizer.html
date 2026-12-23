@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z 函数与扩展 KMP · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:170px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .txtinput.off{opacity:.34;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .codegroup.off{display:none}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 14px 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d6}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* ---------- 字符序列 ---------- */
+  .seqbox{overflow-x:auto;padding:2px 0 8px}
+  .seqwrap{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .seqlabel{
+    position:sticky;left:0;z-index:3;flex:none;width:26px;text-align:center;
+    font-family:ui-monospace,monospace;font-size:11px;color:var(--dim);
+    background:#0f1829;border:1px solid #1c2a41;border-radius:6px;padding:2px 0;
+  }
+  .chrow{display:flex;gap:4px;width:max-content;flex:none;padding:2px 0}
+  .ch{
+    flex:none;width:30px;height:34px;border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:15px;font-weight:700;
+    background:#101c30;border:1px solid #1e2e49;color:#b9ccea;
+    transition:background .18s,color .18s,box-shadow .18s,border-color .18s;
+  }
+  .ch.idx{height:19px;font-size:10px;font-weight:400;color:#4a6284;background:transparent;border-color:transparent}
+  .ch.pv{height:25px;font-size:12px;background:#0d1626;color:#8fa6c6;border-color:#18243a}
+  .ch.pv.cur{background:#12283d;color:#c8f0ff;border-color:#2c6b8a}
+  .ch.pv.reuse{background:#1f1838;color:#d8b4fe;border-color:#6d4c9c}
+  .ch.box{background:#0f2238;border-color:#1f3d5c}
+  .ch.patreg{background:#141b33;border-color:#302b58;color:#c7c1ee}
+  .ch.sep{background:#241a33;border-color:#5a3c7a;color:#c4a6e8}
+  .ch.win{background:#102b38;border-color:#2a6e86;color:#bdf1ff}
+  .ch.cur{box-shadow:0 0 0 2px rgba(56,189,248,.9),0 0 15px rgba(56,189,248,.35);border-color:#38bdf8}
+  .ch.pfx{background:#0e2b28;color:#63dcc2;border-color:#1d5f57}
+  .ch.sfx{background:#2a2008;color:#ffd76a;border-color:#6b5113}
+  .ch.both{background:linear-gradient(135deg,#0e2b28,#2a2008);color:#d7f3e6;border-color:#7a6a2a}
+  .ch.hit{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#fbbf24}
+  .ch.ok{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#2dd4bf}
+  .ch.bad{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710;border-color:#fb7185}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap,.desc.t-back{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base,.desc.t-reuse{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Z 函数与扩展 KMP · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 32 章 String Matching 的线性匹配思想延伸 · Z 算法（Z-function）与 Z-MATCHER，每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/25_Z函数与扩展KMP.md"><code>07_算法专题笔记/25_Z函数与扩展KMP.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">视图</span>
+    <select id="viewSel">
+      <option value="z" selected>Z-ALGORITHM(S) · 计算 Z 数组</option>
+      <option value="match">Z-MATCHER(T, P) · 用 Z 做模式匹配</option>
+    </select>
+    <span class="lbl" id="textLbl">字符串 S</span>
+    <input class="txtinput" id="textInput" value="aabaaab" placeholder="字符串 S / 文本 T">
+    <span class="lbl">模式 P</span>
+    <input class="txtinput off" id="patInput" value="ababa" placeholder="模式串 P">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机生成</button>
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="custom" selected>自定义</option>
+      <option value="z1">Z：aabaaab</option>
+      <option value="z2">Z：abababab</option>
+      <option value="z3">Z：aaaaaa</option>
+      <option value="m1">匹配：ababa / abababcaabababa</option>
+      <option value="m2">匹配：aa / aaaaa</option>
+    </select>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="codegroup">
+        <div class="blk" data-blk="za">
+          <div class="fn">Z-ALGORITHM(S) <span>← 线性构造 Z 数组</span></div>
+          <div class="ln" data-line="z1"><span class="no">1</span><span>n ← |S|</span></div>
+          <div class="ln" data-line="z2"><span class="no">2</span><span>z[0..n−1] ← 0</span></div>
+          <div class="ln" data-line="z3"><span class="no">3</span><span>z[0] ← n                     // 约定：z[0] = n</span></div>
+          <div class="ln" data-line="z4"><span class="no">4</span><span>l ← 0, r ← 0                  // [l, r]：最靠右的 Z-box</span></div>
+          <div class="ln" data-line="z5"><span class="no">5</span><span>for i ← 1 to n − 1</span></div>
+          <div class="ln" data-line="z6"><span class="no">6</span><span>    if i ≤ r</span></div>
+          <div class="ln" data-line="z7"><span class="no">7</span><span>        z[i] ← min(r − i + 1, z[i − l])  // 复用盒内信息</span></div>
+          <div class="ln" data-line="z8"><span class="no">8</span><span>    while i + z[i] &lt; n and S[z[i]] = S[i + z[i]]</span></div>
+          <div class="ln" data-line="z9"><span class="no">9</span><span>        z[i] ← z[i] + 1                   // 逐字符扩展</span></div>
+          <div class="ln" data-line="z10"><span class="no">10</span><span>    if i + z[i] − 1 &gt; r</span></div>
+          <div class="ln" data-line="z11"><span class="no">11</span><span>        l ← i, r ← i + z[i] − 1           // 更新最右 Z-box</span></div>
+          <div class="ln" data-line="z12"><span class="no">12</span><span>return z</span></div>
+        </div>
+        <div class="code-note">
+          <b>Z-box 是什么</b>：[l, r] 是当前已处理过的最右一段，满足 <b>S[l..r] = S[0..r−l]</b>。
+          i ≤ r 时，i − l 落在盒内，<b>z[i − l]</b> 的结果可以平移复用；只有超过 r 的部分才需要继续逐字符比较。<br>
+          <b>复杂度</b>：每次成功扩展都会把右端点 r 向右推，总共至多 n 次；每个 i 至多一次失败比较 ⇒ <b>Θ(n)</b>。
+        </div>
+      </div>
+
+      <div class="codegroup off" data-view="match" id="grpMatch">
+        <div class="blk" data-blk="mma">
+          <div class="fn">Z-MATCHER(T, P) <span>← 用 Z 数组做模式匹配</span></div>
+          <div class="ln" data-line="m1"><span class="no">1</span><span>m ← |P|, n ← |T|</span></div>
+          <div class="ln" data-line="m2"><span class="no">2</span><span>S ← P + '#' + T              // '#' 是不在字母表中的分隔符</span></div>
+          <div class="ln" data-line="m3"><span class="no">3</span><span>z ← Z-ALGORITHM(S)</span></div>
+          <div class="ln" data-line="m4"><span class="no">4</span><span>matches ← ∅</span></div>
+          <div class="ln" data-line="m5"><span class="no">5</span><span>for j ← 0 to n − 1</span></div>
+          <div class="ln" data-line="m6"><span class="no">6</span><span>    if z[m + 1 + j] ≥ m</span></div>
+          <div class="ln" data-line="m7"><span class="no">7</span><span>        matches ← matches ∪ {j}</span></div>
+          <div class="ln" data-line="m8"><span class="no">8</span><span>return matches</span></div>
+        </div>
+        <div class="code-note">
+          <b>为什么行</b>：Z 值在 S = P + # + T 上计算；因为 '#' 不在 P/T 中，Z 值不会越过模式串长度 m，
+          所以 <b>z[m + 1 + j] ≥ m ⇔ P 在 T 的 j 处出现</b>。<br>
+          <b>重叠匹配</b>：从头到尾扫描每个 j，找到后不跳过，所以 "aaa" 中找 "aa" 会得到 0 和 1 两处。
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="seqbox">
+        <div class="seqwrap"><span class="seqlabel">i</span><div class="chrow" id="zIndexRow"></div></div>
+        <div class="seqwrap"><span class="seqlabel" id="strLabel">S</span><div class="chrow" id="zStrRow"></div></div>
+        <div class="seqwrap"><span class="seqlabel">z</span><div class="chrow" id="zValRow"></div></div>
+      </div>
+
+      <div class="stackrow">
+        <span>状态</span>
+        <span class="chips" id="stateChips" style="margin-top:0"></span>
+      </div>
+
+      <div class="stackrow" id="matchRow" style="display:none">
+        <span>匹配位置（T 中的起点 j）</span>
+        <span class="chips" id="matchList" style="margin-top:0"></span>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前 i / 扫描位置</span>
+        <span class="lg"><i class="dot" style="background:#1f3d5c"></i>Z-box [l, r]</span>
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>匹配上的前缀 S[0..]</span>
+        <span class="lg"><i class="dot" style="background:#6b5113"></i>匹配上的后缀 S[i..]</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>比较相同</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>比较不同（停止扩展）</span>
+        <span class="lg"><i class="dot" style="background:#6d4c9c"></i>复用的 z[i − l]</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>已确认的模式出现</span>
+        <span class="lg"><i class="dot" style="background:#5a3c7a"></i>分隔符 '#'</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的不可变快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var MODE = 'z';          /* 'z' | 'match' */
+var INPUT_TEXT = '';     /* 原始输入：字符串 S 或文本 T */
+var PAT = '';            /* 模式串 P（仅 match 模式） */
+var SEP = '';            /* 模式匹配用的分隔符 */
+var S = '';              /* 当前显示串：z 模式为 S；match 模式为 P#T */
+var Z = [];              /* 当前 Z 数组 */
+var MATCHES = [];        /* 已找到的匹配位置（T 中的 0 基起点） */
+var CMP = 0;             /* 字符比较次数 */
+var SCAN_CNT = 0;        /* 匹配扫描次数 */
+var COMBINED_M = 0;      /* 当前 match 模式的模式长度 */
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  var zi = (o.i === undefined || o.i === null) ? null : Z[o.i];
+  if (zi === undefined) { zi = null; }
+  var pfx = [], sfx = [];
+  if (zi !== null && zi > 0 && o.i !== null) {
+    var p;
+    for (p = 0; p < zi; p++) { pfx.push(p); }
+    for (p = o.i; p < o.i + zi; p++) { sfx.push(p); }
+  }
+  steps.push({
+    mode: MODE,
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    s: S,
+    z: Z.slice(),
+    i: (o.i === undefined) ? null : o.i,
+    l: (o.l === undefined) ? null : o.l,
+    r: (o.r === undefined) ? null : o.r,
+    pfx: pfx,
+    sfx: sfx,
+    zi: zi,
+    cmpA: (o.cmpA === undefined) ? null : o.cmpA,
+    cmpB: (o.cmpB === undefined) ? null : o.cmpB,
+    cmpOk: (o.cmpOk === undefined) ? null : o.cmpOk,
+    reuseAt: (o.reuseAt === undefined) ? null : o.reuseAt,
+    m: (MODE === 'match') ? COMBINED_M : 0,
+    matches: MATCHES.slice(),
+    scanJ: (o.scanJ === undefined) ? null : o.scanJ,
+    scanPos: (o.scanPos === undefined) ? null : o.scanPos,
+    scanOk: (o.scanOk === undefined) ? null : o.scanOk,
+    scanWin: !!o.scanWin,
+    cmp: CMP,
+    scanCount: SCAN_CNT
+  });
+}
+
+/* ===== 选择分隔符：保证不在 T、P 中出现 ===== */
+function pickSep(text, pattern) {
+  var cands = '#$%&*@!?;~^|';
+  var i, c;
+  for (i = 0; i < cands.length; i++) {
+    c = cands.charAt(i);
+    if (text.indexOf(c) < 0 && pattern.indexOf(c) < 0) { return c; }
+  }
+  return '\u0001';
+}
+
+/* ===== 纯函数：计算 Z 数组 ===== */
+function computeZ(s) {
+  s = String(s === undefined || s === null ? '' : s);
+  var n = s.length;
+  var z = [], i, l = 0, r = 0;
+  for (i = 0; i < n; i++) { z[i] = 0; }
+  if (n === 0) { return z; }
+  z[0] = n;
+  for (i = 1; i < n; i++) {
+    if (i <= r) {
+      z[i] = Math.min(r - i + 1, z[i - l]);
+    }
+    while (i + z[i] < n && s.charAt(z[i]) === s.charAt(i + z[i])) {
+      z[i] = z[i] + 1;
+    }
+    if (i + z[i] - 1 > r) {
+      l = i;
+      r = i + z[i] - 1;
+    }
+  }
+  return z;
+}
+
+/* ===== 纯函数：用 Z 做模式匹配 ===== */
+function findMatchesImpl(text, pattern) {
+  var t = String(text === undefined || text === null ? '' : text);
+  var p = String(pattern === undefined || pattern === null ? '' : pattern);
+  var res = [];
+  if (p.length === 0 || t.length === 0) { return res; }
+  var sep = pickSep(t, p);
+  var z = computeZ(p + sep + t);
+  var j;
+  for (j = 0; j < t.length; j++) {
+    if (z[p.length + 1 + j] >= p.length) { res.push(j); }
+  }
+  return res;
+}
+
+/* ===== 仪器化的 Z-ALGORITHM ===== */
+function runZ(str) {
+  var n = str.length;
+  var i, l = 0, r = 0, k, init, newR, oldR;
+  Z = [];
+  for (i = 0; i < n; i++) { Z[i] = 0; }
+  CMP = 0;
+
+  if (n === 0) {
+    snap({
+      line: 'z1', tag: 'init', i: null, l: null, r: null,
+      desc: '字符串为空（n = 0）：没有字符可以比较，Z 数组为空。请在工具栏里输入一个非空字符串。'
+    });
+    snap({
+      line: 'z12', tag: 'finish', i: null, l: null, r: null,
+      desc: 'Z 数组为空：[]。'
+    });
+    return;
+  }
+
+  snap({
+    line: ['z1', 'z2'], tag: 'init', i: null, l: null, r: null,
+    desc: 'Z-ALGORITHM(S)：n = |S| = ' + n + '，先把 z[0..' + (n - 1) + '] 全部置 0。z[i] 表示从 i 开始的子串与 S 的最长公共前缀长度。'
+  });
+  Z[0] = n;
+  snap({
+    line: 'z3', tag: 'init', i: null, l: null, r: null,
+    desc: '约定 z[0] ← n = ' + n + '：整串与自身完全匹配（有些实现把 z[0] 记为 0，本页采用 z[0] = n 的写法）。'
+  });
+  l = 0; r = 0;
+  snap({
+    line: 'z4', tag: 'init', i: null, l: l, r: r,
+    desc: '初始化最右 Z-box：[l, r] ← [0, 0]。它记录目前发现的、右端点最靠右的一段 S[l..r] = S[0..r−l]。'
+  });
+
+  for (i = 1; i < n; i++) {
+    snap({
+      line: 'z5', tag: 'call', i: i, l: l, r: r,
+      desc: '第 ' + i + ' 轮：计算 z[' + i + ']（子串 S[' + i + '..] 与 S 的最长公共前缀）。当前 Z-box 是 [' + l + ', ' + r + ']。'
+    });
+
+    if (i <= r) {
+      k = i - l;
+      init = Math.min(r - i + 1, Z[k]);
+      Z[i] = init;
+      snap({
+        line: ['z6', 'z7'], tag: 'reuse', i: i, l: l, r: r, reuseAt: k,
+        desc: 'i = ' + i + ' ≤ r = ' + r + '：i 落在 Z-box 内，可直接复用 z[i − l] = z[' + k + '] = ' + Z[k] +
+          '。z[' + i + '] ← min(r − i + 1 = ' + (r - i + 1) + ', z[' + k + '] = ' + Z[k] + ') = ' + init +
+          '，紫色格子就是被复用的 z[' + k + ']。'
+      });
+    } else {
+      Z[i] = 0;
+      snap({
+        line: 'z6', tag: 'call', i: i, l: l, r: r,
+        desc: 'i = ' + i + ' > r = ' + r + '：i 在 Z-box 外，没有可复用的信息，令 z[' + i + '] ← 0，从第一个字符开始扩展。'
+      });
+    }
+
+    while (i + Z[i] < n && str.charAt(Z[i]) === str.charAt(i + Z[i])) {
+      CMP++;
+      snap({
+        line: 'z8', tag: 'compare', i: i, l: l, r: r,
+        cmpA: Z[i], cmpB: i + Z[i], cmpOk: true,
+        desc: '比较 S[' + Z[i] + '] = ' + str.charAt(Z[i]) + ' 与 S[' + (i + Z[i]) + '] = ' + str.charAt(i + Z[i]) +
+          '：相同，可以继续扩展。'
+      });
+      Z[i] = Z[i] + 1;
+      snap({
+        line: 'z9', tag: 'inc', i: i, l: l, r: r,
+        desc: 'z[' + i + '] ← z[' + i + '] + 1 = ' + Z[i] + '：青色前缀与黄色后缀又匹配长了一位。'
+      });
+    }
+
+    if (i + Z[i] < n) {
+      CMP++;
+      snap({
+        line: 'z8', tag: 'compare', i: i, l: l, r: r,
+        cmpA: Z[i], cmpB: i + Z[i], cmpOk: false,
+        desc: '比较 S[' + Z[i] + '] = ' + str.charAt(Z[i]) + ' 与 S[' + (i + Z[i]) + '] = ' + str.charAt(i + Z[i]) +
+          '：不同，停止扩展；z[' + i + '] 停在 ' + Z[i] + '。'
+      });
+    } else {
+      snap({
+        line: 'z8', tag: 'compare', i: i, l: l, r: r,
+        desc: '已经到达字符串末尾（i + z[i] = n = ' + n + '），停止扩展；z[' + i + '] = ' + Z[i] + '。'
+      });
+    }
+
+    newR = i + Z[i] - 1;
+    if (newR > r) {
+      oldR = r;
+      l = i;
+      r = newR;
+      snap({
+        line: ['z10', 'z11'], tag: 'place', i: i, l: l, r: r,
+        desc: 'i + z[i] − 1 = ' + newR + ' > r = ' + oldR + '，更新最右 Z-box：[l, r] ← [' + l + ', ' + r + ']。以后 i 落在盒内时就能复用它的信息。'
+      });
+    } else {
+      snap({
+        line: 'z10', tag: 'call', i: i, l: l, r: r,
+        desc: 'i + z[i] − 1 = ' + newR + ' ≤ r = ' + r + '，Z-box 不变，仍是 [' + l + ', ' + r + ']。'
+      });
+    }
+  }
+
+  snap({
+    line: 'z12', tag: 'finish', i: null, l: l, r: r,
+    desc: 'Z 数组计算完毕：z = [' + Z.join(', ') + ']。整个 Z-ALGORITHM 共做了 ' + CMP + ' 次字符比较，线性时间 Θ(n)。'
+  });
+}
+
+/* ===== 构建入口（外部测试可直接调用） ===== */
+function normalizeMode(mode) {
+  return (mode === 'match') ? 'match' : 'z';
+}
+
+function buildSteps(mode, text, pattern) {
+  MODE = normalizeMode(mode);
+  steps = [];
+  cur = 0;
+  INPUT_TEXT = (text === undefined || text === null) ? '' : String(text);
+  var rawPat = (pattern === undefined || pattern === null) ? '' : String(pattern);
+  MATCHES = [];
+  CMP = 0;
+  SCAN_CNT = 0;
+  S = '';
+  PAT = '';
+  SEP = '';
+  COMBINED_M = 0;
+  Z = [];
+
+  if (MODE === 'match') {
+    PAT = rawPat;
+    if (PAT.length === 0) {
+      S = '';
+      snap({
+        line: ['m1', 'm2'], tag: 'init',
+        desc: '模式串 P 为空，没有可匹配的内容。请在工具栏里输入一个非空模式串。'
+      });
+      return steps;
+    }
+    COMBINED_M = PAT.length;
+    SEP = pickSep(INPUT_TEXT, PAT);
+    S = PAT + SEP + INPUT_TEXT;
+    snap({
+      line: ['m1', 'm2', 'm3', 'm4'], tag: 'init',
+      desc: 'Z-MATCHER(T, P)：m = |P| = ' + PAT.length + '，n = |T| = ' + INPUT_TEXT.length +
+        '。构造 S = P + \'' + SEP + '\' + T = “' + S + '”，其中 \'' + SEP +
+        '\' 是不在字母表中出现的分隔符；接着对 S 计算 Z 数组，并让 matches ← ∅。'
+    });
+    runZ(S);
+    snap({
+      line: ['m4', 'm5'], tag: 'call', i: null, l: null, r: null,
+      desc: 'Z 数组已算出：z = [' + Z.join(', ') + ']。现在扫描 T 的每个起点 j = 0..' + (INPUT_TEXT.length - 1) +
+        '，检查 z[m + 1 + j] 是否至少为 m = ' + COMBINED_M + '。'
+    });
+    var nT = INPUT_TEXT.length;
+    var j, pos, val, ok;
+    for (j = 0; j < nT; j++) {
+      pos = COMBINED_M + 1 + j;
+      val = Z[pos];
+      snap({
+        line: 'm5', tag: 'call', i: null, l: null, r: null,
+        scanJ: j, scanPos: pos, scanWin: true,
+        desc: '扫描起点 j = ' + j + '：窗口是 T[' + j + '..' + (j + COMBINED_M - 1) +
+          ']，对应 S 中从下标 ' + pos + ' 开始的 ' + COMBINED_M + ' 个字符。'
+      });
+      SCAN_CNT++;
+      ok = val >= COMBINED_M;
+      snap({
+        line: 'm6', tag: 'compare', i: null, l: null, r: null,
+        scanJ: j, scanPos: pos, scanOk: ok, scanWin: true,
+        desc: '检查 z[m + 1 + j] = z[' + pos + '] = ' + val + ' 与 m = ' + COMBINED_M + '：' +
+          (ok ? 'z[' + pos + '] ≥ m，说明从 j 开始的 m 个字符与 P 完全相同，匹配成功。'
+              : 'z[' + pos + '] < m，说明这里最多只匹配了 ' + val + ' 个字符，不是完整出现。')
+      });
+      if (ok) {
+        MATCHES.push(j);
+        snap({
+          line: 'm7', tag: 'place', i: null, l: null, r: null,
+          scanJ: j, scanPos: pos, scanOk: true, scanWin: true,
+          desc: 'matches ← matches ∪ {' + j + '}：在 T 的第 ' + j + ' 位找到模式串 P，对应 T[' +
+            j + '..' + (j + COMBINED_M - 1) + '] = “' + INPUT_TEXT.substr(j, COMBINED_M) + '”。'
+        });
+      }
+    }
+    snap({
+      line: 'm8', tag: 'finish', i: null, l: null, r: null,
+      desc: '扫描结束：共找到 ' + MATCHES.length + ' 处匹配' +
+        (MATCHES.length ? '（起点 ' + MATCHES.join(', ') + '）' : '') +
+        '。Z 计算用了 ' + CMP + ' 次字符比较，扫描检查了 ' + SCAN_CNT + ' 个起点；总时间 Θ(m + n)。'
+    });
+  } else {
+    S = INPUT_TEXT;
+    PAT = '';
+    COMBINED_M = 0;
+    runZ(S);
+  }
+  return steps;
+}
+
+/* ===== 渲染 ===== */
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+
+function mkCh(text, cls) {
+  var c = document.createElement('div');
+  c.className = 'ch' + (cls ? ' ' + cls : '');
+  c.textContent = text;
+  return c;
+}
+
+function addChip(host, cls, label, value) {
+  var c = document.createElement('span');
+  c.className = 'chip' + (cls ? ' ' + cls : '');
+  var l = document.createElement('span');
+  l.textContent = label + ' = ';
+  var b = document.createElement('b');
+  b.textContent = value;
+  c.appendChild(l);
+  c.appendChild(b);
+  host.appendChild(c);
+}
+
+function renderStringView(st) {
+  var n = st.s.length;
+  var m = st.m || 0;
+  var idxRow = $('zIndexRow'), strRow = $('zStrRow'), valRow = $('zValRow');
+  clearChildren(idxRow); clearChildren(strRow); clearChildren(valRow);
+  var q, x, mi, inPfx, inSfx;
+  for (q = 0; q < n; q++) {
+    idxRow.appendChild(mkCh(String(q), 'idx'));
+  }
+  for (q = 0; q < n; q++) {
+    var cls = '';
+    if (st.l !== null && st.r !== null && q >= st.l && q <= st.r) { cls += ' box'; }
+    if (st.mode === 'match' && m > 0) {
+      if (q < m) { cls += ' patreg'; }
+      if (q === m) { cls += ' sep'; }
+    }
+    inPfx = st.pfx.indexOf(q) >= 0;
+    inSfx = st.sfx.indexOf(q) >= 0;
+    if (inPfx && inSfx) { cls += ' both'; }
+    else if (inPfx) { cls += ' pfx'; }
+    else if (inSfx) { cls += ' sfx'; }
+
+    if (st.scanWin && st.scanPos !== null && q >= st.scanPos && q < st.scanPos + m) {
+      cls += ' win';
+    }
+    if (st.mode === 'match' && m > 0) {
+      for (mi = 0; mi < st.matches.length; mi++) {
+        var start = m + 1 + st.matches[mi];
+        if (q >= start && q < start + m) { cls += ' hit'; break; }
+      }
+    }
+
+    if (st.i !== null && q === st.i) { cls += ' cur'; }
+    if (st.cmpOk !== null) {
+      if (q === st.cmpA || q === st.cmpB) { cls += st.cmpOk ? ' ok' : ' bad'; }
+    }
+    if (st.scanPos !== null && q === st.scanPos) { cls += ' cur'; }
+    if (st.scanOk !== null && st.scanPos !== null && q === st.scanPos) {
+      cls += st.scanOk ? ' ok' : ' bad';
+    }
+    strRow.appendChild(mkCh(st.s.charAt(q), cls));
+
+    var pv = (st.z && st.z[q] !== undefined && st.z[q] !== null) ? String(st.z[q]) : '';
+    var pc = 'pv';
+    if (st.i !== null && q === st.i) { pc += ' cur'; }
+    if (st.reuseAt !== null && q === st.reuseAt) { pc += ' reuse'; }
+    if (st.scanPos !== null && q === st.scanPos) { pc += ' cur'; }
+    valRow.appendChild(mkCh(pv === '' ? '·' : pv, pc));
+  }
+}
+
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = $('stateChips');
+  clearChildren(chips);
+
+  if (st.mode === 'match') {
+    addChip(chips, '', 'i', st.i === null ? '—' : String(st.i));
+    addChip(chips, '', 'l', st.l === null ? '—' : String(st.l));
+    addChip(chips, '', 'r', st.r === null ? '—' : String(st.r));
+    addChip(chips, 'cx', 'm', String(st.m));
+    addChip(chips, 'ci', 'z[i]', st.zi === null ? '—' : String(st.zi));
+    addChip(chips, '', '比较', String(st.cmp));
+    addChip(chips, '', '扫描', String(st.scanCount));
+    addChip(chips, '', '匹配', String(st.matches.length) + ' 处');
+  } else {
+    addChip(chips, 'ci', 'i', st.i === null ? '—' : String(st.i));
+    addChip(chips, '', 'l', st.l === null ? '—' : String(st.l));
+    addChip(chips, '', 'r', st.r === null ? '—' : String(st.r));
+    addChip(chips, 'cx', 'z[i]', st.zi === null ? '—' : String(st.zi));
+    addChip(chips, '', 'Z-box 长度', (st.l === null || st.r === null) ? '—' : String(st.r - st.l + 1));
+    addChip(chips, '', '比较', String(st.cmp));
+  }
+
+  var row = $('matchRow');
+  var list = $('matchList');
+  clearChildren(list);
+  if (st.mode === 'match') {
+    if (row) { row.style.display = ''; }
+    if (!st.matches.length) {
+      var none = document.createElement('span');
+      none.className = 'chip';
+      none.textContent = '（暂无匹配）';
+      list.appendChild(none);
+    } else {
+      var k;
+      for (k = 0; k < st.matches.length; k++) {
+        addChip(list, 'cx', '起点 j', String(st.matches[k]));
+      }
+    }
+  } else if (row) {
+    row.style.display = 'none';
+  }
+
+  var all = $('chips');
+  clearChildren(all);
+  addChip(all, '', '模式', st.mode === 'match' ? 'Z-MATCHER(T, P)' : 'Z-ALGORITHM(S)');
+  addChip(all, '', '当前步骤', String(cur + 1));
+  addChip(all, '', '总步数', String(steps.length));
+}
+
+function render() {
+  syncView();
+  var st = steps[cur];
+  if (!st) { return; }
+  renderStringView(st);
+  renderCode(st.line);
+  renderStatus(st);
+  $('strLabel').textContent = (st.mode === 'match') ? 'P#T' : 'S';
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 视图切换与数据装载 ===== */
+function syncView() {
+  var isMatch = (MODE === 'match');
+  var grp = $('grpMatch');
+  if (grp) { grp.classList.toggle('off', !isMatch); }
+  var lbl = $('textLbl');
+  if (lbl) { lbl.textContent = isMatch ? '文本 T' : '字符串 S'; }
+  var pat = $('patInput');
+  if (pat) { pat.classList.toggle('off', !isMatch); }
+}
+
+function randomDataset() {
+  var alpha = MODE === 'match' ? 'abc' : 'ab';
+  var i, len, patLen;
+  if (MODE === 'match') {
+    len = 12 + Math.floor(Math.random() * 10);
+    patLen = 3 + Math.floor(Math.random() * 4);
+  } else {
+    len = 8 + Math.floor(Math.random() * 9);
+    patLen = 3;
+  }
+  var t = '', p = '';
+  for (i = 0; i < len; i++) { t += alpha.charAt(Math.floor(Math.random() * alpha.length)); }
+  for (i = 0; i < patLen; i++) { p += alpha.charAt(Math.floor(Math.random() * alpha.length)); }
+  $('textInput').value = t;
+  $('patInput').value = p;
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+
+function reload() {
+  pause();
+  var t = $('textInput').value || '';
+  var p = $('patInput').value || '';
+  buildSteps(MODE, t, p);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  syncView();
+  render();
+}
+
+var SAMPLES = {
+  z1: { mode: 'z', text: 'aabaaab', pat: 'ababa' },
+  z2: { mode: 'z', text: 'abababab', pat: 'ababa' },
+  z3: { mode: 'z', text: 'aaaaaa', pat: 'aaa' },
+  m1: { mode: 'match', text: 'abababcaabababa', pat: 'ababa' },
+  m2: { mode: 'match', text: 'aaaaa', pat: 'aa' }
+};
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('viewSel').addEventListener('change', function () {
+    MODE = normalizeMode($('viewSel').value);
+    reload();
+  });
+
+  $('btnApply').addEventListener('click', reload);
+  $('btnRand').addEventListener('click', function () {
+    randomDataset();
+    reload();
+  });
+
+  $('sampleSel').addEventListener('change', function () {
+    var key = $('sampleSel').value;
+    var sp = SAMPLES[key];
+    if (!sp) { return; }
+    MODE = sp.mode;
+    $('viewSel').value = sp.mode;
+    $('textInput').value = sp.text;
+    $('patInput').value = sp.pat;
+    reload();
+  });
+
+  $('textInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { reload(); }
+  });
+  $('patInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { reload(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var Z_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  computeZ: computeZ,
+  getZ: function () { return Z.slice(); },
+  findMatches: findMatchesImpl,
+  getMode: function () { return MODE; },
+  getCur: function () { return cur; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.Z_API = Z_API; }
+</script>
+</body>
+</html>

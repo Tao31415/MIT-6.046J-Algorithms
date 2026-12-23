@@ -1,0 +1,2411 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动态规划 · 背包族与序列 DP · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#8fd4f5}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput.wide{width:250px}
+  .txtinput.num{width:74px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .off{display:none !important}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d8}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .vizrow{margin:13px 0 3px}
+  .vizlabel{display:block;font-size:11.5px;color:#6b82a3;margin-bottom:6px;letter-spacing:.4px}
+  .items,.caps,.seqrow{display:flex;flex-wrap:wrap;gap:6px}
+  .item{
+    display:flex;flex-direction:column;align-items:center;gap:1px;
+    min-width:56px;padding:5px 8px;border-radius:9px;
+    background:#111d31;border:1px solid #1d2c44;font-family:ui-monospace,monospace;font-size:11.5px;
+    color:#9fb8d8;transition:background .18s,border-color .18s,color .18s;
+  }
+  .item .ix{font-size:9.5px;color:#5f7799}
+  .item .w{color:#cfe0f5}
+  .item .v{color:#7fd8c4}
+  .item.cur{background:#103040;border-color:var(--accent);color:#eaf8ff;box-shadow:0 0 0 2px rgba(56,189,248,.25)}
+  .item.used{background:#123a2c;border-color:#2e7d5c;color:#c9f6e4}
+  .cap{
+    min-width:30px;text-align:center;padding:4px 6px;border-radius:7px;
+    background:#101b2d;border:1px solid #1b2942;font-family:ui-monospace,monospace;font-size:11px;color:#7f96b5;
+  }
+  .cap.cur{background:#103040;border-color:var(--accent);color:#eaf8ff}
+  .tile{
+    display:flex;flex-direction:column;align-items:center;gap:1px;
+    min-width:38px;padding:5px 8px;border-radius:9px;
+    background:#111d31;border:1px solid #1d2c44;font-family:ui-monospace,monospace;font-size:12px;
+    color:#cfe0f5;transition:background .18s,border-color .18s,color .18s;
+  }
+  .tile .ix{font-size:9.5px;color:#5f7799}
+  .tile.cur{background:#103040;border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.25)}
+  .tile.used{background:#123a2c;border-color:#2e7d5c;color:#c9f6e4}
+
+  /* ---------- DP 表格 ---------- */
+  #dpTable{overflow-x:auto;padding-bottom:2px}
+  table.dptable{border-collapse:separate;border-spacing:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  .dptable th{
+    font-weight:600;color:var(--dim);font-size:11px;padding:3px 6px;text-align:center;white-space:nowrap;
+  }
+  .dptable th.corner{color:#5f7799;text-align:left;padding-right:8px}
+  .dptable th.rowh{color:#8ea6c5;text-align:left;padding-right:8px;white-space:nowrap}
+  .dptable th.colh.cur{color:#b7ecff}
+  .dptable td{
+    min-width:30px;text-align:center;padding:4px 6px;border-radius:6px;
+    background:#101b2d;border:1px solid #1b2942;color:#cfe0f5;
+    font-variant-numeric:tabular-nums;transition:background .18s,color .18s,box-shadow .18s,border-color .18s;
+  }
+  .dptable td.base{background:#0c1523;color:#657c9c;border-color:#16223a}
+  .dptable td.empty{background:#0a111d;color:#33445e;border-color:#141f33}
+  .dptable td.lencol{background:#131f36;border-color:#22355a;color:#dbe8fb}
+  .dptable td.filled{background:#152340;border-color:#1e2f4d}
+  .dptable td.take{background:#143d30;border-color:#2e7d5c;color:#d3f7e8}
+  .dptable td.skip{background:#131d2f;border-color:#1f2d47;color:#7f96b5}
+  .dptable td.op-match{background:#0f2f2b;border-color:#1d6b60;color:#a9f0df}
+  .dptable td.op-replace{background:#3b2c0c;border-color:var(--pivot);color:#ffe9b0}
+  .dptable td.op-insert{background:#0e3a52;border-color:#2b6f92;color:#bfe9ff}
+  .dptable td.op-delete{background:#3a1520;border-color:#7a2f3f;color:#ffb3c0}
+  .dptable td.best{background:#10413a;border-color:#2dd4bf;color:#c6fff4}
+  .dptable td.path{background:#123a2c;border-color:#2e7d5c;color:#c9f6e4}
+  .dptable td.opt{background:#123a2c;border-color:#2e7d5c;color:#c9f6e4}
+  .dptable td.ref{
+    background:#3b2c0c;border-color:var(--pivot);color:#ffe9b0;
+    box-shadow:0 0 0 2px rgba(251,191,36,.3);
+  }
+  .dptable td.refskip{background:#0f2f2b;border-color:#1d6b60;color:#a9f0df}
+  .dptable td.cur{
+    background:#0e3a52;border-color:var(--accent);color:#eaf8ff;
+    box-shadow:0 0 0 2px rgba(56,189,248,.4);
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  /* ---------- 最终答案 ---------- */
+  .final{
+    margin-top:14px;padding:11px 13px;border-radius:11px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--placed);
+  }
+  .final .fin-head{font-size:12px;font-weight:700;letter-spacing:.5px;color:#63dcc2;margin-bottom:7px}
+  .final .fin-row{display:flex;gap:10px;font-size:13px;line-height:1.95;color:#cfe0f5}
+  .final .fin-row .k{color:var(--dim);min-width:84px;flex:none}
+  .final .fin-row .v{color:#eaf3ff;font-weight:600}
+  .final .fin-row .v small{font-weight:400;color:#8ea6c5}
+  .oplist{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  .op{
+    font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 8px;border-radius:7px;
+    border:1px solid #1e2e49;background:#13203a;color:#a9c0dd;
+  }
+  .op.op-match{border-color:#1d6b60;background:#0e2b28;color:#a9f0df}
+  .op.op-replace{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .op.op-insert{border-color:#2b6f92;background:#0e2b3c;color:#bfe9ff}
+  .op.op-delete{border-color:#7a2f3f;background:#2a1119;color:#ffb3c0}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .txtinput.wide{width:180px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>动态规划 · <em>背包族与序列 DP</em></h1>
+    <p class="sub">《算法导论》第 15 章 <b>Dynamic Programming</b> · MIT 6.046J 讲义 <b>L15 Dynamic Programming</b> · 四种模式：
+      <b>0-1 背包</b> / <b>完全背包</b> / <b>最长上升子序列 LIS</b> / <b>编辑距离</b>；每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<b>暂无专篇</b>，参见 CLRS §15 Dynamic Programming 与讲义 L15；专题索引见
+      <a class="notelink" href="../07_算法专题笔记/00_索引.md"><code>07_算法专题笔记/00_索引.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">模式</span>
+    <select id="modeSel">
+      <option value="0-1-KNAPSACK" selected>0-1 背包</option>
+      <option value="COMPLETE-KNAPSACK">完全背包</option>
+      <option value="LIS">最长上升子序列 LIS</option>
+      <option value="EDIT-DISTANCE">编辑距离</option>
+    </select>
+
+    <span class="modeset" data-mode="knapsack">
+      <span class="lbl">物品 w,v</span>
+      <input class="txtinput wide" id="itemsInput" value="3,4; 2,3; 4,5; 5,8; 2,2" placeholder="3,4; 2,3; 4,5">
+      <span class="lbl">容量</span>
+      <input class="txtinput num" id="capInput" value="10">
+    </span>
+
+    <span class="modeset off" data-mode="lis">
+      <span class="lbl">序列</span>
+      <input class="txtinput wide" id="seqInput" value="2, 9, 3, 6, 4, 8, 5, 7" placeholder="2, 9, 3, 6, 4, 8">
+    </span>
+
+    <span class="modeset off" data-mode="edit">
+      <span class="lbl">串 A</span>
+      <input class="txtinput" id="strAInput" value="kitten">
+      <span class="lbl">串 B</span>
+      <input class="txtinput" id="strBInput" value="sitting">
+    </span>
+
+    <button class="btn primary" id="btnRandom">随机生成</button>
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="codegroup" data-mode="0-1-KNAPSACK">
+        <div class="blk" data-blk="k0">
+          <div class="fn">KNAPSACK-01(items, C) <span>← 0-1 背包</span></div>
+          <div class="ln" data-line="k01"><span class="no">1</span><span>function knapsack01(items, C) {</span></div>
+          <div class="ln" data-line="k02"><span class="no">2</span><span>    var n = items.length;</span></div>
+          <div class="ln" data-line="k03"><span class="no">3</span><span>    var dp = [];</span></div>
+          <div class="ln" data-line="k04"><span class="no">4</span><span>    // dp[i][c]：只用前 i 件、容量 c 的最大价值</span></div>
+          <div class="ln" data-line="k05"><span class="no">5</span><span>    for (var i = 0; i &lt;= n; i++) {</span></div>
+          <div class="ln" data-line="k06"><span class="no">6</span><span>        dp[i] = [];</span></div>
+          <div class="ln" data-line="k07"><span class="no">7</span><span>        for (var c = 0; c &lt;= C; c++) {</span></div>
+          <div class="ln" data-line="k08"><span class="no">8</span><span>            dp[i][c] = 0;   // 边界：没物品 → 0</span></div>
+          <div class="ln" data-line="k09"><span class="no">9</span><span>        }</span></div>
+          <div class="ln" data-line="k10"><span class="no">10</span><span>    }</span></div>
+          <div class="ln" data-line="k11"><span class="no">11</span><span>    for (var i = 1; i &lt;= n; i++) {</span></div>
+          <div class="ln" data-line="k12"><span class="no">12</span><span>        var w = items[i-1].w, v = items[i-1].v;</span></div>
+          <div class="ln" data-line="k13"><span class="no">13</span><span>        // 容量倒序：0-1 的一维写法必须倒序</span></div>
+          <div class="ln" data-line="k14"><span class="no">14</span><span>        for (var c = C; c &gt;= 0; c--) {</span></div>
+          <div class="ln" data-line="k15"><span class="no">15</span><span>            if (c &lt; w) {</span></div>
+          <div class="ln" data-line="k16"><span class="no">16</span><span>                // 装不下：只能「不装」</span></div>
+          <div class="ln" data-line="k17"><span class="no">17</span><span>                dp[i][c] = dp[i-1][c];</span></div>
+          <div class="ln" data-line="k18"><span class="no">18</span><span>            } else {</span></div>
+          <div class="ln" data-line="k19"><span class="no">19</span><span>                var skip = dp[i-1][c];</span></div>
+          <div class="ln" data-line="k20"><span class="no">20</span><span>                var take = dp[i-1][c-w] + v;</span></div>
+          <div class="ln" data-line="k21"><span class="no">21</span><span>                dp[i][c] = Math.max(skip, take);</span></div>
+          <div class="ln" data-line="k22"><span class="no">22</span><span>            }</span></div>
+          <div class="ln" data-line="k23"><span class="no">23</span><span>        }</span></div>
+          <div class="ln" data-line="k24"><span class="no">24</span><span>    }</span></div>
+          <div class="ln" data-line="k25"><span class="no">25</span><span>    return dp[n][C];</span></div>
+          <div class="ln" data-line="k26"><span class="no">26</span><span>}</span></div>
+        </div>
+        <div class="blk" data-blk="k0b">
+          <div class="fn">TRACEBACK-01(items, C, dp) <span>← 回溯</span></div>
+          <div class="ln" data-line="k0b1"><span class="no">1</span><span>function traceback01(items, C, dp) {</span></div>
+          <div class="ln" data-line="k0b2"><span class="no">2</span><span>    var picked = [];   // 被选中的物品下标</span></div>
+          <div class="ln" data-line="k0b3"><span class="no">3</span><span>    var i = items.length, c = C;</span></div>
+          <div class="ln" data-line="k0b4"><span class="no">4</span><span>    while (i &gt;= 1) {</span></div>
+          <div class="ln" data-line="k0b5"><span class="no">5</span><span>        var w = items[i-1].w, v = items[i-1].v;</span></div>
+          <div class="ln" data-line="k0b6"><span class="no">6</span><span>        if (c &gt;= w &amp;&amp; dp[i][c] == dp[i-1][c-w] + v) {</span></div>
+          <div class="ln" data-line="k0b7"><span class="no">7</span><span>            picked.push(i - 1);   // 「装」→ 第 i 件入选</span></div>
+          <div class="ln" data-line="k0b8"><span class="no">8</span><span>            c = c - w;   // 容量扣掉这件的重量</span></div>
+          <div class="ln" data-line="k0b9"><span class="no">9</span><span>        }   // 否则第 i 件不入选</span></div>
+          <div class="ln" data-line="k0b10"><span class="no">10</span><span>        i = i - 1;   // 无论选不选都退一层</span></div>
+          <div class="ln" data-line="k0b11"><span class="no">11</span><span>    }</span></div>
+          <div class="ln" data-line="k0b12"><span class="no">12</span><span>    picked.reverse();</span></div>
+          <div class="ln" data-line="k0b13"><span class="no">13</span><span>    return picked;</span></div>
+          <div class="ln" data-line="k0b14"><span class="no">14</span><span>}</span></div>
+        </div>
+        <div class="code-note">
+          <b>状态定义</b>：dp[i][c] = 只考虑前 i 件物品、背包容量为 c 时的最大总价值。<br>
+          <b>递推</b>：dp[i][c] = max( dp[i−1][c]（不装第 i 件）, dp[i−1][c−w<sub>i</sub>] + v<sub>i</sub>（装第 i 件)）。<br>
+          <b>为什么引用上一行</b>：0-1 背包每件物品<b>最多取一次</b>，装第 i 件时剩余容量只能交给前 i−1 件，所以引用 dp[i−1][c−w]。<br>
+          <b>循环顺序</b>：物品在外层、容量<b>倒序</b>——这是 0-1 背包一维原地写法的铁律（否则同一件会被反复取用）。本表是二维形式，引用的是上一行，所以同一行内的填充顺序不影响正确性；这里仍然画成<b>倒序</b>，与完全背包的<b>正序</b>形成对照。<br>
+          <b>回溯</b>：从 dp[n][C] 出发沿 i 递减；若 dp[i][c] = dp[i−1][c−w] + v 则第 i 件入选并把容量减去 w，否则跳过。
+        </div>
+      </div>
+
+      <div class="codegroup off" data-mode="COMPLETE-KNAPSACK">
+        <div class="blk" data-blk="kc">
+          <div class="fn">COMPLETE-KNAPSACK(items, C) <span>← 完全背包</span></div>
+          <div class="ln" data-line="kc1"><span class="no">1</span><span>function completeKnapsack(items, C) {</span></div>
+          <div class="ln" data-line="kc2"><span class="no">2</span><span>    var n = items.length;</span></div>
+          <div class="ln" data-line="kc3"><span class="no">3</span><span>    var dp = [];</span></div>
+          <div class="ln" data-line="kc4"><span class="no">4</span><span>    // dp[i][c]：只用前 i 种、容量 c 的最大价值</span></div>
+          <div class="ln" data-line="kc5"><span class="no">5</span><span>    for (var i = 0; i &lt;= n; i++) {</span></div>
+          <div class="ln" data-line="kc6"><span class="no">6</span><span>        dp[i] = [];</span></div>
+          <div class="ln" data-line="kc7"><span class="no">7</span><span>        for (var c = 0; c &lt;= C; c++) {</span></div>
+          <div class="ln" data-line="kc8"><span class="no">8</span><span>            dp[i][c] = 0;   // 边界：没物品 → 0</span></div>
+          <div class="ln" data-line="kc9"><span class="no">9</span><span>        }</span></div>
+          <div class="ln" data-line="kc10"><span class="no">10</span><span>    }</span></div>
+          <div class="ln" data-line="kc11"><span class="no">11</span><span>    for (var i = 1; i &lt;= n; i++) {</span></div>
+          <div class="ln" data-line="kc12"><span class="no">12</span><span>        var w = items[i-1].w, v = items[i-1].v;</span></div>
+          <div class="ln" data-line="kc13"><span class="no">13</span><span>        // 容量正序：同一行会被反复引用</span></div>
+          <div class="ln" data-line="kc14"><span class="no">14</span><span>        for (var c = 0; c &lt;= C; c++) {</span></div>
+          <div class="ln" data-line="kc15"><span class="no">15</span><span>            if (c &lt; w) {</span></div>
+          <div class="ln" data-line="kc16"><span class="no">16</span><span>                // 装不下：只能「不装」</span></div>
+          <div class="ln" data-line="kc17"><span class="no">17</span><span>                dp[i][c] = dp[i-1][c];</span></div>
+          <div class="ln" data-line="kc18"><span class="no">18</span><span>            } else {</span></div>
+          <div class="ln" data-line="kc19"><span class="no">19</span><span>                var skip = dp[i-1][c];</span></div>
+          <div class="ln" data-line="kc20"><span class="no">20</span><span>                var take = dp[i][c-w] + v;</span></div>
+          <div class="ln" data-line="kc21"><span class="no">21</span><span>                dp[i][c] = Math.max(skip, take);</span></div>
+          <div class="ln" data-line="kc22"><span class="no">22</span><span>            }</span></div>
+          <div class="ln" data-line="kc23"><span class="no">23</span><span>        }</span></div>
+          <div class="ln" data-line="kc24"><span class="no">24</span><span>    }</span></div>
+          <div class="ln" data-line="kc25"><span class="no">25</span><span>    return dp[n][C];</span></div>
+          <div class="ln" data-line="kc26"><span class="no">26</span><span>}</span></div>
+        </div>
+        <div class="blk" data-blk="kcb">
+          <div class="fn">TRACEBACK-COMPLETE(items, C, dp) <span>← 回溯</span></div>
+          <div class="ln" data-line="kcb1"><span class="no">1</span><span>function tracebackComplete(items, C, dp) {</span></div>
+          <div class="ln" data-line="kcb2"><span class="no">2</span><span>    var count = [];   // 每件物品用了几个</span></div>
+          <div class="ln" data-line="kcb3"><span class="no">3</span><span>    for (var k = 0; k &lt; items.length; k++) {</span></div>
+          <div class="ln" data-line="kcb4"><span class="no">4</span><span>        count[k] = 0;</span></div>
+          <div class="ln" data-line="kcb5"><span class="no">5</span><span>    }</span></div>
+          <div class="ln" data-line="kcb6"><span class="no">6</span><span>    var i = items.length, c = C;</span></div>
+          <div class="ln" data-line="kcb7"><span class="no">7</span><span>    while (i &gt;= 1 &amp;&amp; c &gt;= 0) {</span></div>
+          <div class="ln" data-line="kcb8"><span class="no">8</span><span>        if (dp[i][c] == dp[i-1][c]) {</span></div>
+          <div class="ln" data-line="kcb9"><span class="no">9</span><span>            i = i - 1;   // 用不到第 i 件 → 上一行</span></div>
+          <div class="ln" data-line="kcb10"><span class="no">10</span><span>        } else {</span></div>
+          <div class="ln" data-line="kcb11"><span class="no">11</span><span>            count[i-1] = count[i-1] + 1;</span></div>
+          <div class="ln" data-line="kcb12"><span class="no">12</span><span>            c = c - items[i-1].w;   // i 不变</span></div>
+          <div class="ln" data-line="kcb13"><span class="no">13</span><span>        }</span></div>
+          <div class="ln" data-line="kcb14"><span class="no">14</span><span>    }</span></div>
+          <div class="ln" data-line="kcb15"><span class="no">15</span><span>    return count;</span></div>
+          <div class="ln" data-line="kcb16"><span class="no">16</span><span>}</span></div>
+        </div>
+        <div class="code-note">
+          <b>与 0-1 背包的唯一区别</b>：递推式从 dp[i−1][c−w] 变成 <b>dp[i][c−w]</b>——引用的是<b>同一行</b>的左邻格。<br>
+          <b>为什么必须正序</b>：只有容量从小到大扫，dp[i][c−w] 才是「已经算好的、可以再放一件第 i 件的」状态，于是同一件物品能被反复使用。<br>
+          <b>循环顺序</b>：物品在外层、容量<b>正序</b>（与 0-1 背包的倒序正好相反，切换模式时可以直接对比填充方向）。<br>
+          <b>回溯</b>：若 dp[i][c] = dp[i−1][c] 说明这一层用不到第 i 件，i 减一；否则说明第 i 件还在贡献价值，<b>i 不变</b>、容量减 w，继续数第 i 件用了几个。
+        </div>
+      </div>
+
+      <div class="codegroup off" data-mode="LIS">
+        <div class="blk" data-blk="ls">
+          <div class="fn">LIS-LENGTH(a) <span>← 最长上升子序列</span></div>
+          <div class="ln" data-line="ls1"><span class="no">1</span><span>function lisLength(a) {</span></div>
+          <div class="ln" data-line="ls2"><span class="no">2</span><span>    var n = a.length;</span></div>
+          <div class="ln" data-line="ls3"><span class="no">3</span><span>    var dp = [], len = [], pre = [];</span></div>
+          <div class="ln" data-line="ls4"><span class="no">4</span><span>    // dp[i][j]：以 a[i] 结尾、紧邻前驱是 a[j] 的长度</span></div>
+          <div class="ln" data-line="ls5"><span class="no">5</span><span>    // len[i]：以 a[i] 结尾的 LIS 长度</span></div>
+          <div class="ln" data-line="ls6"><span class="no">6</span><span>    // pre[i]：len[i] 对应的前驱下标</span></div>
+          <div class="ln" data-line="ls7"><span class="no">7</span><span>    for (var i = 0; i &lt; n; i++) {</span></div>
+          <div class="ln" data-line="ls8"><span class="no">8</span><span>        len[i] = 1;   // 只取 a[i] 自己</span></div>
+          <div class="ln" data-line="ls9"><span class="no">9</span><span>        pre[i] = -1;</span></div>
+          <div class="ln" data-line="ls10"><span class="no">10</span><span>        for (var j = 0; j &lt; i; j++) {</span></div>
+          <div class="ln" data-line="ls11"><span class="no">11</span><span>            if (a[j] &lt; a[i]) {</span></div>
+          <div class="ln" data-line="ls12"><span class="no">12</span><span>                // 把 a[j] 接到以 a[j] 结尾的最长链后</span></div>
+          <div class="ln" data-line="ls13"><span class="no">13</span><span>                dp[i][j] = 1 + len[j];</span></div>
+          <div class="ln" data-line="ls14"><span class="no">14</span><span>                if (dp[i][j] &gt; len[i]) {</span></div>
+          <div class="ln" data-line="ls15"><span class="no">15</span><span>                    len[i] = dp[i][j];</span></div>
+          <div class="ln" data-line="ls16"><span class="no">16</span><span>                    pre[i] = j;   // 记下前驱</span></div>
+          <div class="ln" data-line="ls17"><span class="no">17</span><span>                }</span></div>
+          <div class="ln" data-line="ls18"><span class="no">18</span><span>            } else {</span></div>
+          <div class="ln" data-line="ls19"><span class="no">19</span><span>                dp[i][j] = 0;   // 接不上</span></div>
+          <div class="ln" data-line="ls20"><span class="no">20</span><span>            }</span></div>
+          <div class="ln" data-line="ls21"><span class="no">21</span><span>        }</span></div>
+          <div class="ln" data-line="ls22"><span class="no">22</span><span>    }</span></div>
+          <div class="ln" data-line="ls23"><span class="no">23</span><span>    var best = 0;</span></div>
+          <div class="ln" data-line="ls24"><span class="no">24</span><span>    for (var t = 0; t &lt; n; t++) {</span></div>
+          <div class="ln" data-line="ls25"><span class="no">25</span><span>        if (len[t] &gt; len[best]) { best = t; }</span></div>
+          <div class="ln" data-line="ls26"><span class="no">26</span><span>    }</span></div>
+          <div class="ln" data-line="ls27"><span class="no">27</span><span>    return len[best];</span></div>
+          <div class="ln" data-line="ls28"><span class="no">28</span><span>}</span></div>
+        </div>
+        <div class="blk" data-blk="lsb">
+          <div class="fn">TRACEBACK-LIS(a, pre) <span>← 回溯</span></div>
+          <div class="ln" data-line="lsb1"><span class="no">1</span><span>function tracebackLIS(a, pre) {</span></div>
+          <div class="ln" data-line="lsb2"><span class="no">2</span><span>    var chain = [];   // 从后往前收集</span></div>
+          <div class="ln" data-line="lsb3"><span class="no">3</span><span>    var t = bestIndex;   // len 最大的位置</span></div>
+          <div class="ln" data-line="lsb4"><span class="no">4</span><span>    while (t !== -1) {</span></div>
+          <div class="ln" data-line="lsb5"><span class="no">5</span><span>        chain.push(a[t]);   // 收下 a[t]</span></div>
+          <div class="ln" data-line="lsb6"><span class="no">6</span><span>        t = pre[t];   // 跳到它的前驱</span></div>
+          <div class="ln" data-line="lsb7"><span class="no">7</span><span>    }</span></div>
+          <div class="ln" data-line="lsb8"><span class="no">8</span><span>    chain.reverse();   // 翻正顺序</span></div>
+          <div class="ln" data-line="lsb9"><span class="no">9</span><span>    return chain;</span></div>
+          <div class="ln" data-line="lsb10"><span class="no">10</span><span>}</span></div>
+        </div>
+        <div class="code-note">
+          <b>状态定义</b>：dp[i][j] = 「以 a[i] 结尾、紧邻的前一个元素是 a[j]」的最长严格上升子序列长度；len[i] 是这一行所有 dp[i][j] 的最大值，也就是<b>以 a[i] 结尾</b>的 LIS 长度。<br>
+          <b>递推</b>：当 a[j] &lt; a[i] 时，dp[i][j] = 1 + len[j]——把 a[j] 接到「以 a[j] 结尾的最长链」后面；否则 dp[i][j] = 0（接不上）。<br>
+          <b>为什么只要 len[j]</b>：以 a[j] 结尾的链上所有元素都 ≤ a[j] &lt; a[i]，所以整条链都可以安全地接到 a[i] 前面。<br>
+          <b>回溯</b>：pre[i] 记下了 len[i] 的来源前驱，从 len 最大的位置一路 pre 回溯即得一条具体的上升子序列。
+        </div>
+      </div>
+
+      <div class="codegroup off" data-mode="EDIT-DISTANCE">
+        <div class="blk" data-blk="ed">
+          <div class="fn">EDIT-DISTANCE(A, B) <span>← 编辑距离</span></div>
+          <div class="ln" data-line="ed1"><span class="no">1</span><span>function editDistance(A, B) {</span></div>
+          <div class="ln" data-line="ed2"><span class="no">2</span><span>    var m = A.length, n = B.length;</span></div>
+          <div class="ln" data-line="ed3"><span class="no">3</span><span>    var d = [];</span></div>
+          <div class="ln" data-line="ed4"><span class="no">4</span><span>    // d[i][j]：A 前 i 个字符改成 B 前 j 个字符的最少操作数</span></div>
+          <div class="ln" data-line="ed5"><span class="no">5</span><span>    for (var i = 0; i &lt;= m; i++) {</span></div>
+          <div class="ln" data-line="ed6"><span class="no">6</span><span>        d[i] = [];</span></div>
+          <div class="ln" data-line="ed7"><span class="no">7</span><span>        for (var j = 0; j &lt;= n; j++) {</span></div>
+          <div class="ln" data-line="ed8"><span class="no">8</span><span>            if (i === 0) {</span></div>
+          <div class="ln" data-line="ed9"><span class="no">9</span><span>                d[i][j] = j;   // 空串 → 只能插入</span></div>
+          <div class="ln" data-line="ed10"><span class="no">10</span><span>            } else if (j === 0) {</span></div>
+          <div class="ln" data-line="ed11"><span class="no">11</span><span>                d[i][j] = i;   // B 空 → 只能删除</span></div>
+          <div class="ln" data-line="ed12"><span class="no">12</span><span>            } else if (A[i-1] == B[j-1]) {</span></div>
+          <div class="ln" data-line="ed13"><span class="no">13</span><span>                d[i][j] = d[i-1][j-1];   // 匹配</span></div>
+          <div class="ln" data-line="ed14"><span class="no">14</span><span>            } else {</span></div>
+          <div class="ln" data-line="ed15"><span class="no">15</span><span>                var del = d[i-1][j] + 1;      // 删除</span></div>
+          <div class="ln" data-line="ed16"><span class="no">16</span><span>                var ins = d[i][j-1] + 1;      // 插入</span></div>
+          <div class="ln" data-line="ed17"><span class="no">17</span><span>                var rep = d[i-1][j-1] + 1;    // 替换</span></div>
+          <div class="ln" data-line="ed18"><span class="no">18</span><span>                d[i][j] = Math.min(del, ins, rep);</span></div>
+          <div class="ln" data-line="ed19"><span class="no">19</span><span>            }</span></div>
+          <div class="ln" data-line="ed20"><span class="no">20</span><span>        }</span></div>
+          <div class="ln" data-line="ed21"><span class="no">21</span><span>    }</span></div>
+          <div class="ln" data-line="ed22"><span class="no">22</span><span>    return d[m][n];</span></div>
+          <div class="ln" data-line="ed23"><span class="no">23</span><span>}</span></div>
+        </div>
+        <div class="blk" data-blk="edb">
+          <div class="fn">TRACEBACK-EDIT(A, B, d) <span>← 回溯</span></div>
+          <div class="ln" data-line="edb1"><span class="no">1</span><span>function tracebackEdit(A, B, d) {</span></div>
+          <div class="ln" data-line="edb2"><span class="no">2</span><span>    var ops = [];   // 编辑操作序列</span></div>
+          <div class="ln" data-line="edb3"><span class="no">3</span><span>    var i = A.length, j = B.length;</span></div>
+          <div class="ln" data-line="edb4"><span class="no">4</span><span>    while (i &gt; 0 || j &gt; 0) {</span></div>
+          <div class="ln" data-line="edb5"><span class="no">5</span><span>        var same = i &gt; 0 &amp;&amp; j &gt; 0 &amp;&amp; A[i-1] == B[j-1];</span></div>
+          <div class="ln" data-line="edb6"><span class="no">6</span><span>        if (same) {</span></div>
+          <div class="ln" data-line="edb7"><span class="no">7</span><span>            ops.push('匹配 ' + A[i-1]);</span></div>
+          <div class="ln" data-line="edb8"><span class="no">8</span><span>            i = i - 1; j = j - 1;</span></div>
+          <div class="ln" data-line="edb9"><span class="no">9</span><span>        } else if (i &gt; 0 &amp;&amp; j &gt; 0</span></div>
+          <div class="ln" data-line="edb10"><span class="no">10</span><span>                   &amp;&amp; d[i][j] == d[i-1][j-1] + 1) {</span></div>
+          <div class="ln" data-line="edb11"><span class="no">11</span><span>            ops.push('替换 ' + A[i-1] + '→' + B[j-1]);</span></div>
+          <div class="ln" data-line="edb12"><span class="no">12</span><span>            i = i - 1; j = j - 1;</span></div>
+          <div class="ln" data-line="edb13"><span class="no">13</span><span>        } else if (i &gt; 0 &amp;&amp; d[i][j] == d[i-1][j] + 1) {</span></div>
+          <div class="ln" data-line="edb14"><span class="no">14</span><span>            ops.push('删除 ' + A[i-1]);</span></div>
+          <div class="ln" data-line="edb15"><span class="no">15</span><span>            i = i - 1;</span></div>
+          <div class="ln" data-line="edb16"><span class="no">16</span><span>        } else {</span></div>
+          <div class="ln" data-line="edb17"><span class="no">17</span><span>            ops.push('插入 ' + B[j-1]);</span></div>
+          <div class="ln" data-line="edb18"><span class="no">18</span><span>            j = j - 1;</span></div>
+          <div class="ln" data-line="edb19"><span class="no">19</span><span>        }</span></div>
+          <div class="ln" data-line="edb20"><span class="no">20</span><span>    }</span></div>
+          <div class="ln" data-line="edb21"><span class="no">21</span><span>    ops.reverse();</span></div>
+          <div class="ln" data-line="edb22"><span class="no">22</span><span>    return ops;</span></div>
+          <div class="ln" data-line="edb23"><span class="no">23</span><span>}</span></div>
+        </div>
+        <div class="code-note">
+          <b>状态定义</b>：d[i][j] = 把串 A 的前 i 个字符变成串 B 的前 j 个字符所需的最少编辑次数（编辑 = 插入 / 删除 / 替换，各算 1 次）。<br>
+          <b>递推</b>：字符相同 → d[i][j] = d[i−1][j−1]（匹配）；否则 d[i][j] = 1 + min(d[i−1][j] 删除, d[i][j−1] 插入, d[i−1][j−1] 替换)。<br>
+          <b>三种操作</b>：<b>删除</b>来自上方格 d[i−1][j]，<b>插入</b>来自左方格 d[i][j−1]，<b>替换</b>来自对角格 d[i−1][j−1]，字符相同时走<b>匹配</b>（对角格，0 成本）。<br>
+          <b>回溯</b>：从 d[m][n] 倒着走，字符相同取匹配、否则按「替换 → 删除 → 插入」的优先级挑代价最小的那条边，得到一条具体的最短编辑脚本。
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="vizrow off" id="itemsWrap">
+        <span class="vizlabel">物品列表（第 i 件：重量 w / 价值 v）</span>
+        <div class="items" id="itemsRow"></div>
+      </div>
+
+      <div class="vizrow off" id="capWrap">
+        <span class="vizlabel">背包容量 c</span>
+        <div class="caps" id="capRow"></div>
+      </div>
+
+      <div class="vizrow off" id="seqWrap">
+        <span class="vizlabel">序列 a</span>
+        <div class="seqrow" id="seqRow"></div>
+      </div>
+
+      <div class="vizrow off" id="strWrapA">
+        <span class="vizlabel">串 A</span>
+        <div class="seqrow" id="strRowA"></div>
+      </div>
+
+      <div class="vizrow off" id="strWrapB">
+        <span class="vizlabel">串 B</span>
+        <div class="seqrow" id="strRowB"></div>
+      </div>
+
+      <div class="vizrow" id="dpWrap">
+        <span class="vizlabel" id="dpLabel">DP 表</span>
+        <div id="dpTable"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#0e3a52;border:1px solid #38bdf8"></i>当前格（正在填）</span>
+        <span class="lg"><i class="dot" style="background:#3b2c0c;border:1px solid #fbbf24"></i>刚被引用的格</span>
+        <span class="lg"><i class="dot" style="background:#0f2f2b;border:1px solid #1d6b60"></i>另一个候选格</span>
+        <span class="lg"><i class="dot" style="background:#143d30;border:1px solid #2e7d5c"></i>决策格：装 / 取</span>
+        <span class="lg"><i class="dot" style="background:#131d2f;border:1px solid #1f2d47"></i>决策格：不装 / 跳过</span>
+        <span class="lg"><i class="dot" style="background:#123a2c;border:1px solid #2e7d5c"></i>最优路径格</span>
+        <span class="lg"><i class="dot" style="background:#0c1523;border:1px solid #16223a"></i>边界格（0）</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>回溯路径</span>
+        <span id="path"></span>
+      </div>
+
+      <div class="final" id="final">
+        <div class="fin-head">最终答案</div>
+        <div class="fin-row"><span class="k">状态</span><span class="v">计算中…</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ *  动态规划 · 背包族与序列 DP
+ *  架构：仪器化算法 → snap() 生成不可变快照 → steps[] → render(cur)
+ *  风格：var + function + 中文注释
+ * ============================================================ */
+
+/* ===== 小工具 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+
+function copy2D(src) {
+  var out = [];
+  if (!src) { return out; }
+  for (var i = 0; i < src.length; i++) {
+    var row = [];
+    for (var j = 0; j < src[i].length; j++) { row.push(src[i][j]); }
+    out.push(row);
+  }
+  return out;
+}
+
+/* ===== 全局状态 ===== */
+var steps = [];        /* 每一步的快照（不可变） */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var MODE = '0-1-KNAPSACK';
+
+var dpTable = null;    /* DP 表 DOM（真正的 table 节点） */
+var dpThead = null;
+var dpTbody = null;
+
+var MODES = ['0-1-KNAPSACK', 'COMPLETE-KNAPSACK', 'LIS', 'EDIT-DISTANCE'];
+
+var DEFAULT_INPUTS = {
+  '0-1-KNAPSACK': { items: [{ w: 3, v: 4 }, { w: 2, v: 3 }, { w: 4, v: 5 }, { w: 5, v: 8 }, { w: 2, v: 2 }], C: 10 },
+  'COMPLETE-KNAPSACK': { items: [{ w: 3, v: 4 }, { w: 2, v: 3 }, { w: 4, v: 5 }, { w: 5, v: 8 }, { w: 2, v: 2 }], C: 10 },
+  'LIS': { seq: [2, 9, 3, 6, 4, 8, 5, 7] },
+  'EDIT-DISTANCE': { a: 'kitten', b: 'sitting' }
+};
+
+/* ============================================================
+ *  输入归一化：让外部测试可以用任意形状调用 buildSteps(mode, input)
+ * ============================================================ */
+
+function parseItems(str) {
+  var out = [];
+  var chunks = String(str).split(/[;\n\r]+/);
+  for (var i = 0; i < chunks.length; i++) {
+    var ch = chunks[i].replace(/^\s+|\s+$/g, '');
+    if (!ch) { continue; }
+    var m = ch.match(/(\d+)\s*[,，:：xX\/\*\- ]\s*(\d+)/);
+    if (m) { out.push({ w: parseInt(m[1], 10), v: parseInt(m[2], 10) }); }
+  }
+  return out;
+}
+
+function parseSeq(str) {
+  var parts = String(str).split(/[^0-9\-]+/);
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    if (parts[i].length === 0) { continue; }
+    var v = parseInt(parts[i], 10);
+    if (!isNaN(v)) { out.push(v); }
+  }
+  return out;
+}
+
+function normItem(it) {
+  if (it === null || it === undefined) { return null; }
+  if (typeof it === 'number') { return { w: it, v: it }; }
+  if (Array.isArray(it)) {
+    return { w: Number(it[0]), v: it.length > 1 ? Number(it[1]) : Number(it[0]) };
+  }
+  if (typeof it === 'object') {
+    var w = it.w; if (w === undefined) { w = it.weight; } if (w === undefined) { w = it.wt; }
+    var v = it.v; if (v === undefined) { v = it.value; } if (v === undefined) { v = it.val; }
+    return { w: Number(w), v: Number(v) };
+  }
+  return null;
+}
+
+function normalizeKnapsackInput(input, capOverride) {
+  if (input === null || input === undefined) { input = DEFAULT_INPUTS['0-1-KNAPSACK']; }
+  var rawItems = [];
+  var C = null;
+
+  if (typeof input === 'string') {
+    rawItems = parseItems(input);
+    C = (capOverride === undefined || capOverride === null) ? null : capOverride;
+  } else if (Array.isArray(input)) {
+    rawItems = input;
+    C = (capOverride === undefined || capOverride === null) ? null : capOverride;
+  } else if (typeof input === 'object') {
+    rawItems = input.items || input.goods || input.list || input.weights || [];
+    if (typeof rawItems === 'string') { rawItems = parseItems(rawItems); }
+    var c = input.C;
+    if (c === undefined) { c = input.capacity; }
+    if (c === undefined) { c = input.cap; }
+    if (c === undefined) { c = input.W; }
+    C = (c === undefined || c === null)
+      ? ((capOverride === undefined || capOverride === null) ? null : capOverride)
+      : c;
+  }
+
+  var items = [];
+  for (var i = 0; i < rawItems.length; i++) {
+    var it = normItem(rawItems[i]);
+    if (!it) { continue; }
+    if (isNaN(it.w) || isNaN(it.v)) { continue; }
+    if (it.w < 0 || it.v < 0) { continue; }
+    items.push({ w: Math.floor(it.w), v: Math.floor(it.v) });
+  }
+
+  if (C === null || isNaN(C) || C < 0) {
+    var sum = 0;
+    for (var k = 0; k < items.length; k++) { sum += items[k].w; }
+    C = Math.max(1, sum);
+  }
+  C = Math.min(200, Math.floor(C));
+  return { items: items, C: C };
+}
+
+function normalizeLISInput(input) {
+  if (input === null || input === undefined) { input = DEFAULT_INPUTS['LIS']; }
+  var seq = [];
+  if (typeof input === 'string') {
+    seq = parseSeq(input);
+  } else if (Array.isArray(input)) {
+    seq = input;
+  } else if (typeof input === 'object') {
+    var raw = input.seq !== undefined ? input.seq : (input.a !== undefined ? input.a : input.sequence);
+    if (raw === undefined) { raw = input.items; }
+    if (typeof raw === 'string') { seq = parseSeq(raw); }
+    else if (Array.isArray(raw)) { seq = raw; }
+  }
+  var out = [];
+  for (var i = 0; i < seq.length; i++) {
+    var v = Number(seq[i]);
+    if (!isNaN(v)) { out.push(v); }
+  }
+  if (out.length === 0) { out = DEFAULT_INPUTS['LIS'].seq.slice(); }
+  return { seq: out };
+}
+
+function normalizeEditInput(input, optB) {
+  if (input === null || input === undefined) { input = DEFAULT_INPUTS['EDIT-DISTANCE']; }
+  var a = '', b = '';
+  if (typeof input === 'string') {
+    a = input;
+    b = (typeof optB === 'string') ? optB : '';
+  } else if (Array.isArray(input)) {
+    a = String(input[0] === undefined ? '' : input[0]);
+    b = String(input[1] === undefined ? '' : input[1]);
+  } else if (typeof input === 'object') {
+    var ra = input.a !== undefined ? input.a : (input.s1 !== undefined ? input.s1 : (input.from !== undefined ? input.from : input.A));
+    var rb = input.b !== undefined ? input.b : (input.s2 !== undefined ? input.s2 : (input.to !== undefined ? input.to : input.B));
+    a = String(ra === undefined ? '' : ra);
+    b = String(rb === undefined ? '' : rb);
+  }
+  return { a: a, b: b };
+}
+
+/* ============================================================
+ *  纯求解器（不碰 DOM，便于外部测试交叉验证）
+ * ============================================================ */
+
+function solveKnapsack(items, C, complete) {
+  var n = items.length;
+  var dp = [];
+  var i, c;
+  for (i = 0; i <= n; i++) {
+    var row = [];
+    for (c = 0; c <= C; c++) { row.push(0); }
+    dp.push(row);
+  }
+  for (i = 1; i <= n; i++) {
+    var it = items[i - 1];
+    if (complete) {
+      for (c = 0; c <= C; c++) {
+        if (c < it.w) { dp[i][c] = dp[i - 1][c]; }
+        else {
+          var skipC = dp[i - 1][c];
+          var takeC = dp[i][c - it.w] + it.v;
+          dp[i][c] = Math.max(skipC, takeC);
+        }
+      }
+    } else {
+      for (c = C; c >= 0; c--) {
+        if (c < it.w) { dp[i][c] = dp[i - 1][c]; }
+        else {
+          var skip0 = dp[i - 1][c];
+          var take0 = dp[i - 1][c - it.w] + it.v;
+          dp[i][c] = Math.max(skip0, take0);
+        }
+      }
+    }
+  }
+
+  var picks = [];
+  var counts = [];
+  for (i = 0; i < n; i++) { counts.push(0); }
+
+  if (complete) {
+    var ci = n, cc = C;
+    while (ci >= 1 && cc >= 0) {
+      if (dp[ci][cc] === dp[ci - 1][cc]) { ci = ci - 1; }
+      else {
+        counts[ci - 1] = counts[ci - 1] + 1;
+        cc = cc - items[ci - 1].w;
+      }
+    }
+    for (i = 0; i < n; i++) {
+      var k = 0;
+      for (k = 0; k < counts[i]; k++) { picks.push(i); }
+    }
+  } else {
+    var bi = n, bc = C;
+    while (bi >= 1) {
+      if (bc >= items[bi - 1].w && dp[bi][bc] === dp[bi - 1][bc - items[bi - 1].w] + items[bi - 1].v) {
+        picks.push(bi - 1);
+        bc = bc - items[bi - 1].w;
+      }
+      bi = bi - 1;
+    }
+    picks.reverse();
+  }
+
+  var totalW = 0, totalV = 0;
+  for (i = 0; i < picks.length; i++) {
+    totalW = totalW + items[picks[i]].w;
+    totalV = totalV + items[picks[i]].v;
+  }
+  return { dp: dp, best: dp[n][C], picks: picks, counts: counts, totalWeight: totalW, totalValue: totalV, C: C };
+}
+
+function solveLIS(seq) {
+  var n = seq.length;
+  var dp = [], len = [], pre = [];
+  var i, j;
+  for (i = 0; i < n; i++) {
+    var row = [];
+    for (j = 0; j < n; j++) { row.push(0); }
+    dp.push(row);
+    len.push(1);
+    pre.push(-1);
+  }
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < i; j++) {
+      if (seq[j] < seq[i]) {
+        dp[i][j] = 1 + len[j];
+        if (dp[i][j] > len[i]) { len[i] = dp[i][j]; pre[i] = j; }
+      } else {
+        dp[i][j] = 0;
+      }
+    }
+  }
+  var best = 0;
+  for (i = 1; i < n; i++) { if (len[i] > len[best]) { best = i; } }
+  var chain = [];
+  var t = best;
+  while (t !== -1) { chain.push(t); t = pre[t]; }
+  chain.reverse();
+  var values = [];
+  for (i = 0; i < chain.length; i++) { values.push(seq[chain[i]]); }
+  return { dp: dp, len: len, pre: pre, best: best, chain: chain, values: values, length: n ? len[best] : 0 };
+}
+
+function solveEdit(a, b) {
+  var m = a.length, n = b.length;
+  var d = [];
+  var i, j;
+  for (i = 0; i <= m; i++) {
+    var row = [];
+    for (j = 0; j <= n; j++) { row.push(0); }
+    d.push(row);
+  }
+  for (i = 0; i <= m; i++) {
+    for (j = 0; j <= n; j++) {
+      if (i === 0) { d[i][j] = j; }
+      else if (j === 0) { d[i][j] = i; }
+      else if (a.charAt(i - 1) === b.charAt(j - 1)) { d[i][j] = d[i - 1][j - 1]; }
+      else {
+        d[i][j] = 1 + Math.min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1]);
+      }
+    }
+  }
+  var ops = [];
+  var bi = m, bj = n;
+  while (bi > 0 || bj > 0) {
+    if (bi > 0 && bj > 0 && a.charAt(bi - 1) === b.charAt(bj - 1)) {
+      ops.push({ op: 'match', from: a.charAt(bi - 1), to: b.charAt(bj - 1) });
+      bi = bi - 1; bj = bj - 1;
+    } else if (bi > 0 && bj > 0 && d[bi][bj] === d[bi - 1][bj - 1] + 1) {
+      ops.push({ op: 'replace', from: a.charAt(bi - 1), to: b.charAt(bj - 1) });
+      bi = bi - 1; bj = bj - 1;
+    } else if (bi > 0 && d[bi][bj] === d[bi - 1][bj] + 1) {
+      ops.push({ op: 'delete', from: a.charAt(bi - 1), to: '' });
+      bi = bi - 1;
+    } else {
+      ops.push({ op: 'insert', from: '', to: b.charAt(bj - 1) });
+      bj = bj - 1;
+    }
+  }
+  ops.reverse();
+  return { d: d, ops: ops, distance: d[m][n], m: m, n: n };
+}
+
+/* ============================================================
+ *  快照
+ * ============================================================ */
+
+function snap(o) {
+  o = o || {};
+  var i;
+  var chips = [];
+  var srcChips = o.chips || [];
+  for (i = 0; i < srcChips.length; i++) {
+    chips.push({ cls: srcChips[i].cls || '', label: srcChips[i].label, value: srcChips[i].value });
+  }
+  var path = [];
+  var srcPath = o.path || [];
+  for (i = 0; i < srcPath.length; i++) {
+    path.push({ r: srcPath[i].r, c: srcPath[i].c, label: srcPath[i].label });
+  }
+  var items = [];
+  var srcItems = o.items || [];
+  for (i = 0; i < srcItems.length; i++) { items.push({ w: srcItems[i].w, v: srcItems[i].v }); }
+  var ops = [];
+  var srcOps = o.ops || [];
+  for (i = 0; i < srcOps.length; i++) {
+    ops.push({ op: srcOps[i].op, from: srcOps[i].from || '', to: srcOps[i].to || '' });
+  }
+  var rows = [];
+  var srcRows = o.rows || [];
+  for (i = 0; i < srcRows.length; i++) { rows.push({ label: srcRows[i].label }); }
+
+  steps.push({
+    mode: o.mode || MODE,
+    phase: o.phase || 'fill',
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'fill',
+    cols: (o.cols || []).slice(),
+    rows: rows,
+    table: copy2D(o.table || []),
+    dec: copy2D(o.dec || []),
+    cur: o.cur ? { r: o.cur.r, c: o.cur.c } : null,
+    ref: o.ref ? { r: o.ref.r, c: o.ref.c } : null,
+    refskip: o.refskip ? { r: o.refskip.r, c: o.refskip.c } : null,
+    opt: o.opt ? { r: o.opt.r, c: o.opt.c } : null,
+    best: o.best ? { r: o.best.r, c: o.best.c } : null,
+    path: path,
+    items: items,
+    seq: (o.seq || []).slice(),
+    strA: o.strA || '',
+    strB: o.strB || '',
+    curItem: (o.curItem === undefined) ? null : o.curItem,
+    picked: (o.picked || []).slice(),
+    counts: (o.counts || []).slice(),
+    chain: (o.chain || []).slice(),
+    lenCol: (o.lenCol || []).slice(),
+    ops: ops,
+    chips: chips,
+    filled: o.filled || 0,
+    result: o.result ? JSON.parse(JSON.stringify(o.result)) : null
+  });
+}
+
+function countFilled(table) {
+  var total = 0;
+  for (var i = 0; i < table.length; i++) {
+    for (var j = 0; j < table[i].length; j++) {
+      if (table[i][j] !== null && table[i][j] !== undefined) { total++; }
+    }
+  }
+  return total;
+}
+
+/* ============================================================
+ *  模式一 / 二：背包（0-1 与完全）
+ * ============================================================ */
+
+function buildKnapsackSteps(norm, complete) {
+  var items = norm.items;
+  var C = norm.C;
+  var n = items.length;
+  var modeName = complete ? 'COMPLETE-KNAPSACK' : '0-1-KNAPSACK';
+  /* 伪代码行号前缀：0-1 背包的主函数是 k01..k20（两位），完全背包是 kc1..kc20 */
+  var mainLine = complete
+    ? function (n) { return 'kc' + n; }
+    : function (n) { return 'k' + (n < 10 ? '0' + n : '' + n); };
+  var backLine = complete
+    ? function (n) { return 'kcb' + n; }
+    : function (n) { return 'k0b' + n; };
+
+  var dp = [], dec = [];
+  var i, c;
+  for (i = 0; i <= n; i++) {
+    var r = [], dr = [];
+    for (c = 0; c <= C; c++) { r.push(null); dr.push(null); }
+    dp.push(r); dec.push(dr);
+  }
+  for (c = 0; c <= C; c++) { dp[0][c] = 0; dec[0][c] = 'base'; }
+
+  var cols = [];
+  for (c = 0; c <= C; c++) { cols.push(c); }
+  var rows = [];
+  rows.push({ label: 'i=0 (无物品)' });
+  for (i = 1; i <= n; i++) {
+    rows.push({ label: 'i=' + i + ' (w=' + items[i - 1].w + ',v=' + items[i - 1].v + ')' });
+  }
+
+  var order = complete ? '正序（c = 0 → C）' : '倒序（c = C → 0）';
+
+  snap({
+    mode: modeName, phase: 'fill', line: [mainLine(1), mainLine(2), mainLine(3), mainLine(4), mainLine(5), mainLine(6), mainLine(7), mainLine(8), mainLine(9), mainLine(10)], tag: 'init',
+    desc: '开始做 <b>' + (complete ? 'COMPLETE-KNAPSACK' : 'KNAPSACK-01') + '</b>：共 ' + n + ' 件物品，背包容量 C = ' + C +
+      '。<b>dp[i][c]</b> = 只用前 i 件物品、容量为 c 时的最大总价值。容量这一维按<b>' + order + '</b>扫。',
+    cols: cols, rows: rows, table: dp, dec: dec,
+    items: items, filled: countFilled(dp),
+    chips: [
+      { cls: '', label: '阶段', value: '填表' },
+      { cls: 'ci', label: 'i', value: 0 },
+      { cls: 'cj', label: 'C', value: C },
+      { cls: '', label: '物品数', value: n }
+    ],
+    result: null
+  });
+
+  for (i = 1; i <= n; i++) {
+    var it = items[i - 1];
+
+    snap({
+      mode: modeName, phase: 'fill', line: [mainLine(11), mainLine(12), mainLine(13)], tag: 'call', curItem: i - 1,
+      desc: '处理第 <b>' + i + '</b> 件物品（w = ' + it.w + ', v = ' + it.v + '）。这一行 dp[i][*] 要把第 i 件物品的「装 / 不装」两种可能都算进去。',
+      cols: cols, rows: rows, table: dp, dec: dec,
+      items: items, curItem: i - 1, filled: countFilled(dp),
+      chips: [
+        { cls: '', label: '阶段', value: '填表' },
+        { cls: 'ci', label: 'i', value: i },
+        { cls: 'cj', label: 'C', value: C },
+        { cls: '', label: 'w', value: it.w },
+        { cls: '', label: 'v', value: it.v },
+        { cls: '', label: '本行容量顺序', value: order }
+      ],
+      result: null
+    });
+
+    var cIdx;
+    for (cIdx = 0; cIdx <= C; cIdx++) {
+      c = complete ? cIdx : (C - cIdx);   /* 完全背包容量正序，0-1 背包容量倒序 */
+
+      if (c < it.w) {
+        dp[i][c] = dp[i - 1][c];
+        dec[i][c] = 'skip';
+        snap({
+          mode: modeName, phase: 'fill', line: [mainLine(14), mainLine(15), mainLine(16), mainLine(17)], tag: 'compare',
+          cur: { r: i, c: c }, refskip: { r: i - 1, c: c },
+          desc: 'dp[' + i + '][' + c + ']：容量 c = ' + c + ' 小于第 ' + i + ' 件的重量 w = ' + it.w +
+            '，<b>装不下</b>，只能「不装」——直接抄上一行的值 dp[' + i + '][' + c + '] = <b>' + dp[i][c] + '</b>。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: i - 1, filled: countFilled(dp),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'c', value: c },
+            { cls: '', label: 'w', value: it.w },
+            { cls: 'cx', label: 'dp[' + i + '][' + c + ']', value: dp[i][c] },
+            { cls: '', label: '决策', value: '不装（装不下）' }
+          ],
+          result: null
+        });
+      } else {
+        var skipVal = dp[i - 1][c];
+        var refCell = complete ? { r: i, c: c - it.w } : { r: i - 1, c: c - it.w };
+        var takeVal = dp[refCell.r][refCell.c] + it.v;
+        var refLabel = complete
+          ? 'dp[' + i + '][' + (c - it.w) + ']（<b>同一行</b>的左邻格）'
+          : 'dp[' + (i - 1) + '][' + (c - it.w) + ']（<b>上一行</b>）';
+
+        snap({
+          mode: modeName, phase: 'fill', line: [mainLine(14), mainLine(18), mainLine(19), mainLine(20)], tag: 'compare',
+          cur: { r: i, c: c }, ref: refCell, refskip: { r: i - 1, c: c },
+          desc: 'dp[' + i + '][' + c + '] 的两个候选：<br>' +
+            '· <b>不装</b>第 ' + i + ' 件 → dp[' + (i - 1) + '][' + c + '] = ' + skipVal + '；<br>' +
+            '· <b>装</b>第 ' + i + ' 件 → ' + refLabel + ' + ' + it.v + ' = ' + dp[refCell.r][refCell.c] + ' + ' + it.v + ' = ' + takeVal + '。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: i - 1, filled: countFilled(dp),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'c', value: c },
+            { cls: 'cx', label: '不装 dp[' + (i - 1) + '][' + c + ']', value: skipVal },
+            { cls: '', label: '装 ' + refLabel, value: takeVal }
+          ],
+          result: null
+        });
+
+        if (takeVal > skipVal) { dp[i][c] = takeVal; dec[i][c] = 'take'; }
+        else { dp[i][c] = skipVal; dec[i][c] = 'skip'; }
+
+        snap({
+          mode: modeName, phase: 'fill', line: [mainLine(21), mainLine(22)],
+          tag: (dec[i][c] === 'take') ? 'place' : 'compare',
+          cur: { r: i, c: c },
+          desc: 'dp[' + i + '][' + c + '] = max(' + skipVal + ', ' + takeVal + ') = <b>' + dp[i][c] + '</b>，' +
+            (dec[i][c] === 'take'
+              ? (complete
+                ? '取<b>装</b>：说明「再放一件第 ' + i + ' 件」更划算，这正是完全背包能反复用同一件物品的来源。'
+                : '取<b>装</b>：第 ' + i + ' 件入选，剩余容量交给前 ' + (i - 1) + ' 件。')
+              : '取<b>不装</b>：装第 ' + i + ' 件并不能提高价值。'),
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: i - 1, filled: countFilled(dp),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'c', value: c },
+            { cls: 'cx', label: 'dp[' + i + '][' + c + ']', value: dp[i][c] },
+            { cls: '', label: '决策', value: dec[i][c] === 'take' ? '装' : '不装' },
+            { cls: '', label: '已填格子', value: countFilled(dp) }
+          ],
+          result: null
+        });
+      }
+    }
+  }
+
+  /* ---------- 回溯 ---------- */
+  var sol = solveKnapsack(items, C, complete);
+  var result = {
+    kind: 'knapsack',
+    best: sol.best,
+    capacity: C,
+    picks: sol.picks.slice(),
+    counts: sol.counts.slice(),
+    totalWeight: sol.totalWeight,
+    totalValue: sol.totalValue,
+    items: []
+  };
+  for (i = 0; i < sol.picks.length; i++) {
+    result.items.push({ index: sol.picks[i], w: items[sol.picks[i]].w, v: items[sol.picks[i]].v });
+  }
+
+  snap({
+    mode: modeName, phase: 'fill', line: [mainLine(23), mainLine(24), mainLine(25), mainLine(26)], tag: 'finish',
+    opt: { r: n, c: C },
+    desc: '整张表填完。dp[' + n + '][' + C + '] = <b>' + sol.best + '</b>，这就是' +
+      (complete ? '完全' : '0-1') + '背包在容量 ' + C + ' 下的最大价值。接下来沿最优路径回溯，看清楚<b>到底是哪几件</b>被选中。',
+    cols: cols, rows: rows, table: dp, dec: dec,
+    items: items, filled: countFilled(dp),
+    chips: [
+      { cls: '', label: '阶段', value: '填表完成' },
+      { cls: 'cx', label: 'dp[' + n + '][' + C + ']', value: sol.best },
+      { cls: '', label: '已填格子', value: countFilled(dp) }
+    ],
+    result: result
+  });
+
+  var path = [];
+  if (!complete) {
+    var bi = n, bc = C;
+    var pickedSet = {};
+    while (bi >= 1) {
+      var oldBc = bc;
+      path.push({ r: bi, c: oldBc, label: 'dp[' + bi + '][' + oldBc + ']' });
+      var took = (oldBc >= items[bi - 1].w && dp[bi][oldBc] === dp[bi - 1][oldBc - items[bi - 1].w] + items[bi - 1].v);
+      if (took) {
+        pickedSet[bi - 1] = true;
+        snap({
+          mode: modeName, phase: 'back', line: [backLine(4), backLine(6), backLine(7), backLine(8), backLine(10)], tag: 'place',
+          cur: { r: bi, c: oldBc }, opt: { r: bi, c: oldBc },
+          path: path.slice(),
+          desc: 'dp[' + bi + '][' + oldBc + '] 的最优值来自「装第 ' + bi + ' 件」：dp[' + bi + '][' + oldBc + '] = dp[' + (bi - 1) + '][' +
+            (oldBc - items[bi - 1].w) + '] + ' + items[bi - 1].v + '。所以<b>第 ' + bi + ' 件入选</b>（w = ' + items[bi - 1].w +
+            ', v = ' + items[bi - 1].v + '），容量减去 ' + items[bi - 1].w + ' → ' + (oldBc - items[bi - 1].w) + '，i 减一。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: bi - 1, picked: keysOf(pickedSet),
+          chips: [
+            { cls: '', label: '阶段', value: '回溯' },
+            { cls: 'ci', label: 'i', value: bi },
+            { cls: 'cj', label: 'c', value: oldBc },
+            { cls: 'cx', label: '选中', value: '#' + bi + ' (w=' + items[bi - 1].w + ',v=' + items[bi - 1].v + ')' },
+            { cls: '', label: '剩余容量', value: oldBc - items[bi - 1].w }
+          ],
+          result: result
+        });
+        bc = oldBc - items[bi - 1].w;
+      } else {
+        snap({
+          mode: modeName, phase: 'back', line: [backLine(4), backLine(5), backLine(6), backLine(10)], tag: 'compare',
+          cur: { r: bi, c: oldBc },
+          path: path.slice(),
+          desc: 'dp[' + bi + '][' + oldBc + '] ≠ dp[' + (bi - 1) + '][' + (oldBc - items[bi - 1].w) + '] + ' + items[bi - 1].v +
+            '，说明最优解<b>没有选第 ' + bi + ' 件</b>，直接退回上一层 dp[' + (bi - 1) + '][' + oldBc + ']。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: bi - 1, picked: keysOf(pickedSet),
+          chips: [
+            { cls: '', label: '阶段', value: '回溯' },
+            { cls: 'ci', label: 'i', value: bi },
+            { cls: 'cj', label: 'c', value: oldBc },
+            { cls: '', label: '决策', value: '跳过第 ' + bi + ' 件' }
+          ],
+          result: result
+        });
+      }
+      bi = bi - 1;
+    }
+  } else {
+    var ci2 = n, cc2 = C;
+    var counts = [];
+    for (i = 0; i < n; i++) { counts.push(0); }
+    while (ci2 >= 1 && cc2 >= 0) {
+      path.push({ r: ci2, c: cc2, label: 'dp[' + ci2 + '][' + cc2 + ']' });
+      if (dp[ci2][cc2] === dp[ci2 - 1][cc2]) {
+        snap({
+          mode: modeName, phase: 'back', line: [backLine(7), backLine(8), backLine(9)], tag: 'compare',
+          cur: { r: ci2, c: cc2 },
+          path: path.slice(),
+          desc: 'dp[' + ci2 + '][' + cc2 + '] = dp[' + (ci2 - 1) + '][' + cc2 + ']，这一层的最优值<b>用不到第 ' + ci2 + ' 件</b>，i 减一。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: ci2 - 1, counts: counts.slice(),
+          chips: [
+            { cls: '', label: '阶段', value: '回溯' },
+            { cls: 'ci', label: 'i', value: ci2 },
+            { cls: 'cj', label: 'c', value: cc2 },
+            { cls: '', label: '决策', value: '跳过第 ' + ci2 + ' 件' }
+          ],
+          result: result
+        });
+        ci2 = ci2 - 1;
+      } else {
+        counts[ci2 - 1] = counts[ci2 - 1] + 1;
+        cc2 = cc2 - items[ci2 - 1].w;
+        snap({
+          mode: modeName, phase: 'back', line: [backLine(10), backLine(11), backLine(12)], tag: 'place',
+          cur: { r: ci2, c: cc2 }, opt: { r: ci2, c: cc2 },
+          path: path.slice(),
+          desc: 'dp[' + ci2 + '][' + cc2 + '] &gt; dp[' + (ci2 - 1) + '][' + cc2 + ']，说明<b>第 ' + ci2 + ' 件还在贡献价值</b>：再放一件（×' +
+            counts[ci2 - 1] + '），容量减去 ' + items[ci2 - 1].w + ' → ' + cc2 + '。<b>i 保持不变</b>，继续在同一行里数第 ' + ci2 + ' 件用了几个。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          items: items, curItem: ci2 - 1, counts: counts.slice(),
+          chips: [
+            { cls: '', label: '阶段', value: '回溯' },
+            { cls: 'ci', label: 'i', value: ci2 },
+            { cls: 'cj', label: 'c', value: cc2 },
+            { cls: 'cx', label: '第 ' + ci2 + ' 件用了', value: counts[ci2 - 1] + ' 个' },
+            { cls: '', label: '剩余容量', value: cc2 }
+          ],
+          result: result
+        });
+      }
+    }
+  }
+
+  snap({
+    mode: modeName, phase: 'done', line: [backLine(11), backLine(12), backLine(13), backLine(14)], tag: 'finish',
+    opt: { r: n, c: C },
+    path: path.slice(),
+    desc: '回溯结束。最大价值 = <b>' + sol.best + '</b>，共用了 ' + sol.totalWeight + ' / ' + C + ' 的容量。' +
+      (complete
+        ? '各物品使用个数：' + countsText(sol.counts, items) + '。'
+        : '被选中的物品：' + picksText(sol.picks, items) + '。'),
+    cols: cols, rows: rows, table: dp, dec: dec,
+    items: items, picked: sol.picks.slice(), counts: sol.counts.slice(),
+    chips: [
+      { cls: '', label: '阶段', value: '完成' },
+      { cls: 'cx', label: '最大价值', value: sol.best },
+      { cls: '', label: '总重量', value: sol.totalWeight + ' / ' + C }
+    ],
+    result: result
+  });
+}
+
+function keysOf(obj) {
+  var out = [];
+  for (var k in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, k)) { out.push(parseInt(k, 10)); }
+  }
+  out.sort(function (a, b) { return a - b; });
+  return out;
+}
+
+function picksText(picks, items) {
+  if (!picks.length) { return '（空）'; }
+  var parts = [];
+  for (var i = 0; i < picks.length; i++) {
+    parts.push('#' + (picks[i] + 1) + '(w=' + items[picks[i]].w + ',v=' + items[picks[i]].v + ')');
+  }
+  return parts.join(' ');
+}
+
+function countsText(counts, items) {
+  var parts = [];
+  for (var i = 0; i < counts.length; i++) {
+    if (counts[i] > 0) { parts.push('#' + (i + 1) + '×' + counts[i]); }
+  }
+  if (!parts.length) { return '（空）'; }
+  return parts.join(' ');
+}
+
+/* ============================================================
+ *  模式三：最长上升子序列
+ * ============================================================ */
+
+function buildLISSteps(norm) {
+  var seq = norm.seq;
+  /* LIS 专用：每一步都把当前的 len[] 数组带进快照，供表格末列显示 */
+  function lisSnap(o) { o.lenCol = len.slice(); snap(o); }
+  var n = seq.length;
+  var dp = [], dec = [];
+  var i, j;
+  for (i = 0; i < n; i++) {
+    var row = [], drow = [];
+    for (j = 0; j <= n; j++) { row.push(null); drow.push(null); }
+    dp.push(row); dec.push(drow);
+  }
+  var len = [], pre = [];
+  for (i = 0; i < n; i++) { len.push(1); pre.push(-1); }
+
+  var cols = [];
+  for (j = 0; j < n; j++) { cols.push(seq[j]); }
+  var rows = [];
+  for (i = 0; i < n; i++) { rows.push({ label: 'i=' + i + ' a=' + seq[i] }); }
+
+  lisSnap({
+    mode: 'LIS', phase: 'fill', line: ['ls1', 'ls2', 'ls3', 'ls4', 'ls5', 'ls6'], tag: 'init',
+    desc: '开始求 <b>LIS</b>：序列共 ' + n + ' 个元素。dp[i][j] = 以 a[i] 结尾、紧邻前驱是 a[j] 的最长<b>严格</b>上升子序列长度；len[i] 是以 a[i] 结尾的 LIS 长度。',
+    cols: cols, rows: rows, table: dp, dec: dec,
+    seq: seq, filled: 0,
+    chips: [
+      { cls: '', label: '阶段', value: '填表' },
+      { cls: 'ci', label: 'n', value: n },
+      { cls: '', label: '序列', value: seq.join(' ') }
+    ],
+    result: null
+  });
+
+  for (i = 0; i < n; i++) {
+    len[i] = 1;
+    pre[i] = -1;
+
+    lisSnap({
+      mode: 'LIS', phase: 'fill', line: ['ls7', 'ls8', 'ls9'], tag: 'call',
+      cur: { r: i, c: 0 },
+      desc: '处理 a[' + i + '] = <b>' + seq[i] + '</b>。先设 len[' + i + '] = 1（只取它自己），再往左找所有比它小的元素，看能不能接上更长的链。',
+      cols: cols, rows: rows, table: dp, dec: dec,
+      seq: seq, curItem: i, filled: countFilled(dp),
+      chips: [
+        { cls: '', label: '阶段', value: '填表' },
+        { cls: 'ci', label: 'i', value: i },
+        { cls: 'cx', label: 'a[i]', value: seq[i] },
+        { cls: '', label: 'len[i] 初值', value: 1 }
+      ],
+      result: null
+    });
+
+    for (j = 0; j < i; j++) {
+      if (seq[j] < seq[i]) {
+        dp[i][j] = 1 + len[j];
+        dec[i][j] = 'take';
+        var srcCell = pre[j] >= 0 ? { r: j, c: pre[j] } : { r: j, c: n };
+        lisSnap({
+          mode: 'LIS', phase: 'fill', line: ['ls10', 'ls11', 'ls12', 'ls13'], tag: 'compare',
+          cur: { r: i, c: j }, ref: srcCell,
+          desc: 'a[' + j + '] = ' + seq[j] + ' &lt; a[' + i + '] = ' + seq[i] + '，可以接上：dp[' + i + '][' + j + '] = 1 + len[' + j + '] = 1 + ' +
+            len[j] + ' = <b>' + dp[i][j] + '</b>。（len[' + j + '] 的来源是 dp[' + j + '][' + (pre[j] >= 0 ? pre[j] : '—') + ']）',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          seq: seq, curItem: i, filled: countFilled(dp),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'j', value: j },
+            { cls: 'cx', label: 'dp[' + i + '][' + j + ']', value: dp[i][j] },
+            { cls: '', label: 'len[' + j + ']', value: len[j] }
+          ],
+          result: null
+        });
+        if (dp[i][j] > len[i]) {
+          var oldLen = len[i];
+          len[i] = dp[i][j];
+          pre[i] = j;
+          lisSnap({
+            mode: 'LIS', phase: 'fill', line: ['ls14', 'ls15', 'ls16', 'ls17'], tag: 'place',
+            cur: { r: i, c: j }, best: { r: i, c: j },
+            desc: 'dp[' + i + '][' + j + '] = ' + dp[i][j] + ' 比当前 len[' + i + '] = ' + oldLen +
+              ' 更大，刷新：len[' + i + '] = <b>' + len[i] + '</b>，前驱 pre[' + i + '] = ' + j + '。',
+            cols: cols, rows: rows, table: dp, dec: dec,
+            seq: seq, curItem: i, filled: countFilled(dp),
+            chips: [
+              { cls: '', label: '阶段', value: '填表' },
+              { cls: 'ci', label: 'i', value: i },
+              { cls: 'cj', label: 'j', value: j },
+              { cls: 'cx', label: 'len[' + i + ']', value: len[i] },
+              { cls: '', label: 'pre[' + i + ']', value: j }
+            ],
+            result: null
+          });
+        }
+      } else {
+        dp[i][j] = 0;
+        dec[i][j] = 'skip';
+        lisSnap({
+          mode: 'LIS', phase: 'fill', line: ['ls18', 'ls19', 'ls20'], tag: 'compare',
+          cur: { r: i, c: j },
+          desc: 'a[' + j + '] = ' + seq[j] + ' ≥ a[' + i + '] = ' + seq[i] + '，接不上（要求<b>严格</b>上升），dp[' + i + '][' + j + '] = 0。',
+          cols: cols, rows: rows, table: dp, dec: dec,
+          seq: seq, curItem: i, filled: countFilled(dp),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'j', value: j },
+            { cls: '', label: '比较', value: seq[j] + ' ≥ ' + seq[i] }
+          ],
+          result: null
+        });
+      }
+    }
+  }
+
+  var best = 0;
+  for (i = 1; i < n; i++) { if (len[i] > len[best]) { best = i; } }
+  var sol = solveLIS(seq);
+  var result = {
+    kind: 'lis',
+    length: sol.length,
+    values: sol.values.slice(),
+    indices: sol.chain.slice(),
+    best: best
+  };
+
+  lisSnap({
+    mode: 'LIS', phase: 'fill', line: ['ls21', 'ls22', 'ls23', 'ls24', 'ls25', 'ls26', 'ls27', 'ls28'], tag: 'finish',
+    opt: { r: best, c: n - 1 },
+    desc: '所有 len 算完，最大的 len[<b>' + best + '</b>] = <b>' + sol.length + '</b>，这就是 LIS 的长度。接下来沿着 pre 回溯，把这条具体的上升子序列找出来。',
+    cols: cols, rows: rows, table: dp, dec: dec,
+    seq: seq, curItem: best, filled: countFilled(dp),
+    chips: [
+      { cls: '', label: '阶段', value: '填表完成' },
+      { cls: 'cx', label: 'LIS 长度', value: sol.length },
+      { cls: '', label: '结束位置', value: best }
+    ],
+    result: result
+  });
+
+  var path = [];
+  var chain = [];
+  var t = best;
+  while (t !== -1) {
+    path.push({ r: t, c: n - 1, label: 'a[' + t + ']=' + seq[t] });
+    chain.push(t);
+    lisSnap({
+      mode: 'LIS', phase: 'back', line: ['lsb1', 'lsb2', 'lsb3', 'lsb4', 'lsb5'], tag: 'place',
+      cur: { r: t, c: n }, opt: { r: t, c: n },
+      path: path.slice(), chain: chain.slice(),
+      desc: '回溯：收下 a[' + t + '] = <b>' + seq[t] + '</b>，跳到它的前驱 pre[' + t + '] = ' + pre[t] + '。',
+      cols: cols, rows: rows, table: dp, dec: dec,
+      seq: seq, curItem: t, chain: chain.slice(),
+      chips: [
+        { cls: '', label: '阶段', value: '回溯' },
+        { cls: 'ci', label: 't', value: t },
+        { cls: 'cx', label: 'a[t]', value: seq[t] },
+        { cls: '', label: 'pre[t]', value: pre[t] },
+        { cls: '', label: '已收下', value: chain.length + ' / ' + sol.length }
+      ],
+      result: result
+    });
+    t = pre[t];
+  }
+  chain.reverse();
+
+  lisSnap({
+    mode: 'LIS', phase: 'done', line: ['lsb6', 'lsb7', 'lsb8', 'lsb9', 'lsb10'], tag: 'finish',
+    opt: { r: best, c: n - 1 },
+    path: path.slice(), chain: chain.slice(),
+    desc: '回溯结束（收到的元素是倒着来的，翻正后即为答案）：一条长度为 <b>' + sol.length + '</b> 的严格上升子序列 = <b>' +
+      sol.values.join(' , ') + '</b>，对应下标 ' + chain.join(' , ') + '。',
+    cols: cols, rows: rows, table: dp, dec: dec,
+    seq: seq, chain: chain.slice(),
+    chips: [
+      { cls: '', label: '阶段', value: '完成' },
+      { cls: 'cx', label: 'LIS 长度', value: sol.length },
+      { cls: '', label: 'LIS', value: sol.values.join(' ') }
+    ],
+    result: result
+  });
+}
+
+/* ============================================================
+ *  模式四：编辑距离
+ * ============================================================ */
+
+function buildEditSteps(norm) {
+  var A = norm.a, B = norm.b;
+  var m = A.length, n = B.length;
+  var d = [], dec = [];
+  var i, j;
+  for (i = 0; i <= m; i++) {
+    var row = [], drow = [];
+    for (j = 0; j <= n; j++) { row.push(null); drow.push(null); }
+    d.push(row); dec.push(drow);
+  }
+
+  var cols = [];
+  cols.push('ε');   // 第 0 列：空串边界
+  for (j = 0; j < n; j++) { cols.push(B.charAt(j)); }
+  var rows = [];
+  rows.push({ label: 'i=0 (空)' });
+  for (i = 1; i <= m; i++) { rows.push({ label: 'i=' + i + " '" + A.charAt(i - 1) + "'" }); }
+
+  snap({
+    mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed1', 'ed2', 'ed3', 'ed4', 'ed5', 'ed6', 'ed7'], tag: 'init',
+    desc: '开始算 <b>EDIT-DISTANCE</b>：把 <b>' + esc(A) + '</b> 变成 <b>' + esc(B) + '</b>。<b>d[i][j]</b> = A 的前 i 个字符变成 B 的前 j 个字符所需的最少编辑次数（插入 / 删除 / 替换各算 1 次）。',
+    cols: cols, rows: rows, table: d, dec: dec,
+    strA: A, strB: B, filled: 0,
+    chips: [
+      { cls: '', label: '阶段', value: '填表' },
+      { cls: 'ci', label: '|A|', value: m },
+      { cls: 'cj', label: '|B|', value: n },
+      { cls: '', label: 'A', value: esc(A) },
+      { cls: '', label: 'B', value: esc(B) }
+    ],
+    result: null
+  });
+
+  /* 边界：第 0 行与第 0 列 */
+  for (j = 0; j <= n; j++) {
+    d[0][j] = j;
+    dec[0][j] = 'insert';
+    snap({
+      mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed8', 'ed9'], tag: 'base',
+      cur: { r: 0, c: j },
+      desc: 'd[0][' + j + '] = ' + j + '：A 是空串，把 B 的前 ' + j + ' 个字符<b>插入</b>进来即可。',
+      cols: cols, rows: rows, table: d, dec: dec,
+      strA: A, strB: B, filled: countFilled(d),
+      chips: [
+        { cls: '', label: '阶段', value: '填表' },
+        { cls: 'ci', label: 'i', value: 0 },
+        { cls: 'cj', label: 'j', value: j },
+        { cls: 'cx', label: 'd[0][' + j + ']', value: j },
+        { cls: '', label: '操作', value: '插入' }
+      ],
+      result: null
+    });
+  }
+  for (i = 1; i <= m; i++) {
+    d[i][0] = i;
+    dec[i][0] = 'delete';
+    snap({
+      mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed10', 'ed11'], tag: 'base',
+      cur: { r: i, c: 0 },
+      desc: 'd[' + i + '][0] = ' + i + '：B 是空串，把 A 的前 ' + i + ' 个字符<b>删除</b>掉即可。',
+      cols: cols, rows: rows, table: d, dec: dec,
+      strA: A, strB: B, filled: countFilled(d),
+      chips: [
+        { cls: '', label: '阶段', value: '填表' },
+        { cls: 'ci', label: 'i', value: i },
+        { cls: 'cj', label: 'j', value: 0 },
+        { cls: 'cx', label: 'd[' + i + '][0]', value: i },
+        { cls: '', label: '操作', value: '删除' }
+      ],
+      result: null
+    });
+  }
+
+  for (i = 1; i <= m; i++) {
+    for (j = 1; j <= n; j++) {
+      var ca = A.charAt(i - 1), cb = B.charAt(j - 1);
+      if (ca === cb) {
+        d[i][j] = d[i - 1][j - 1];
+        dec[i][j] = 'match';
+        snap({
+          mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed12', 'ed13'], tag: 'compare',
+          cur: { r: i, c: j }, ref: { r: i - 1, c: j - 1 },
+          desc: 'A[' + i + '] 与 B[' + j + '] 都是 <b>' + esc(ca) + '</b>，字符相同 → <b>匹配</b>：d[' + i + '][' + j + '] = d[' + (i - 1) + '][' + (j - 1) + '] = <b>' + d[i][j] + '</b>（零成本）。',
+          cols: cols, rows: rows, table: d, dec: dec,
+          strA: A, strB: B, filled: countFilled(d),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'j', value: j },
+            { cls: 'cx', label: 'd[' + i + '][' + j + ']', value: d[i][j] },
+            { cls: '', label: '操作', value: '匹配' }
+          ],
+          result: null
+        });
+      } else {
+        var delV = d[i - 1][j] + 1;
+        var insV = d[i][j - 1] + 1;
+        var repV = d[i - 1][j - 1] + 1;
+        d[i][j] = Math.min(delV, insV, repV);
+        dec[i][j] = (d[i][j] === repV) ? 'replace' : (d[i][j] === delV ? 'delete' : 'insert');
+        snap({
+          mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed14', 'ed15', 'ed16', 'ed17'], tag: 'compare',
+          cur: { r: i, c: j }, ref: { r: i - 1, c: j - 1 }, refskip: { r: i - 1, c: j },
+          desc: 'A[' + i + '] = <b>' + esc(ca) + '</b> ≠ B[' + j + '] = <b>' + esc(cb) + '</b>，三个候选：<br>' +
+            '· <b>删除</b> A[' + i + '] → d[' + (i - 1) + '][' + j + '] + 1 = ' + delV + '；<br>' +
+            '· <b>插入</b> B[' + j + '] → d[' + i + '][' + (j - 1) + '] + 1 = ' + insV + '；<br>' +
+            '· <b>替换</b> ' + esc(ca) + '→' + esc(cb) + ' → d[' + (i - 1) + '][' + (j - 1) + '] + 1 = ' + repV + '。',
+          cols: cols, rows: rows, table: d, dec: dec,
+          strA: A, strB: B, filled: countFilled(d),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'j', value: j },
+            { cls: 'cx', label: '删除', value: delV },
+            { cls: 'cx', label: '插入', value: insV },
+            { cls: 'cx', label: '替换', value: repV }
+          ],
+          result: null
+        });
+        snap({
+          mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed18', 'ed19'],
+          tag: (dec[i][j] === 'replace') ? 'place' : 'compare',
+          cur: { r: i, c: j },
+          desc: '取最小：d[' + i + '][' + j + '] = <b>' + d[i][j] + '</b>，这一步选的是<b>' +
+            (dec[i][j] === 'replace' ? '替换 ' + esc(ca) + '→' + esc(cb)
+              : dec[i][j] === 'delete' ? '删除 ' + esc(ca) : '插入 ' + esc(cb)) + '</b>。',
+          cols: cols, rows: rows, table: d, dec: dec,
+          strA: A, strB: B, filled: countFilled(d),
+          chips: [
+            { cls: '', label: '阶段', value: '填表' },
+            { cls: 'ci', label: 'i', value: i },
+            { cls: 'cj', label: 'j', value: j },
+            { cls: 'cx', label: 'd[' + i + '][' + j + ']', value: d[i][j] },
+            { cls: '', label: '操作', value: dec[i][j] === 'replace' ? '替换' : (dec[i][j] === 'delete' ? '删除' : '插入') }
+          ],
+          result: null
+        });
+      }
+    }
+  }
+
+  var sol = solveEdit(A, B);
+  var result = {
+    kind: 'edit',
+    distance: sol.distance,
+    ops: sol.ops.slice(),
+    a: A, b: B
+  };
+
+  snap({
+    mode: 'EDIT-DISTANCE', phase: 'fill', line: ['ed20', 'ed21', 'ed22', 'ed23'], tag: 'finish',
+    opt: { r: m, c: n },
+    desc: '整张表填完。d[' + m + '][' + n + '] = <b>' + sol.distance + '</b>，这就是把 ' + esc(A) + ' 变成 ' + esc(B) + ' 的最少编辑次数。接下来回溯出具体的编辑脚本。',
+    cols: cols, rows: rows, table: d, dec: dec,
+    strA: A, strB: B, filled: countFilled(d),
+    chips: [
+      { cls: '', label: '阶段', value: '填表完成' },
+      { cls: 'cx', label: '编辑距离', value: sol.distance }
+    ],
+    result: result
+  });
+
+  var path = [];
+  var opsFound = [];
+  var bi = m, bj = n;
+  while (bi > 0 || bj > 0) {
+    var curCell = { r: bi, c: bj };
+    path.push({ r: bi, c: bj, label: 'd[' + bi + '][' + bj + ']' });
+    var op = null;
+    if (bi > 0 && bj > 0 && A.charAt(bi - 1) === B.charAt(bj - 1)) {
+      op = { op: 'match', from: A.charAt(bi - 1), to: B.charAt(bj - 1) };
+      opsFound.push(op);
+      snap({
+        mode: 'EDIT-DISTANCE', phase: 'back', line: ['edb1', 'edb2', 'edb3', 'edb4', 'edb5', 'edb6', 'edb7', 'edb8'], tag: 'place',
+        cur: curCell, opt: curCell, path: path.slice(), ops: opsFound.slice(),
+        desc: 'd[' + bi + '][' + bj + ']：两边都是 <b>' + esc(A.charAt(bi - 1)) + '</b>，走<b>匹配</b>，沿对角线退到 d[' + (bi - 1) + '][' + (bj - 1) + ']。',
+        cols: cols, rows: rows, table: d, dec: dec,
+        strA: A, strB: B, ops: opsFound.slice(),
+        chips: [
+          { cls: '', label: '阶段', value: '回溯' },
+          { cls: 'ci', label: 'i', value: bi },
+          { cls: 'cj', label: 'j', value: bj },
+          { cls: '', label: '操作', value: '匹配 ' + esc(A.charAt(bi - 1)) }
+        ],
+        result: result
+      });
+      bi = bi - 1; bj = bj - 1;
+    } else if (bi > 0 && bj > 0 && d[bi][bj] === d[bi - 1][bj - 1] + 1) {
+      op = { op: 'replace', from: A.charAt(bi - 1), to: B.charAt(bj - 1) };
+      opsFound.push(op);
+      snap({
+        mode: 'EDIT-DISTANCE', phase: 'back', line: ['edb9', 'edb10', 'edb11', 'edb12'], tag: 'place',
+        cur: curCell, opt: curCell, path: path.slice(), ops: opsFound.slice(),
+        desc: 'd[' + bi + '][' + bj + '] = d[' + (bi - 1) + '][' + (bj - 1) + '] + 1：走<b>替换</b>，把 <b>' +
+          esc(A.charAt(bi - 1)) + '</b> 改成 <b>' + esc(B.charAt(bj - 1)) + '</b>，退到 d[' + (bi - 1) + '][' + (bj - 1) + ']。',
+        cols: cols, rows: rows, table: d, dec: dec,
+        strA: A, strB: B, ops: opsFound.slice(),
+        chips: [
+          { cls: '', label: '阶段', value: '回溯' },
+          { cls: 'ci', label: 'i', value: bi },
+          { cls: 'cj', label: 'j', value: bj },
+          { cls: '', label: '操作', value: '替换 ' + esc(A.charAt(bi - 1)) + '→' + esc(B.charAt(bj - 1)) }
+        ],
+        result: result
+      });
+      bi = bi - 1; bj = bj - 1;
+    } else if (bi > 0 && d[bi][bj] === d[bi - 1][bj] + 1) {
+      op = { op: 'delete', from: A.charAt(bi - 1), to: '' };
+      opsFound.push(op);
+      snap({
+        mode: 'EDIT-DISTANCE', phase: 'back', line: ['edb13', 'edb14', 'edb15'], tag: 'swap',
+        cur: curCell, opt: curCell, path: path.slice(), ops: opsFound.slice(),
+        desc: 'd[' + bi + '][' + bj + '] = d[' + (bi - 1) + '][' + bj + '] + 1：走<b>删除</b>，删掉 <b>' +
+          esc(A.charAt(bi - 1)) + '</b>，退到 d[' + (bi - 1) + '][' + bj + ']。',
+        cols: cols, rows: rows, table: d, dec: dec,
+        strA: A, strB: B, ops: opsFound.slice(),
+        chips: [
+          { cls: '', label: '阶段', value: '回溯' },
+          { cls: 'ci', label: 'i', value: bi },
+          { cls: 'cj', label: 'j', value: bj },
+          { cls: '', label: '操作', value: '删除 ' + esc(A.charAt(bi - 1)) }
+        ],
+        result: result
+      });
+      bi = bi - 1;
+    } else {
+      op = { op: 'insert', from: '', to: B.charAt(bj - 1) };
+      opsFound.push(op);
+      snap({
+        mode: 'EDIT-DISTANCE', phase: 'back', line: ['edb16', 'edb17', 'edb18'], tag: 'swap',
+        cur: curCell, opt: curCell, path: path.slice(), ops: opsFound.slice(),
+        desc: 'd[' + bi + '][' + bj + '] = d[' + bi + '][' + (bj - 1) + '] + 1：走<b>插入</b>，插入 <b>' +
+          esc(B.charAt(bj - 1)) + '</b>，退到 d[' + bi + '][' + (bj - 1) + ']。',
+        cols: cols, rows: rows, table: d, dec: dec,
+        strA: A, strB: B, ops: opsFound.slice(),
+        chips: [
+          { cls: '', label: '阶段', value: '回溯' },
+          { cls: 'ci', label: 'i', value: bi },
+          { cls: 'cj', label: 'j', value: bj },
+          { cls: '', label: '操作', value: '插入 ' + esc(B.charAt(bj - 1)) }
+        ],
+        result: result
+      });
+      bj = bj - 1;
+    }
+  }
+  opsFound.reverse();
+
+  snap({
+    mode: 'EDIT-DISTANCE', phase: 'done', line: ['edb19', 'edb20', 'edb21', 'edb22', 'edb23'], tag: 'finish',
+    opt: { r: m, c: n },
+    path: path.slice(), ops: opsFound.slice(),
+    desc: '回溯结束，最少编辑次数 = <b>' + sol.distance + '</b>。把 ' + esc(A) + ' 变成 ' + esc(B) +
+      ' 的一条最短编辑脚本已在下方列出。',
+    cols: cols, rows: rows, table: d, dec: dec,
+    strA: A, strB: B, ops: opsFound.slice(),
+    chips: [
+      { cls: '', label: '阶段', value: '完成' },
+      { cls: 'cx', label: '编辑距离', value: sol.distance },
+      { cls: '', label: '操作数', value: opsFound.length }
+    ],
+    result: result
+  });
+}
+
+/* ============================================================
+ *  buildSteps：对外入口
+ * ============================================================ */
+
+function normalizeMode(mode) {
+  var m = String(mode === undefined || mode === null ? '' : mode).toLowerCase().replace(/[\s_]+/g, '-');
+  if (m.indexOf('complete') >= 0 || m.indexOf('unbounded') >= 0 || m.indexOf('完全') >= 0) { return 'COMPLETE-KNAPSACK'; }
+  if (m.indexOf('knapsack') >= 0 || m.indexOf('背包') >= 0 || m.indexOf('0-1') >= 0 || m.indexOf('01') >= 0) { return '0-1-KNAPSACK'; }
+  if (m.indexOf('lis') >= 0 || m.indexOf('increasing') >= 0 || m.indexOf('上升') >= 0) { return 'LIS'; }
+  if (m.indexOf('edit') >= 0 || m.indexOf('distance') >= 0 || m.indexOf('编辑') >= 0) { return 'EDIT-DISTANCE'; }
+  return '0-1-KNAPSACK';
+}
+
+function buildSteps(mode, input) {
+  var m = normalizeMode(mode);
+  MODE = m;
+  steps = [];
+  if (m === 'LIS') {
+    buildLISSteps(normalizeLISInput(input));
+  } else if (m === 'EDIT-DISTANCE') {
+    buildEditSteps(normalizeEditInput(input));
+  } else {
+    buildKnapsackSteps(normalizeKnapsackInput(input), m === 'COMPLETE-KNAPSACK');
+  }
+  return steps;
+}
+
+/* ============================================================
+ *  对外结果查询
+ * ============================================================ */
+
+function getKnapsackResult(input, opt) {
+  var complete = false;
+  var cap = null;
+  if (typeof opt === 'boolean') { complete = opt; }
+  else if (typeof opt === 'number') { cap = opt; }
+  if (input && typeof input === 'object' && !Array.isArray(input) && input.complete !== undefined) {
+    complete = !!input.complete;
+  }
+  var norm = normalizeKnapsackInput(input, cap);
+  var sol = solveKnapsack(norm.items, norm.C, complete);
+  var picked = [];
+  var i;
+  for (i = 0; i < sol.picks.length; i++) {
+    picked.push({ index: sol.picks[i], w: norm.items[sol.picks[i]].w, v: norm.items[sol.picks[i]].v });
+  }
+  return {
+    mode: complete ? 'COMPLETE-KNAPSACK' : '0-1-KNAPSACK',
+    best: sol.best,
+    value: sol.best,
+    capacity: sol.C,
+    picks: sol.picks.slice(),
+    items: picked,
+    counts: sol.counts.slice(),
+    totalWeight: sol.totalWeight,
+    totalValue: sol.totalValue,
+    dp: sol.dp
+  };
+}
+
+function getLISResult(input) {
+  var norm = normalizeLISInput(input);
+  var sol = solveLIS(norm.seq);
+  return {
+    length: sol.length,
+    seq: sol.values.slice(),
+    values: sol.values.slice(),
+    indices: sol.chain.slice(),
+    end: sol.best,
+    len: sol.len.slice(),
+    dp: sol.dp
+  };
+}
+
+function getEditDistance(input, optB) {
+  var norm = normalizeEditInput(input, optB);
+  var sol = solveEdit(norm.a, norm.b);
+  return {
+    distance: sol.distance,
+    ops: sol.ops.slice(),
+    a: norm.a,
+    b: norm.b,
+    d: sol.d
+  };
+}
+
+/* ============================================================
+ *  渲染
+ * ============================================================ */
+
+function ensureTable() {
+  if (dpTable) { return; }
+  var host = $('dpTable');
+  dpTable = document.createElement('table');
+  dpTable.className = 'dptable';
+  dpThead = document.createElement('thead');
+  dpTbody = document.createElement('tbody');
+  dpTable.appendChild(dpThead);
+  dpTable.appendChild(dpTbody);
+  if (host) { host.appendChild(dpTable); }
+}
+
+function cellClass(st, r, c) {
+  var cls = 'dpc';
+  var v = st.table[r] ? st.table[r][c] : null;
+  if (st.mode === 'LIS' && c === st.cols.length) {
+    cls += ' lencol';
+  } else if (v === null || v === undefined) { cls += ' empty'; }
+  else if (r === 0 || (st.mode !== 'LIS' && st.mode !== 'EDIT-DISTANCE' && c === 0)) { cls += ' base'; }
+  else { cls += ' filled'; }
+
+  if (st.mode === 'EDIT-DISTANCE' && v !== null && v !== undefined && st.dec[r] && st.dec[r][c] !== null) {
+    var dv = st.dec[r][c];
+    if (dv === 'match') { cls += ' op-match'; }
+    else if (dv === 'replace') { cls += ' op-replace'; }
+    else if (dv === 'insert') { cls += ' op-insert'; }
+    else if (dv === 'delete') { cls += ' op-delete'; }
+  }
+  if ((st.mode === '0-1-KNAPSACK' || st.mode === 'COMPLETE-KNAPSACK') && v !== null && v !== undefined
+      && st.dec[r] && st.dec[r][c] === 'take') { cls += ' take'; }
+  if ((st.mode === '0-1-KNAPSACK' || st.mode === 'COMPLETE-KNAPSACK') && v !== null && v !== undefined
+      && st.dec[r] && st.dec[r][c] === 'skip') { cls += ' skip'; }
+  if (st.mode === 'LIS' && v !== null && v !== undefined && c < st.cols.length) {
+    cls += (v > 0) ? ' take' : ' skip';
+  }
+  if (st.mode === 'LIS' && c === st.cols.length) { cls += ' lencol'; }
+
+  var onPath = false;
+  for (var p = 0; p < st.path.length; p++) {
+    if (st.path[p].r === r && st.path[p].c === c) { onPath = true; break; }
+  }
+  if (onPath) { cls += ' path opt'; }
+  if (st.best && st.best.r === r && st.best.c === c) { cls += ' best'; }
+  if (st.opt && st.opt.r === r && st.opt.c === c) { cls += ' opt'; }
+  if (st.ref && st.ref.r === r && st.ref.c === c) { cls += ' ref'; }
+  if (st.refskip && st.refskip.r === r && st.refskip.c === c) { cls += ' refskip'; }
+  if (st.cur && st.cur.r === r && st.cur.c === c) { cls += ' cur'; }
+  return cls;
+}
+
+function renderTable(st) {
+  ensureTable();
+  clearChildren(dpThead);
+  clearChildren(dpTbody);
+
+  var headRow = document.createElement('tr');
+  var corner = document.createElement('th');
+  corner.className = 'corner';
+  corner.textContent = (st.mode === 'LIS') ? 'i \\ a' : ((st.mode === 'EDIT-DISTANCE') ? 'i \\ j' : 'i \\ c');
+  headRow.appendChild(corner);
+  var c;
+  for (c = 0; c < st.cols.length; c++) {
+    var th = document.createElement('th');
+    th.className = 'colh';
+    th.textContent = String(st.cols[c]);
+    if (st.cur && st.cur.c === c) { th.className += ' cur'; }
+    headRow.appendChild(th);
+  }
+  if (st.mode === 'LIS') {
+    var thLen = document.createElement('th');
+    thLen.className = 'colh';
+    thLen.textContent = 'len[i]';
+    headRow.appendChild(thLen);
+  }
+  dpThead.appendChild(headRow);
+
+  var r;
+  for (r = 0; r < st.rows.length; r++) {
+    var tr = document.createElement('tr');
+    var rh = document.createElement('th');
+    rh.className = 'rowh';
+    rh.textContent = st.rows[r].label;
+    tr.appendChild(rh);
+
+    var width = st.cols.length + (st.mode === 'LIS' ? 1 : 0);
+    for (c = 0; c < width; c++) {
+      var td = document.createElement('td');
+      td.className = cellClass(st, r, c);
+      td.setAttribute('data-r', String(r));
+      td.setAttribute('data-c', String(c));
+      td.id = 'dpc-' + r + '-' + c;
+      var v = st.table[r] ? st.table[r][c] : null;
+      if (v !== null && v !== undefined) { td.textContent = String(v); }
+      if (st.mode === 'LIS' && c === st.cols.length) {
+        td.textContent = (st.lenCol && st.lenCol[r] !== undefined) ? String(st.lenCol[r]) : '';
+      }
+      tr.appendChild(td);
+    }
+    dpTbody.appendChild(tr);
+  }
+}
+
+function renderItems(st) {
+  var wrap = $('itemsWrap'), capWrap = $('capWrap');
+  var isK = (st.mode === '0-1-KNAPSACK' || st.mode === 'COMPLETE-KNAPSACK');
+  if (!isK) {
+    if (wrap) { wrap.classList.add('off'); }
+    if (capWrap) { capWrap.classList.add('off'); }
+    return;
+  }
+  if (wrap) { wrap.classList.remove('off'); }
+  if (capWrap) { capWrap.classList.remove('off'); }
+
+  var row = $('itemsRow');
+  clearChildren(row);
+  var i;
+  for (i = 0; i < st.items.length; i++) {
+    var it = st.items[i];
+    var box = document.createElement('div');
+    box.className = 'item';
+    if (st.curItem === i) { box.className += ' cur'; }
+    if (st.picked && st.picked.indexOf(i) >= 0) { box.className += ' used'; }
+    if (st.counts && st.counts[i] > 0) { box.className += ' used'; }
+    var ix = document.createElement('span');
+    ix.className = 'ix';
+    ix.textContent = '#' + (i + 1);
+    var wv = document.createElement('span');
+    wv.className = 'w';
+    wv.textContent = 'w ' + it.w;
+    var vv = document.createElement('span');
+    vv.className = 'v';
+    vv.textContent = 'v ' + it.v;
+    box.appendChild(ix); box.appendChild(wv); box.appendChild(vv);
+    row.appendChild(box);
+  }
+
+  var capRow = $('capRow');
+  clearChildren(capRow);
+  for (i = 0; i < st.cols.length; i++) {
+    var cp = document.createElement('div');
+    cp.className = 'cap';
+    if (st.cur && st.cur.c === i) { cp.className += ' cur'; }
+    cp.textContent = String(st.cols[i]);
+    capRow.appendChild(cp);
+  }
+}
+
+function renderSeq(st) {
+  var seqWrap = $('seqWrap'), aWrap = $('strWrapA'), bWrap = $('strWrapB');
+  var isLis = (st.mode === 'LIS');
+  var isEd = (st.mode === 'EDIT-DISTANCE');
+  if (seqWrap) { if (isLis) { seqWrap.classList.remove('off'); } else { seqWrap.classList.add('off'); } }
+  if (aWrap) { if (isEd) { aWrap.classList.remove('off'); } else { aWrap.classList.add('off'); } }
+  if (bWrap) { if (isEd) { bWrap.classList.remove('off'); } else { bWrap.classList.add('off'); } }
+
+  if (isLis) {
+    var row = $('seqRow');
+    clearChildren(row);
+    var i;
+    for (i = 0; i < st.seq.length; i++) {
+      var tile = document.createElement('div');
+      tile.className = 'tile';
+      if (st.chain && st.chain.indexOf(i) >= 0) { tile.className += ' used'; }
+      if (st.curItem === i) { tile.className += ' cur'; }
+      var ix = document.createElement('span');
+      ix.className = 'ix';
+      ix.textContent = 'a[' + i + ']';
+      var vl = document.createElement('span');
+      vl.className = 'val';
+      vl.textContent = String(st.seq[i]);
+      tile.appendChild(ix); tile.appendChild(vl);
+      row.appendChild(tile);
+    }
+  }
+
+  if (isEd) {
+    var rowA = $('strRowA');
+    var rowB = $('strRowB');
+    clearChildren(rowA);
+    clearChildren(rowB);
+    var k;
+    for (k = 0; k < st.strA.length; k++) {
+      var ta = document.createElement('div');
+      ta.className = 'tile';
+      if (st.curItem === k + 1) { ta.className += ' cur'; }
+      var ia = document.createElement('span');
+      ia.className = 'ix';
+      ia.textContent = 'A[' + k + ']';
+      var va = document.createElement('span');
+      va.className = 'val';
+      va.textContent = st.strA.charAt(k);
+      ta.appendChild(ia); ta.appendChild(va);
+      rowA.appendChild(ta);
+    }
+    for (k = 0; k < st.strB.length; k++) {
+      var tb = document.createElement('div');
+      tb.className = 'tile';
+      if (st.cur && st.cur.c === k + 1) { tb.className += ' cur'; }
+      var ib = document.createElement('span');
+      ib.className = 'ix';
+      ib.textContent = 'B[' + k + ']';
+      var vb = document.createElement('span');
+      vb.className = 'val';
+      vb.textContent = st.strB.charAt(k);
+      tb.appendChild(ib); tb.appendChild(vb);
+      rowB.appendChild(tb);
+    }
+  }
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  /* line 可以是单个行号，也可以是一组行号（同一拍里高亮多行） */
+  var act = null;
+  if (line !== null && line !== undefined) {
+    act = (typeof line === 'string') ? [line] : line;
+  }
+  var i;
+  for (i = 0; i < lines.length; i++) {
+    var id = lines[i].getAttribute('data-line');
+    lines[i].classList.toggle('active', act !== null && act.indexOf(id) >= 0);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', act !== null && !has);
+  }
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  var i;
+  for (i = 0; i < st.chips.length; i++) {
+    var c = st.chips[i];
+    chips.push('<span class="chip ' + c.cls + '">' + c.label + ' = <b>' + c.value + '</b></span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderPath(st) {
+  var el = $('path');
+  if (!st.path || !st.path.length) {
+    el.innerHTML = '<span class="arrow">（尚未进入回溯阶段）</span>';
+    return;
+  }
+  var html = '';
+  var i;
+  for (i = 0; i < st.path.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === st.path.length - 1 ? ' top' : '') + '">' + st.path[i].label + '</span>';
+  }
+  el.innerHTML = html;
+}
+
+function finRow(box, k, v) {
+  var row = document.createElement('div');
+  row.className = 'fin-row';
+  var ke = document.createElement('span');
+  ke.className = 'k';
+  ke.textContent = k;
+  var ve = document.createElement('span');
+  ve.className = 'v';
+  ve.textContent = v;
+  row.appendChild(ke);
+  row.appendChild(ve);
+  box.appendChild(row);
+}
+
+function renderFinal(st) {
+  var box = $('final');
+  clearChildren(box);
+  var head = document.createElement('div');
+  head.className = 'fin-head';
+  head.textContent = '最终答案';
+  box.appendChild(head);
+
+  var r = st.result;
+  if (!r) {
+    finRow(box, '状态', '计算中…');
+    return;
+  }
+  var i;
+  if (r.kind === 'knapsack') {
+    finRow(box, '最大价值', String(r.best));
+    var desc = [];
+    for (i = 0; i < r.items.length; i++) {
+      desc.push('#' + (r.items[i].index + 1) + '(w=' + r.items[i].w + ',v=' + r.items[i].v + ')');
+    }
+    finRow(box, '选中物品', desc.length ? desc.join('  ') : '（空）');
+    if (r.counts) {
+      var ct = [];
+      for (i = 0; i < r.counts.length; i++) { if (r.counts[i] > 0) { ct.push('#' + (i + 1) + '×' + r.counts[i]); } }
+      if (ct.length) { finRow(box, '使用个数', ct.join('  ')); }
+    }
+    finRow(box, '总重量', r.totalWeight + ' / ' + r.capacity);
+  } else if (r.kind === 'lis') {
+    finRow(box, 'LIS 长度', String(r.length));
+    finRow(box, '上升子序列', r.values.join(' , '));
+    finRow(box, '对应下标', r.indices.join(' , '));
+  } else if (r.kind === 'edit') {
+    finRow(box, '编辑距离', String(r.distance));
+    finRow(box, '源串 → 目标', r.a + '  →  ' + r.b);
+    var opRow = document.createElement('div');
+    opRow.className = 'fin-row';
+    var ok = document.createElement('span');
+    ok.className = 'k';
+    ok.textContent = '编辑脚本';
+    opRow.appendChild(ok);
+    var list = document.createElement('div');
+    list.className = 'oplist';
+    for (i = 0; i < r.ops.length; i++) {
+      var op = r.ops[i];
+      var chip = document.createElement('span');
+      chip.className = 'op op-' + op.op;
+      var txt = '';
+      if (op.op === 'match') { txt = '匹配 ' + op.from; }
+      else if (op.op === 'replace') { txt = '替换 ' + op.from + '→' + op.to; }
+      else if (op.op === 'insert') { txt = '插入 ' + op.to; }
+      else { txt = '删除 ' + op.from; }
+      chip.textContent = txt;
+      list.appendChild(chip);
+    }
+    opRow.appendChild(list);
+    box.appendChild(opRow);
+  }
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderTable(st);
+  renderItems(st);
+  renderSeq(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderPath(st);
+  renderFinal(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ============================================================
+ *  播放控制
+ * ============================================================ */
+
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ============================================================
+ *  输入读取与随机生成
+ * ============================================================ */
+
+function modeToSet(mode) {
+  if (mode === 'LIS') { return 'lis'; }
+  if (mode === 'EDIT-DISTANCE') { return 'edit'; }
+  return 'knapsack';
+}
+
+function syncModeVisibility() {
+  var want = modeToSet(MODE);
+  var groups = document.querySelectorAll('.modeset');
+  var i;
+  for (i = 0; i < groups.length; i++) {
+    var g = groups[i];
+    var m = g.getAttribute('data-mode');
+    g.classList.toggle('off', !(m === want));
+  }
+  var cgs = document.querySelectorAll('.codegroup');
+  for (i = 0; i < cgs.length; i++) {
+    cgs[i].classList.toggle('off', cgs[i].getAttribute('data-mode') !== MODE);
+  }
+  var label = $('dpLabel');
+  if (label) {
+    if (MODE === 'LIS') { label.textContent = 'DP 表 dp[i][j]（末列为 len[i]）'; }
+    else if (MODE === 'EDIT-DISTANCE') { label.textContent = 'DP 表 d[i][j]'; }
+    else { label.textContent = 'DP 表 dp[i][c]'; }
+  }
+}
+
+function readInputs() {
+  if (MODE === 'LIS') {
+    return { seq: parseSeq($('seqInput').value || '') };
+  }
+  if (MODE === 'EDIT-DISTANCE') {
+    return { a: $('strAInput').value || '', b: $('strBInput').value || '' };
+  }
+  var raw = $('itemsInput').value || '';
+  var cap = parseInt($('capInput').value, 10);
+  if (isNaN(cap)) { cap = 10; }
+  return { items: parseItems(raw), C: cap };
+}
+
+function randomDataset(mode) {
+  var i;
+  if (mode === 'LIS') {
+    var n = 5 + Math.floor(Math.random() * 4);
+    var seq = [];
+    for (i = 0; i < n; i++) { seq.push(1 + Math.floor(Math.random() * 11)); }
+    $('seqInput').value = seq.join(', ');
+    return { seq: seq };
+  }
+  if (mode === 'EDIT-DISTANCE') {
+    var alpha = 'abcdefghijklmnopqrstuvwxyz';
+    var la = 3 + Math.floor(Math.random() * 4);
+    var lb = 3 + Math.floor(Math.random() * 4);
+    var sa = '', sb = '';
+    for (i = 0; i < la; i++) { sa += alpha.charAt(Math.floor(Math.random() * 8)); }
+    for (i = 0; i < lb; i++) { sb += alpha.charAt(Math.floor(Math.random() * 8)); }
+    $('strAInput').value = sa;
+    $('strBInput').value = sb;
+    return { a: sa, b: sb };
+  }
+  var m = 4 + Math.floor(Math.random() * 4);
+  var parts = [];
+  var sum = 0;
+  var w = 0, v = 0;
+  for (i = 0; i < m; i++) {
+    w = 1 + Math.floor(Math.random() * 8);
+    v = 1 + Math.floor(Math.random() * 18);
+    parts.push(w + ',' + v);
+    sum = sum + w;
+  }
+  var C = Math.max(4, Math.min(24, Math.round(sum * (0.35 + Math.random() * 0.45))));
+  $('itemsInput').value = parts.join('; ');
+  $('capInput').value = String(C);
+  return { items: parseItems(parts.join('; ')), C: C };
+}
+
+function applyInput(input) {
+  pause();
+  buildSteps(MODE, input);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ============================================================
+ *  事件绑定
+ * ============================================================ */
+
+document.addEventListener('DOMContentLoaded', function () {
+  $('modeSel').addEventListener('change', function () {
+    MODE = $('modeSel').value;
+    syncModeVisibility();
+    applyInput(readInputs());
+  });
+
+  $('btnRandom').addEventListener('click', function () {
+    randomDataset(MODE);
+    applyInput(readInputs());
+  });
+
+  $('btnApply').addEventListener('click', function () {
+    applyInput(readInputs());
+  });
+
+  $('itemsInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+  $('seqInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+  $('strAInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+  $('strBInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  syncModeVisibility();
+  applyInput(readInputs());
+});
+
+/* ============================================================
+ *  对外测试 API
+ * ============================================================ */
+
+var DP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getKnapsackResult: getKnapsackResult,
+  getLISResult: getLISResult,
+  getEditDistance: getEditDistance,
+  getEditDistanceResult: getEditDistance,
+  getCurrentStep: function () { return steps[cur] || null; },
+  getTableElement: function () { return dpTable; },
+  render: render,
+  go: go,
+  setMode: function (m) { MODE = normalizeMode(m); syncModeVisibility(); return MODE; },
+  getModes: function () { return MODES.slice(); },
+  getDefaults: function () { return JSON.parse(JSON.stringify(DEFAULT_INPUTS)); },
+  solveKnapsack: function (items, C, complete) { return solveKnapsack(items, C, !!complete); },
+  solveLIS: function (seq) { return solveLIS(seq); },
+  solveEdit: function (a, b) { return solveEdit(a, b); }
+};
+
+if (typeof globalThis !== 'undefined') { globalThis.DP_API = DP_API; }
+</script>
+</body>
+</html>

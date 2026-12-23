@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIT 6.046J 算法导论 · Fall 2005 资料库</title>
+<style>
+:root { --ink:#16181d; --muted:#626874; --line:#e4e1da; --red:#a31f34; --bg:#f4f3ef; --card:#fff; --chip:#efece5; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; line-height:1.62; -webkit-font-smoothing:antialiased; }
+.hero { background:radial-gradient(1200px 500px at 80% -10%, #4a1620 0%, transparent 60%), linear-gradient(135deg,#101216 0%,#191c22 60%,#221419 100%); color:#fff; padding:64px 24px 52px; }
+.wrap { max-width:1220px; margin:0 auto; padding:0 24px; }
+.eyebrow { font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:#d9a9b1; margin:0 0 14px; }
+h1 { font-size:clamp(34px,5vw,54px); line-height:1.1; margin:0 0 14px; font-weight:700; letter-spacing:-.01em; }
+h1 .thin { font-weight:300; color:#cfd2d8; }
+.lede { max-width:780px; color:#c9ccd3; font-size:16px; margin:0 0 26px; }
+.stats { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:26px; }
+.stat { border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); border-radius:10px; padding:10px 16px; }
+.stat b { display:block; font-size:22px; line-height:1.1; }
+.stat span { font-size:12px; color:#b9bec7; letter-spacing:.04em; }
+.quick { display:flex; flex-wrap:wrap; gap:10px; }
+.quick a { color:#fff; text-decoration:none; font-size:13px; border-bottom:1px solid rgba(255,255,255,.35); padding-bottom:2px; }
+.quick a:hover { border-color:#fff; }
+
+.toolbar { position:sticky; top:0; z-index:20; background:rgba(244,243,239,.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+.toolbar .wrap { display:flex; align-items:center; gap:16px; padding-top:12px; padding-bottom:12px; flex-wrap:wrap; }
+.search { flex:1 1 280px; position:relative; }
+.search input { width:100%; border:1px solid var(--line); background:#fff; border-radius:999px; padding:10px 16px 10px 40px; font-size:14px; outline:none; color:var(--ink); }
+.search input:focus { border-color:#b9b3a6; box-shadow:0 0 0 3px rgba(163,31,52,.08); }
+.search .icon { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:#8b8792; font-size:14px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.chip { border:1px solid var(--line); background:#fff; color:var(--muted); border-radius:999px; padding:7px 13px; font-size:13px; cursor:pointer; }
+.chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+.count { font-size:12px; color:var(--muted); min-width:64px; text-align:right; }
+
+main { padding:16px 0 40px; }
+.module { margin:44px 0 8px; }
+.module-head { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:20px; }
+.module-head h2 { margin:0; font-size:22px; letter-spacing:-.01em; }
+.module-head .range { font-size:12px; color:var(--red); font-weight:600; margin-left:8px; letter-spacing:.08em; }
+.module-head p { margin:6px 0 0; color:var(--muted); font-size:14px; }
+.module-head .sub { font-size:12px; color:#8b8792; text-align:right; max-width:420px; }
+
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 20px 16px; display:flex; flex-direction:column; gap:10px; transition:.18s ease; }
+.card:hover { transform:translateY(-2px); box-shadow:0 10px 30px rgba(22,24,29,.07); border-color:#d3cec3; }
+.card-head { display:flex; gap:14px; align-items:flex-start; }
+.lec { flex:0 0 46px; height:46px; border-radius:10px; background:var(--ink); color:#fff; font-weight:700; font-size:20px; display:flex; align-items:center; justify-content:center; letter-spacing:.02em; }
+.titles h3 { margin:0; font-size:17px; line-height:1.35; }
+.titles .en { margin:3px 0 0; font-size:11.5px; color:#8b8792; line-height:1.4; letter-spacing:.01em; }
+.sum { margin:2px 0 0; font-size:13.5px; color:#3f444d; }
+.tags { display:flex; flex-wrap:wrap; gap:5px; }
+.tags span { font-size:11.5px; background:var(--chip); color:#4d5260; border-radius:6px; padding:3px 7px; }
+.meta { font-size:12px; color:var(--muted); border-top:1px dashed var(--line); padding-top:9px; margin-top:auto; }
+.meta .label { display:inline-block; font-size:10px; letter-spacing:.1em; color:var(--red); border:1px solid #e3c3c9; background:#fbf2f4; padding:1px 5px; border-radius:4px; margin-right:7px; vertical-align:1px; }
+.meta a { color:var(--ink); }
+.links { display:flex; flex-wrap:wrap; gap:7px; }
+.pill { font-size:12px; padding:5px 10px; border-radius:999px; text-decoration:none; border:1px solid var(--line); color:#333; background:#faf9f6; }
+.pill.pdf { border-color:#cfd8e6; background:#f2f6fb; color:#1d4f8f; }
+.pill.vid { border-color:#e6cfd4; background:#fbf3f5; color:#8f1b30; }
+.pill.read { border-color:#d7ddcf; background:#f5f7f1; color:#455a2e; }
+.pill.none { color:#98938b; background:#f6f4ef; border-style:dashed; }
+.pill:hover { filter:brightness(.97); }
+
+  /* --- 算法可视化工具卡片 --- */
+  .card.vcard{border-left:3px solid #2c6e8f; background:linear-gradient(180deg,#fff 0%,#fbfcfd 100%);}
+  .card.vcard .lec{background:#0f3d55;color:#bfe6ff;}
+  .card.vcard .meta code{font-size:11px;color:#6b7280;background:#f4f3ef;border:1px solid var(--line);border-radius:4px;padding:1px 5px;}
+  .pill.go{border-color:#bfd8e6;background:#eef5fa;color:#12506f;font-weight:600;}
+  .pill.go:hover{filter:brightness(.96);}
+  .pill.note{border-color:#d7ddcf;background:#f5f7f1;color:#455a2e;}
+  .module-head code{font-size:12px;background:#e9e6df;border-radius:4px;padding:1px 5px;color:#4d5260;}
+
+.empty { display:none; text-align:center; color:var(--muted); padding:60px 0; font-size:14px; }
+footer { border-top:1px solid var(--line); padding:28px 0 48px; color:var(--muted); font-size:12.5px; }
+footer strong { color:var(--ink); }
+@media (max-width:640px) { .hero { padding:46px 20px 38px; } .grid { grid-template-columns:1fr; } .module-head { flex-direction:column; align-items:flex-start; } .module-head .sub { text-align:left; } .count { display:none; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">MIT OpenCourseWare · 6.046J / 18.410J · SMA 5503</p>
+    <h1>算法导论 <span class="thin">Introduction to Algorithms</span></h1>
+    <p class="lede">Fall 2005 · Prof. Charles Leiserson &amp; Prof. Erik Demaine。把 OCW 原始资料包拆解重组为 25 讲，配套讲义、逐字稿、作业、测验与考试。</p>
+    <div class="stats">
+      <div class="stat"><b>25</b><span>讲次</span></div>
+      <div class="stat"><b>19</b><span>份讲义 PDF</span></div>
+      <div class="stat"><b>23</b><span>份课堂逐字稿</span></div>
+      <div class="stat"><b>9</b><span>套作业 + 答案</span></div>
+      <div class="stat"><b>11</b><span>份测验/考试</span></div>
+      <div class="stat"><b>79</b><span>个算法可视化器</span></div>
+      <div class="stat"><b>218</b><span>个文件 · 39 MB</span></div>
+    </div>
+    <div class="quick">
+      <a href="README.md">课程导读 README</a>
+      <a href="资料清单.csv">资料清单</a>
+      <a href="06_课程信息/课程日历.csv">课程日历</a>
+      <a href="06_课程信息/阅读书目.csv">阅读书目</a>
+      <a href="06_课程信息/视频清单.csv">视频清单</a>
+      <a href="06_课程信息/课程大纲_摘要.md">大纲摘要</a>
+      <a href="08_算法可视化/">算法可视化工具</a>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <div class="search"><span class="icon">⌕</span><input id="q" type="search" placeholder="搜索主题或关键词，如 Dijkstra、摊还、红黑树、L13"></div>
+    <div class="chips" id="chips">
+      <button class="chip on" data-module="all">全部</button>
+      <button class="chip" data-module="m1">基础与排序</button> <button class="chip" data-module="m2">哈希与搜索树</button> <button class="chip" data-module="m3">摊销与竞争分析</button> <button class="chip" data-module="m4">动态规划与贪心</button> <button class="chip" data-module="m5">图算法</button> <button class="chip" data-module="m6">复习与高级专题</button> <button class="chip" data-module="m7">算法可视化工具</button>
+    </div>
+    <span class="count" id="count">25 讲</span>
+  </div>
+</div>
+
+<main class="wrap">
+<section class="module" data-module="m1">
+  <div class="module-head">
+    <div><h2>基础与排序 <span class="range">L1–L6</span></h2><p>全课的“语法”：如何定义复杂度、如何解递归式、如何用随机化击败最坏输入。</p></div>
+    <span class="sub">渐近分析 · 递归式 · 分治 · 随机化 · 线性时间排序</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m1" data-search="l1 算法分析基础 analysis of algorithms 插入排序与归并排序、运行时间分析、循环不变式，建立“算法正确性 + 复杂度”的基本框架。 插入排序 θ(n²) 归并排序 θ(n log n) 分治与合并 循环不变式 第 1–2 章">
+  <div class="card-head">
+    <div class="lec">01</div>
+    <div class="titles">
+      <h3>算法分析基础</h3>
+      <p class="en">Analysis of Algorithms</p>
+    </div>
+  </div>
+  <p class="sum">插入排序与归并排序、运行时间分析、循环不变式，建立“算法正确性 + 复杂度”的基本框架。</p>
+  <div class="tags"><span>插入排序 Θ(n²)</span><span>归并排序 Θ(n log n)</span><span>分治与合并</span><span>循环不变式</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 1–2 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L01_Analysis-of-Algorithms.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L01_Analysis-of-Algorithms_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=JPyuH4qXLZ0">视频</a></div>
+</article>
+<article class="card" data-module="m1" data-search="l2 渐近记号与递归式 asymptotic notation; recurrences o / ω / θ / o / ω 的严格定义，以及代入法、递归树、主定理三种解递归式的方法。 渐近记号 代入法 递归树 主定理三种情形 第 3–4 章（不含 4.6）">
+  <div class="card-head">
+    <div class="lec">02</div>
+    <div class="titles">
+      <h3>渐近记号与递归式</h3>
+      <p class="en">Asymptotic Notation; Recurrences</p>
+    </div>
+  </div>
+  <p class="sum">O / Ω / Θ / o / ω 的严格定义，以及代入法、递归树、主定理三种解递归式的方法。</p>
+  <div class="tags"><span>渐近记号</span><span>代入法</span><span>递归树</span><span>主定理三种情形</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 3–4 章（不含 4.6）</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L02_Asymptotic-Notation-and-Recurrences.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L02_Asymptotic-Notation-and-Recurrences_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=whjt_N9uYFI">视频</a></div>
+</article>
+<article class="card" data-module="m1" data-search="l3 分治算法 divide-and-conquer: strassen, fibonacci, polynomial multiplication 用分治把矩阵乘法、斐波那契数列、多项式乘法做到亚二次时间，展示“分治 + 代数技巧”的威力。 strassen θ(n^2.81) 斐波那契矩阵快速幂 karatsuba / fft 递归式求解 4.2 节、30.1 节">
+  <div class="card-head">
+    <div class="lec">03</div>
+    <div class="titles">
+      <h3>分治算法</h3>
+      <p class="en">Divide-and-Conquer: Strassen, Fibonacci, Polynomial Multiplication</p>
+    </div>
+  </div>
+  <p class="sum">用分治把矩阵乘法、斐波那契数列、多项式乘法做到亚二次时间，展示“分治 + 代数技巧”的威力。</p>
+  <div class="tags"><span>Strassen Θ(n^2.81)</span><span>斐波那契矩阵快速幂</span><span>Karatsuba / FFT</span><span>递归式求解</span></div>
+  <div class="meta"><span class="label">CLRS</span>4.2 节、30.1 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L03_Divide-and-Conquer.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L03_Divide-and-Conquer_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=-EQTVuAhSFY">视频</a></div>
+</article>
+<article class="card" data-module="m1" data-search="l4 快速排序与随机算法 quicksort, randomized algorithms 随机化快排的期望 θ(n log n) 分析，指示随机变量与期望线性性是整门课的核心分析工具。 随机化快排 期望 θ(n log n) 指示随机变量 期望线性性 5.1–5.3 节、第 7 章">
+  <div class="card-head">
+    <div class="lec">04</div>
+    <div class="titles">
+      <h3>快速排序与随机算法</h3>
+      <p class="en">Quicksort, Randomized Algorithms</p>
+    </div>
+  </div>
+  <p class="sum">随机化快排的期望 Θ(n log n) 分析，指示随机变量与期望线性性是整门课的核心分析工具。</p>
+  <div class="tags"><span>随机化快排</span><span>期望 Θ(n log n)</span><span>指示随机变量</span><span>期望线性性</span></div>
+  <div class="meta"><span class="label">CLRS</span>5.1–5.3 节、第 7 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L04_Quicksort-and-Randomized-Algorithms.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L04_Quicksort-and-Randomized-Algorithms_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=vK_q-C-kXhs">视频</a></div>
+</article>
+<article class="card" data-module="m1" data-search="l5 线性时间排序 linear-time sorting: lower bounds, counting sort, radix sort 比较排序的 ω(n log n) 下界，以及绕过下界的计数排序、基数排序（非比较模型）。 比较模型下界 ω(n log n) 计数排序 θ(n+k) 基数排序 稳定性 8.1–8.3 节">
+  <div class="card-head">
+    <div class="lec">05</div>
+    <div class="titles">
+      <h3>线性时间排序</h3>
+      <p class="en">Linear-time Sorting: Lower Bounds, Counting Sort, Radix Sort</p>
+    </div>
+  </div>
+  <p class="sum">比较排序的 Ω(n log n) 下界，以及绕过下界的计数排序、基数排序（非比较模型）。</p>
+  <div class="tags"><span>比较模型下界 Ω(n log n)</span><span>计数排序 Θ(n+k)</span><span>基数排序</span><span>稳定性</span></div>
+  <div class="meta"><span class="label">CLRS</span>8.1–8.3 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L05_Linear-Time-Sorting.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L05_Linear-Time-Sorting_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=0VqawRl3Xzs">视频</a></div>
+</article>
+<article class="card" data-module="m1" data-search="l6 顺序统计与中位数 order statistics, median 第 k 小元素的期望线性时间选择，以及最坏情况仍为 o(n) 的“中位数的中位数”。 randomized-select 期望 o(n) 中位数的中位数 o(n) 划分思想 第 9 章">
+  <div class="card-head">
+    <div class="lec">06</div>
+    <div class="titles">
+      <h3>顺序统计与中位数</h3>
+      <p class="en">Order Statistics, Median</p>
+    </div>
+  </div>
+  <p class="sum">第 k 小元素的期望线性时间选择，以及最坏情况仍为 O(n) 的“中位数的中位数”。</p>
+  <div class="tags"><span>Randomized-Select 期望 O(n)</span><span>中位数的中位数 O(n)</span><span>划分思想</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 9 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L06_Order-Statistics-and-Median.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L06_Order-Statistics-and-Median_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=mR_RUjsJnV8">视频</a></div>
+</article>
+  </div>
+</section><section class="module" data-module="m2">
+  <div class="module-head">
+    <div><h2>哈希与搜索树 <span class="range">L7–L12</span></h2><p>动态集合的两条路线：哈希追求 O(1)，搜索树追求 O(log n) 且支持有序操作。</p></div>
+    <span class="sub">链接法 · 全域/完美哈希 · BST · 红黑树 · 增广结构 · 跳表</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m2" data-search="l7 哈希与哈希函数 hashing, hash functions 链接法解决冲突、装载因子分析，以及除法/乘法哈希等哈希函数设计。 链接法 简单均匀哈希 除法/乘法哈希 装载因子 α 11.1–11.3 节">
+  <div class="card-head">
+    <div class="lec">07</div>
+    <div class="titles">
+      <h3>哈希与哈希函数</h3>
+      <p class="en">Hashing, Hash Functions</p>
+    </div>
+  </div>
+  <p class="sum">链接法解决冲突、装载因子分析，以及除法/乘法哈希等哈希函数设计。</p>
+  <div class="tags"><span>链接法</span><span>简单均匀哈希</span><span>除法/乘法哈希</span><span>装载因子 α</span></div>
+  <div class="meta"><span class="label">CLRS</span>11.1–11.3 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L07_Hashing.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L07_Hashing_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=JZHBa-rLrBA">视频</a></div>
+</article>
+<article class="card" data-module="m2" data-search="l8 全域哈希与完美哈希 universal hashing, perfect hashing 用随机哈希函数族消除最坏输入，两级完美哈希实现最坏 o(1) 查找。 全域哈希族 期望 o(1) 两级完美哈希 fks 构造 11.5 节">
+  <div class="card-head">
+    <div class="lec">08</div>
+    <div class="titles">
+      <h3>全域哈希与完美哈希</h3>
+      <p class="en">Universal Hashing, Perfect Hashing</p>
+    </div>
+  </div>
+  <p class="sum">用随机哈希函数族消除最坏输入，两级完美哈希实现最坏 O(1) 查找。</p>
+  <div class="tags"><span>全域哈希族</span><span>期望 O(1)</span><span>两级完美哈希</span><span>FKS 构造</span></div>
+  <div class="meta"><span class="label">CLRS</span>11.5 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L08_Universal-and-Perfect-Hashing.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L08_Universal-and-Perfect-Hashing_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=s7QSM_hlS1U">视频</a></div>
+</article>
+<article class="card" data-module="m2" data-search="l9 二叉搜索树与快排 relation of bsts to quicksort; analysis of random bst 随机 bst 的期望高度 o(log n)，并揭示 bst 插入与随机快排划分的对偶关系。 bst 查找/插入/删除 随机 bst 高度 与快排同构 树遍历 —（bst 相关：12.1–12.3 节）">
+  <div class="card-head">
+    <div class="lec">09</div>
+    <div class="titles">
+      <h3>二叉搜索树与快排</h3>
+      <p class="en">Relation of BSTs to Quicksort; Analysis of Random BST</p>
+    </div>
+  </div>
+  <p class="sum">随机 BST 的期望高度 O(log n)，并揭示 BST 插入与随机快排划分的对偶关系。</p>
+  <div class="tags"><span>BST 查找/插入/删除</span><span>随机 BST 高度</span><span>与快排同构</span><span>树遍历</span></div>
+  <div class="meta"><span class="label">CLRS</span>—（BST 相关：12.1–12.3 节）</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L09_BST-and-Quicksort.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L09_BST-and-Quicksort_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=vgELyZ9LXX4">视频</a></div>
+</article>
+<article class="card" data-module="m2" data-search="l10 红黑树 red-black trees, rotations, insertions, deletions 旋转、插入与删除的修复过程，维持 o(log n) 高度，是“平衡搜索树”的标准范式。 旋转 插入修复 删除修复 黑高与 o(log n) 第 13 章">
+  <div class="card-head">
+    <div class="lec">10</div>
+    <div class="titles">
+      <h3>红黑树</h3>
+      <p class="en">Red-black Trees, Rotations, Insertions, Deletions</p>
+    </div>
+  </div>
+  <p class="sum">旋转、插入与删除的修复过程，维持 O(log n) 高度，是“平衡搜索树”的标准范式。</p>
+  <div class="tags"><span>旋转</span><span>插入修复</span><span>删除修复</span><span>黑高与 O(log n)</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 13 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L10_Red-Black-Trees.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L10_Red-Black-Trees_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=O3hI9FdxFOM">视频</a></div>
+</article>
+<article class="card" data-module="m2" data-search="l11 增广数据结构 augmenting data structures, dynamic order statistics, interval trees 在红黑树上增广子树规模与最大右端点，得到顺序统计树和区间树。 顺序统计树 区间树 增广四步法 维护附加信息 第 14 章">
+  <div class="card-head">
+    <div class="lec">11</div>
+    <div class="titles">
+      <h3>增广数据结构</h3>
+      <p class="en">Augmenting Data Structures, Dynamic Order Statistics, Interval Trees</p>
+    </div>
+  </div>
+  <p class="sum">在红黑树上增广子树规模与最大右端点，得到顺序统计树和区间树。</p>
+  <div class="tags"><span>顺序统计树</span><span>区间树</span><span>增广四步法</span><span>维护附加信息</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 14 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L11_Augmenting-Data-Structures.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L11_Augmenting-Data-Structures_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=RHyGlha7bjE">视频</a></div>
+</article>
+<article class="card" data-module="m2" data-search="l12 跳表 skip lists 用随机层高替代严格平衡，查找/插入/删除期望 o(log n)，实现比平衡树简单得多。 随机层高 期望 o(log n) 查找/插入/删除 与平衡树对比 skip lists 讲义">
+  <div class="card-head">
+    <div class="lec">12</div>
+    <div class="titles">
+      <h3>跳表</h3>
+      <p class="en">Skip Lists</p>
+    </div>
+  </div>
+  <p class="sum">用随机层高替代严格平衡，查找/插入/删除期望 O(log n)，实现比平衡树简单得多。</p>
+  <div class="tags"><span>随机层高</span><span>期望 O(log n)</span><span>查找/插入/删除</span><span>与平衡树对比</span></div>
+  <div class="meta"><span class="label">CLRS</span><a href="05_阅读材料_Readings/L12_Skip-Lists-Handout.pdf">Skip Lists 讲义</a></div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L12_Skip-Lists.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L12_Skip-Lists_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=kBwUoWpeH_Q">视频</a><a class="pill read" href="05_阅读材料_Readings/L12_Skip-Lists-Handout.pdf">跳表讲义</a></div>
+</article>
+  </div>
+</section><section class="module" data-module="m3">
+  <div class="module-head">
+    <div><h2>摊销与竞争分析 <span class="range">L13–L14</span></h2><p>换一种算账方式：按操作序列摊销，或与最优离线算法比竞争比。</p></div>
+    <span class="sub">聚合/记账/势能法 · 表倍增 · 自组织表 · 竞争比</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m3" data-search="l13 摊销分析：表倍增与势能法 amortized algorithms, table doubling, potential method 聚合、记账、势能三种摊销分析方法；动态表倍增证明单次插入摊销 o(1)。 聚合分析 记账法 势能法 表倍增 o(1) 摊销 第 17 章">
+  <div class="card-head">
+    <div class="lec">13</div>
+    <div class="titles">
+      <h3>摊销分析：表倍增与势能法</h3>
+      <p class="en">Amortized Algorithms, Table Doubling, Potential Method</p>
+    </div>
+  </div>
+  <p class="sum">聚合、记账、势能三种摊销分析方法；动态表倍增证明单次插入摊销 O(1)。</p>
+  <div class="tags"><span>聚合分析</span><span>记账法</span><span>势能法</span><span>表倍增 O(1) 摊销</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 17 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L13_Amortized-Analysis.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L13_Amortized-Analysis_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=qh5lSHCBiRs">视频</a></div>
+</article>
+<article class="card" data-module="m3" data-search="l14 竞争分析：自组织表 competitive analysis: self-organizing lists 不假设输入分布，把在线算法与最优离线算法比较；move-to-front 的竞争比分析。 竞争比 move-to-front 自组织表 sleator–tarjan sleator &amp; tarjan, cacm 1985">
+  <div class="card-head">
+    <div class="lec">14</div>
+    <div class="titles">
+      <h3>竞争分析：自组织表</h3>
+      <p class="en">Competitive Analysis: Self-organizing Lists</p>
+    </div>
+  </div>
+  <p class="sum">不假设输入分布，把在线算法与最优离线算法比较；move-to-front 的竞争比分析。</p>
+  <div class="tags"><span>竞争比</span><span>move-to-front</span><span>自组织表</span><span>Sleator–Tarjan</span></div>
+  <div class="meta"><span class="label">CLRS</span>Sleator &amp; Tarjan, CACM 1985</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L14_Competitive-Analysis.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L14_Competitive-Analysis_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=2RxCCEHlEys">视频</a></div>
+</article>
+  </div>
+</section><section class="module" data-module="m4">
+  <div class="module-head">
+    <div><h2>动态规划与贪心 <span class="range">L15–L16</span></h2><p>两大设计范式：DP 的“最优子结构 + 重叠子问题”，贪心的“选择性质 + 交换论证”。</p></div>
+    <span class="sub">最优子结构 · LCS · 贪心选择 · 最小生成树</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m4" data-search="l15 动态规划与 lcs dynamic programming, longest common subsequence 最优子结构 + 重叠子问题；以最长公共子序列为例建立 dp 的建模与填表套路。 最优子结构 重叠子问题 lcs 递推 记忆化 vs 自底向上 第 15 章">
+  <div class="card-head">
+    <div class="lec">15</div>
+    <div class="titles">
+      <h3>动态规划与 LCS</h3>
+      <p class="en">Dynamic Programming, Longest Common Subsequence</p>
+    </div>
+  </div>
+  <p class="sum">最优子结构 + 重叠子问题；以最长公共子序列为例建立 DP 的建模与填表套路。</p>
+  <div class="tags"><span>最优子结构</span><span>重叠子问题</span><span>LCS 递推</span><span>记忆化 vs 自底向上</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 15 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L15_Dynamic-Programming.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L15_Dynamic-Programming_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=V5hZoJ6uK-s">视频</a></div>
+</article>
+<article class="card" data-module="m4" data-search="l16 贪心与最小生成树 greedy algorithms, minimum spanning trees 贪心选择性质与割性质；kruskal（并查集）与 prim（优先队列）两套 mst 算法。 贪心选择性质 割性质 kruskal + 并查集 prim + 优先队列 16.1–16.3 节、22.1 节">
+  <div class="card-head">
+    <div class="lec">16</div>
+    <div class="titles">
+      <h3>贪心与最小生成树</h3>
+      <p class="en">Greedy Algorithms, Minimum Spanning Trees</p>
+    </div>
+  </div>
+  <p class="sum">贪心选择性质与割性质；Kruskal（并查集）与 Prim（优先队列）两套 MST 算法。</p>
+  <div class="tags"><span>贪心选择性质</span><span>割性质</span><span>Kruskal + 并查集</span><span>Prim + 优先队列</span></div>
+  <div class="meta"><span class="label">CLRS</span>16.1–16.3 节、22.1 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L16_Greedy-and-MST.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L16_Greedy-and-MST_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=FPEMBWg_WlY">视频</a></div>
+</article>
+  </div>
+</section><section class="module" data-module="m5">
+  <div class="module-head">
+    <div><h2>图算法 <span class="range">L17–L19</span></h2><p>最短路径三部曲：非负权 → 负权/差分约束 → 全源最短路。</p></div>
+    <span class="sub">Dijkstra · Bellman-Ford · 差分约束 · Floyd-Warshall · Johnson</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m5" data-search="l17 最短路径 i：dijkstra shortest paths i: properties, dijkstra&#x27;s algorithm, bfs 松弛操作与最短路径性质；非负权用 dijkstra（o(e log v)），无权图用 bfs。 松弛 三角不等式 dijkstra o(e log v) bfs 无权最短路 22.2 节">
+  <div class="card-head">
+    <div class="lec">17</div>
+    <div class="titles">
+      <h3>最短路径 I：Dijkstra</h3>
+      <p class="en">Shortest Paths I: Properties, Dijkstra&#x27;s Algorithm, BFS</p>
+    </div>
+  </div>
+  <p class="sum">松弛操作与最短路径性质；非负权用 Dijkstra（O(E log V)），无权图用 BFS。</p>
+  <div class="tags"><span>松弛</span><span>三角不等式</span><span>Dijkstra O(E log V)</span><span>BFS 无权最短路</span></div>
+  <div class="meta"><span class="label">CLRS</span>22.2 节</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L17_Shortest-Paths-I.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L17_Shortest-Paths-I_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=xhG2DyCX3uA">视频</a></div>
+</article>
+<article class="card" data-module="m5" data-search="l18 最短路径 ii：bellman-ford shortest paths ii: bellman-ford, linear programming, difference constraints 允许负权边的 bellman-ford（o(ve)）与负环检测；差分约束系统化归为最短路径。 bellman-ford o(ve) 负环检测 差分约束 线性规划对偶 —（bellman-ford 24.1；差分约束 24.4）">
+  <div class="card-head">
+    <div class="lec">18</div>
+    <div class="titles">
+      <h3>最短路径 II：Bellman-Ford</h3>
+      <p class="en">Shortest Paths II: Bellman-Ford, Linear Programming, Difference Constraints</p>
+    </div>
+  </div>
+  <p class="sum">允许负权边的 Bellman-Ford（O(VE)）与负环检测；差分约束系统化归为最短路径。</p>
+  <div class="tags"><span>Bellman-Ford O(VE)</span><span>负环检测</span><span>差分约束</span><span>线性规划对偶</span></div>
+  <div class="meta"><span class="label">CLRS</span>—（Bellman-Ford 24.1；差分约束 24.4）</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L18_Shortest-Paths-II.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L18_Shortest-Paths-II_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=Ttezuzs39nk">视频</a></div>
+</article>
+<article class="card" data-module="m5" data-search="l19 最短路径 iii：全源最短路径 shortest paths iii: all-pairs shortest paths 全源最短路径的四种做法：重复 dijkstra、矩阵乘法（min-plus）、floyd-warshall、johnson。 floyd-warshall θ(v³) min-plus 矩阵乘法 johnson 重赋权 传递闭包 第 25 章">
+  <div class="card-head">
+    <div class="lec">19</div>
+    <div class="titles">
+      <h3>最短路径 III：全源最短路径</h3>
+      <p class="en">Shortest Paths III: All-pairs Shortest Paths</p>
+    </div>
+  </div>
+  <p class="sum">全源最短路径的四种做法：重复 Dijkstra、矩阵乘法（min-plus）、Floyd-Warshall、Johnson。</p>
+  <div class="tags"><span>Floyd-Warshall Θ(V³)</span><span>min-plus 矩阵乘法</span><span>Johnson 重赋权</span><span>传递闭包</span></div>
+  <div class="meta"><span class="label">CLRS</span>第 25 章</div>
+  <div class="links"><a class="pill pdf" href="01_讲义_Slides/L19_Shortest-Paths-III.pdf">讲义 PDF</a><a class="pill pdf" href="02_逐字稿_Transcripts/L19_Shortest-Paths-III_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=Sygq1e0xWnM">视频</a></div>
+</article>
+  </div>
+</section><section class="module" data-module="m6">
+  <div class="module-head">
+    <div><h2>复习与高级专题 <span class="range">L20–L25</span></h2><p>两场复习/伦理讨论，加上多线程与缓存无关两个前沿专题。</p></div>
+    <span class="sub">Quiz 复习 · 工程伦理 · 多线程算法 · 缓存无关算法</span>
+  </div>
+  <div class="grid">
+<article class="card" data-module="m6" data-search="l20 quiz 2 复习 quiz 2 review 第二次测验的复习课，串讲前半学期重点（本讲无独立讲义）。 复习课 —">
+  <div class="card-head">
+    <div class="lec">20</div>
+    <div class="titles">
+      <h3>Quiz 2 复习</h3>
+      <p class="en">Quiz 2 Review</p>
+    </div>
+  </div>
+  <p class="sum">第二次测验的复习课，串讲前半学期重点（本讲无独立讲义）。</p>
+  <div class="tags"><span>复习课</span></div>
+  <div class="meta"><span class="label">CLRS</span>—</div>
+  <div class="links"><span class="pill none">无讲义 / 无录像</span></div>
+</article>
+<article class="card" data-module="m6" data-search="l21 工程伦理与问题求解 ethics, problem solving 工程伦理案例与问题求解方法讨论（本讲无独立资料）。 工程伦理 —">
+  <div class="card-head">
+    <div class="lec">21</div>
+    <div class="titles">
+      <h3>工程伦理与问题求解</h3>
+      <p class="en">Ethics, Problem Solving</p>
+    </div>
+  </div>
+  <p class="sum">工程伦理案例与问题求解方法讨论（本讲无独立资料）。</p>
+  <div class="tags"><span>工程伦理</span></div>
+  <div class="meta"><span class="label">CLRS</span>—</div>
+  <div class="links"><span class="pill none">无讲义 / 无录像</span></div>
+</article>
+<article class="card" data-module="m6" data-search="l22 高级专题：多线程算法 i advanced topics: multithreaded algorithms (i) 动态多线程模型：work / span / 并行度，贪心调度器与 work-stealing。 动态多线程 work / span 贪心调度 并行度 dynamic multithreaded algorithms 讲义">
+  <div class="card-head">
+    <div class="lec">22</div>
+    <div class="titles">
+      <h3>高级专题：多线程算法 I</h3>
+      <p class="en">Advanced Topics: Multithreaded Algorithms (I)</p>
+    </div>
+  </div>
+  <p class="sum">动态多线程模型：work / span / 并行度，贪心调度器与 work-stealing。</p>
+  <div class="tags"><span>动态多线程</span><span>work / span</span><span>贪心调度</span><span>并行度</span></div>
+  <div class="meta"><span class="label">CLRS</span><a href="05_阅读材料_Readings/L22_Dynamic-Multithreaded-Algorithms-Handout.pdf">Dynamic Multithreaded Algorithms 讲义</a></div>
+  <div class="links"><a class="pill pdf" href="02_逐字稿_Transcripts/L22_Multithreaded-Algorithms-I_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=PYvJmLKhM-Y">视频</a><a class="pill read" href="05_阅读材料_Readings/L22_Dynamic-Multithreaded-Algorithms-Handout.pdf">多线程讲义</a></div>
+</article>
+<article class="card" data-module="m6" data-search="l23 高级专题：多线程算法 ii advanced topics: multithreaded algorithms (ii) 竞争条件与原子性，多线程矩阵乘法、归并排序的工作量与跨度分析。 竞争条件 原子性 并行矩阵乘法 并行归并排序 —">
+  <div class="card-head">
+    <div class="lec">23</div>
+    <div class="titles">
+      <h3>高级专题：多线程算法 II</h3>
+      <p class="en">Advanced Topics: Multithreaded Algorithms (II)</p>
+    </div>
+  </div>
+  <p class="sum">竞争条件与原子性，多线程矩阵乘法、归并排序的工作量与跨度分析。</p>
+  <div class="tags"><span>竞争条件</span><span>原子性</span><span>并行矩阵乘法</span><span>并行归并排序</span></div>
+  <div class="meta"><span class="label">CLRS</span>—</div>
+  <div class="links"><a class="pill pdf" href="02_逐字稿_Transcripts/L23_Multithreaded-Algorithms-II_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=F0VsQWWVWU4">视频</a></div>
+</article>
+<article class="card" data-module="m6" data-search="l24 高级专题：缓存无关算法 i advanced topics: cache-oblivious algorithms (i) 存储层次与理想缓存模型；不依赖缓存参数的递归分块算法。 存储层次 理想缓存模型 递归分块 缓存无关矩阵乘法 demaine, cache-oblivious algorithms and data structures">
+  <div class="card-head">
+    <div class="lec">24</div>
+    <div class="titles">
+      <h3>高级专题：缓存无关算法 I</h3>
+      <p class="en">Advanced Topics: Cache-Oblivious Algorithms (I)</p>
+    </div>
+  </div>
+  <p class="sum">存储层次与理想缓存模型；不依赖缓存参数的递归分块算法。</p>
+  <div class="tags"><span>存储层次</span><span>理想缓存模型</span><span>递归分块</span><span>缓存无关矩阵乘法</span></div>
+  <div class="meta"><span class="label">CLRS</span>Demaine, Cache-Oblivious Algorithms and Data Structures</div>
+  <div class="links"><a class="pill pdf" href="02_逐字稿_Transcripts/L24_Cache-Oblivious-Algorithms-I_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=cJOHERGcGm4">视频</a></div>
+</article>
+<article class="card" data-module="m6" data-search="l25 高级专题：缓存无关算法 ii advanced topics: cache-oblivious algorithms (ii) 缓存无关排序（funnelsort）与静态搜索树，并讨论后续课程方向。 funnelsort 缓存无关搜索树 后续课程 —">
+  <div class="card-head">
+    <div class="lec">25</div>
+    <div class="titles">
+      <h3>高级专题：缓存无关算法 II</h3>
+      <p class="en">Advanced Topics: Cache-Oblivious Algorithms (II)</p>
+    </div>
+  </div>
+  <p class="sum">缓存无关排序（funnelsort）与静态搜索树，并讨论后续课程方向。</p>
+  <div class="tags"><span>funnelsort</span><span>缓存无关搜索树</span><span>后续课程</span></div>
+  <div class="meta"><span class="label">CLRS</span>—</div>
+  <div class="links"><a class="pill pdf" href="02_逐字稿_Transcripts/L25_Cache-Oblivious-Algorithms-II_transcript.pdf">逐字稿</a><a class="pill vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=zjUDy6a5vx4">视频</a></div>
+</article>
+  </div>
+</section>
+
+
+
+<section class="module" data-module="m7">
+  <div class="module-head">
+    <div><h2>算法可视化工具 <span class="range">79 个单文件 HTML</span></h2><p>每个算法一个独立页面：伪代码与画面逐步对应，可单步、可回退、可拖进度条、可自动播放；键盘 <code>←</code> <code>→</code> <code>空格</code>。零外部依赖，双击即可离线打开。</p></div>
+    <div class="sub">点击后在新标签打开的是<b>深色</b>界面页面；每个可视化器右上角均有「← 返回课程目录」回链，笔记链接可直接跳到对应专题笔记。</div>
+  </div>
+  <div class="grid">
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="quicksort 快速排序 划分 partition 枢轴 pivot 快速排序 quicksort (lomuto) 划分的三段区间着色 + 调用栈 + 每行伪代码高亮 划分 调用栈 随机化 lomuto quicksort">
+  <div class="card-head">
+    <div class="lec">L04</div>
+    <div class="titles">
+      <h3>快速排序</h3>
+      <p class="en">Quicksort (Lomuto)</p>
+    </div>
+  </div>
+  <p class="sum">划分的三段区间着色 + 调用栈 + 每行伪代码高亮</p>
+  <div class="tags"><span>划分</span><span>调用栈</span><span>随机化</span><span>Lomuto</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/quicksort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/quicksort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/09_快速排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="insertion 插入排序 逆序对 shifted comparisons 插入排序 insertion sort 已排序区 / 未排序区分界条 + 实时逆序对计数 逆序对 稳定性 在线算法 insertion-sort">
+  <div class="card-head">
+    <div class="lec">L01</div>
+    <div class="titles">
+      <h3>插入排序</h3>
+      <p class="en">Insertion Sort</p>
+    </div>
+  </div>
+  <p class="sum">已排序区 / 未排序区分界条 + 实时逆序对计数</p>
+  <div class="tags"><span>逆序对</span><span>稳定性</span><span>在线算法</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/insertion-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/insertion-sort-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="merge 归并排序 分治 哨兵 sentinel 归并排序 merge sort 分治递归树实时高亮 + merge 的 l/r 缓冲区与哨兵 分治 哨兵 稳定性 最坏 θ(n lg n) merge-sort">
+  <div class="card-head">
+    <div class="lec">L01</div>
+    <div class="titles">
+      <h3>归并排序</h3>
+      <p class="en">Merge Sort</p>
+    </div>
+  </div>
+  <p class="sum">分治递归树实时高亮 + MERGE 的 L/R 缓冲区与哨兵</p>
+  <div class="tags"><span>分治</span><span>哨兵</span><span>稳定性</span><span>最坏 Θ(n lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/merge-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/merge-sort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/06_归并排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="heap 堆排序 heapify 下沉 sift-down 优先队列 堆排序 heap sort 完全二叉树视图与数组视图联动 + 下沉路径 + 建堆 o(n) 提示 建堆 o(n) 原地 不稳定 优先队列 heap-sort">
+  <div class="card-head">
+    <div class="lec">L05</div>
+    <div class="titles">
+      <h3>堆排序</h3>
+      <p class="en">Heap Sort</p>
+    </div>
+  </div>
+  <p class="sum">完全二叉树视图与数组视图联动 + 下沉路径 + 建堆 O(n) 提示</p>
+  <div class="tags"><span>建堆 O(n)</span><span>原地</span><span>不稳定</span><span>优先队列</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/heap-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/heap-sort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/07_堆排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="counting 计数排序 前缀和 桶 计数 计数排序 counting sort 计数表 / 累加表 / 输出 b 三面板联动 + 负数偏移 非比较排序 稳定性 θ(n+k) counting-sort">
+  <div class="card-head">
+    <div class="lec">L05</div>
+    <div class="titles">
+      <h3>计数排序</h3>
+      <p class="en">Counting Sort</p>
+    </div>
+  </div>
+  <p class="sum">计数表 / 累加表 / 输出 B 三面板联动 + 负数偏移</p>
+  <div class="tags"><span>非比较排序</span><span>稳定性</span><span>Θ(n+k)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/counting-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/counting-sort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/11_计数排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="radix 基数排序 lsd msd 稳定 桶 基数排序 radix sort (lsd) 按位稳定分桶 + 「稳定性实验」开关（开即产出错误结果） lsd 按位 线性 稳定性 radix-sort">
+  <div class="card-head">
+    <div class="lec">L05</div>
+    <div class="titles">
+      <h3>基数排序</h3>
+      <p class="en">Radix Sort (LSD)</p>
+    </div>
+  </div>
+  <p class="sum">按位稳定分桶 + 「稳定性实验」开关（开即产出错误结果）</p>
+  <div class="tags"><span>LSD</span><span>按位</span><span>线性</span><span>稳定性</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/radix-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/radix-sort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/12_基数排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="bucket 桶排序 分桶 插入排序 桶排序 bucket sort 三面板联动（桶列 / 桶内插入排序放大 / 输出区）+ 退化警告 散列分桶 期望 o(n) 退化 θ(n²) bucket-sort">
+  <div class="card-head">
+    <div class="lec">L05</div>
+    <div class="titles">
+      <h3>桶排序</h3>
+      <p class="en">Bucket Sort</p>
+    </div>
+  </div>
+  <p class="sum">三面板联动（桶列 / 桶内插入排序放大 / 输出区）+ 退化警告</p>
+  <div class="tags"><span>散列分桶</span><span>期望 O(n)</span><span>退化 Θ(n²)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/bucket-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/bucket-sort-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="binary 二分查找 查找 lower_bound 边界 二分查找 binary search 搜索区间三段收缩条 + 「砍半」轨迹面板 + lo&lt;hi 与 lo≤hi 同屏对照 有序表 下界 lg n 边界写法 binary-search">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>二分查找</h3>
+      <p class="en">Binary Search</p>
+    </div>
+  </div>
+  <p class="sum">搜索区间三段收缩条 + 「砍半」轨迹面板 + lo&lt;hi 与 lo≤hi 同屏对照</p>
+  <div class="tags"><span>有序表</span><span>下界 lg n</span><span>边界写法</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/binary-search-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/binary-search-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/03_二分查找.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="median 中位数 选择 线性 pivot 中位数的中位数 median of medians 每 5 个一组的分组带 + 三路划分 + 实时显示每轮排除比例 线性选择 θ(n) 下界 排除 ≥30% median-of-medians">
+  <div class="card-head">
+    <div class="lec">L05</div>
+    <div class="titles">
+      <h3>中位数的中位数</h3>
+      <p class="en">Median of Medians</p>
+    </div>
+  </div>
+  <p class="sum">每 5 个一组的分组带 + 三路划分 + 实时显示每轮排除比例</p>
+  <div class="tags"><span>线性选择</span><span>Θ(n) 下界</span><span>排除 ≥30%</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/median-of-medians-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/median-of-medians-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/08_比较排序.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="bst 二叉搜索树 插入 删除 后继 遍历 二叉搜索树 binary search tree 查找 / 插入 / 删除三情形（含后继顶替）+ 三种遍历结果 中序遍历 后继 退化链 集合语义 bst">
+  <div class="card-head">
+    <div class="lec">L09</div>
+    <div class="titles">
+      <h3>二叉搜索树</h3>
+      <p class="en">Binary Search Tree</p>
+    </div>
+  </div>
+  <p class="sum">查找 / 插入 / 删除三情形（含后继顶替）+ 三种遍历结果</p>
+  <div class="tags"><span>中序遍历</span><span>后继</span><span>退化链</span><span>集合语义</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/bst-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/bst-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="red-black 红黑树 旋转 rotate 修复 平衡 红黑树 red–black tree 五条性质实时自检 + 左右旋 + 插入 / 删除修复的全部分支 旋转 黑高 平衡 修复 red-black-tree">
+  <div class="card-head">
+    <div class="lec">L10</div>
+    <div class="titles">
+      <h3>红黑树</h3>
+      <p class="en">Red–Black Tree</p>
+    </div>
+  </div>
+  <p class="sum">五条性质实时自检 + 左右旋 + 插入 / 删除修复的全部分支</p>
+  <div class="tags"><span>旋转</span><span>黑高</span><span>平衡</span><span>修复</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/red-black-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/red-black-tree-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="b-tree b树 分裂 split 借位 borrow 合并 merge b 树 / b+ 树 b-tree 自顶向下预分裂四拍可见 + 前驱替换删除 + 六项性质实时自检 分裂 借位 合并 磁盘友好 b-tree">
+  <div class="card-head">
+    <div class="lec">L18</div>
+    <div class="titles">
+      <h3>B 树 / B+ 树</h3>
+      <p class="en">B-Tree</p>
+    </div>
+  </div>
+  <p class="sum">自顶向下预分裂四拍可见 + 前驱替换删除 + 六项性质实时自检</p>
+  <div class="tags"><span>分裂</span><span>借位</span><span>合并</span><span>磁盘友好</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/b-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/b-tree-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="skip 跳表 随机层高 抛硬币 期望 跳表 skip list 多层链表 + 抛硬币决定塔高（可见正反面）+ 期望代价对照 随机层高 期望 o(log n) 实现简单 skip-list">
+  <div class="card-head">
+    <div class="lec">L12</div>
+    <div class="titles">
+      <h3>跳表</h3>
+      <p class="en">Skip List</p>
+    </div>
+  </div>
+  <p class="sum">多层链表 + 抛硬币决定塔高（可见正反面）+ 期望代价对照</p>
+  <div class="tags"><span>随机层高</span><span>期望 O(log n)</span><span>实现简单</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/skip-list-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/skip-list-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="hash 哈希表 冲突 线性探测 墓碑 tombstone 聚集 哈希表 hash table 链接法与线性探测可切换 + 墓碑机制 + 聚集反例自动演示 开放寻址 墓碑 聚集 负载因子 hash-table">
+  <div class="card-head">
+    <div class="lec">L07</div>
+    <div class="titles">
+      <h3>哈希表</h3>
+      <p class="en">Hash Table</p>
+    </div>
+  </div>
+  <p class="sum">链接法与线性探测可切换 + 墓碑机制 + 聚集反例自动演示</p>
+  <div class="tags"><span>开放寻址</span><span>墓碑</span><span>聚集</span><span>负载因子</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/hash-table-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/hash-table-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="dijkstra 迪杰斯特拉 单源 最短路 松弛 relax dijkstra 单源最短路 single-source shortest path 松弛动画 + s 集合两色区分 + 前驱树 + 操作数对比 松弛 优先队列 非负权 dijkstra">
+  <div class="card-head">
+    <div class="lec">L17</div>
+    <div class="titles">
+      <h3>Dijkstra 单源最短路</h3>
+      <p class="en">Single-Source Shortest Path</p>
+    </div>
+  </div>
+  <p class="sum">松弛动画 + S 集合两色区分 + 前驱树 + 操作数对比</p>
+  <div class="tags"><span>松弛</span><span>优先队列</span><span>非负权</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/dijkstra-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/dijkstra-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="mst 最小生成树 kruskal prim 并查集 最小生成树 minimum spanning tree kruskal 与 prim 同屏对比 + 并查集路径压缩 + 成环时画出已有路径 割性质 并查集 贪心 mst">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>最小生成树</h3>
+      <p class="en">Minimum Spanning Tree</p>
+    </div>
+  </div>
+  <p class="sum">Kruskal 与 Prim 同屏对比 + 并查集路径压缩 + 成环时画出已有路径</p>
+  <div class="tags"><span>割性质</span><span>并查集</span><span>贪心</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/mst-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/mst-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="floyd-warshall 全源 最短路 负环 矩阵 floyd–warshall 全源最短路 all-pairs shortest path 距离矩阵热力图逐层演进 + k 行列高亮 + 负环检测 负环 动态规划 矩阵 floyd-warshall">
+  <div class="card-head">
+    <div class="lec">L19</div>
+    <div class="titles">
+      <h3>Floyd–Warshall 全源最短路</h3>
+      <p class="en">All-Pairs Shortest Path</p>
+    </div>
+  </div>
+  <p class="sum">距离矩阵热力图逐层演进 + k 行列高亮 + 负环检测</p>
+  <div class="tags"><span>负环</span><span>动态规划</span><span>矩阵</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/floyd-warshall-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/floyd-warshall-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="topological 拓扑排序 kahn dfs 环 有向无环 拓扑排序 topological sort kahn 与 dfs 双算法同屏 + 环检测横幅 + 拓扑序不唯一对照 kahn dfs 环检测 dag topological-sort">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>拓扑排序</h3>
+      <p class="en">Topological Sort</p>
+    </div>
+  </div>
+  <p class="sum">Kahn 与 DFS 双算法同屏 + 环检测横幅 + 拓扑序不唯一对照</p>
+  <div class="tags"><span>Kahn</span><span>DFS</span><span>环检测</span><span>DAG</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/topological-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/topological-sort-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="scc 强连通分量 tarjan 缩点 强连通分量 tarjan scc disc / low / onstack 三表实时更新 + 缩点 dag 及其拓扑序 tarjan low[] 缩点 scc">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>强连通分量</h3>
+      <p class="en">Tarjan SCC</p>
+    </div>
+  </div>
+  <p class="sum">disc / low / onStack 三表实时更新 + 缩点 DAG 及其拓扑序</p>
+  <div class="tags"><span>Tarjan</span><span>low[]</span><span>缩点</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/scc-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/scc-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="bipartite 二分图 匹配 增广路 染色 二分图判定与最大匹配 bipartite matching bfs 二染色 + 奇环高亮 + 增广路最大匹配（匹配边翻转动画） 二染色 增广路 奇环 bipartite-check">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>二分图判定与最大匹配</h3>
+      <p class="en">Bipartite Matching</p>
+    </div>
+  </div>
+  <p class="sum">BFS 二染色 + 奇环高亮 + 增广路最大匹配（匹配边翻转动画）</p>
+  <div class="tags"><span>二染色</span><span>增广路</span><span>奇环</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/bipartite-check-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/bipartite-check-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="maxflow 最大流 最小割 dinic 残量网络 流 最大流 / 最小割 max-flow / min-cut (dinic) 残量网络视图 + bfs 分层面板 + 终局最小割染色与割边清单 dinic 残量网络 增广路 最大流最小割 maxflow">
+  <div class="card-head">
+    <div class="lec">L21</div>
+    <div class="titles">
+      <h3>最大流 / 最小割</h3>
+      <p class="en">Max-Flow / Min-Cut (Dinic)</p>
+    </div>
+  </div>
+  <p class="sum">残量网络视图 + BFS 分层面板 + 终局最小割染色与割边清单</p>
+  <div class="tags"><span>Dinic</span><span>残量网络</span><span>增广路</span><span>最大流最小割</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/maxflow-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/maxflow-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="lcs 最长公共子序列 dp 回溯 最长公共子序列 longest common subsequence dp 表热力图逐格推进 + 回溯路径可视化 + 答案逐字符生长 dp 表 回溯 θ(mn) lcs">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最长公共子序列</h3>
+      <p class="en">Longest Common Subsequence</p>
+    </div>
+  </div>
+  <p class="sum">DP 表热力图逐格推进 + 回溯路径可视化 + 答案逐字符生长</p>
+  <div class="tags"><span>DP 表</span><span>回溯</span><span>Θ(mn)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/lcs-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/lcs-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="dp 动态规划 背包 knapsack lis 最长上升子序列 编辑距离 动态规划背包族 knapsack / lis / edit distance 四模式同页切换：0-1 背包 / 完全背包 / lis / 编辑距离 + 回溯路径 0-1 背包 完全背包 lis 编辑距离 dp">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>动态规划背包族</h3>
+      <p class="en">Knapsack / LIS / Edit Distance</p>
+    </div>
+  </div>
+  <p class="sum">四模式同页切换：0-1 背包 / 完全背包 / LIS / 编辑距离 + 回溯路径</p>
+  <div class="tags"><span>0-1 背包</span><span>完全背包</span><span>LIS</span><span>编辑距离</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/dp-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/dp-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="kmp 字符串匹配 前缀函数 pi 失配 回退 kmp 字符串匹配 kmp string matching 前缀函数 π 数组逐步构造 + 滑动模式行失配回退轨迹 + 比较次数对照 π 数组 重叠匹配 线性时间 kmp">
+  <div class="card-head">
+    <div class="lec">L26</div>
+    <div class="titles">
+      <h3>KMP 字符串匹配</h3>
+      <p class="en">KMP String Matching</p>
+    </div>
+  </div>
+  <p class="sum">前缀函数 π 数组逐步构造 + 滑动模式行失配回退轨迹 + 比较次数对照</p>
+  <div class="tags"><span>π 数组</span><span>重叠匹配</span><span>线性时间</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/kmp-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/kmp-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/25_Z函数与扩展KMP.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="matrix 矩阵 快速幂 平方 乘 斐波那契 矩阵快速幂 matrix exponentiation 指数二进制位条 + 累乘器 r / 底数 m 双矩阵 + 逐格演示 mat-mul 平方-乘 斐波那契 lg n 次乘法 matrix-exponentiation">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>矩阵快速幂</h3>
+      <p class="en">Matrix Exponentiation</p>
+    </div>
+  </div>
+  <p class="sum">指数二进制位条 + 累乘器 R / 底数 M 双矩阵 + 逐格演示 MAT-MUL</p>
+  <div class="tags"><span>平方-乘</span><span>斐波那契</span><span>lg n 次乘法</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/matrix-exponentiation-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/matrix-exponentiation-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/02_斐波那契与矩阵快速幂.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="strassen 斯特拉森 矩阵 分块 乘法 strassen 矩阵乘法 strassen matrix multiplication 2×2 分块视图 + 7 个中间量 p1–p7 逐个构造 + 递归树 7 次乘法 指数 2.81 分块 strassen">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>Strassen 矩阵乘法</h3>
+      <p class="en">Strassen Matrix Multiplication</p>
+    </div>
+  </div>
+  <p class="sum">2×2 分块视图 + 7 个中间量 P1–P7 逐个构造 + 递归树</p>
+  <div class="tags"><span>7 次乘法</span><span>指数 2.81</span><span>分块</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/strassen-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/strassen-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/04_斯特拉森算法.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="interval 区间树 增广 high 区间 查询 区间树（增广数据结构） augmented interval tree 红黑树 + 增广字段 high + 被跳过的整棵子树淡化显示 + 增广自检 增广 high 区间查询 interval-tree">
+  <div class="card-head">
+    <div class="lec">L11</div>
+    <div class="titles">
+      <h3>区间树（增广数据结构）</h3>
+      <p class="en">Augmented Interval Tree</p>
+    </div>
+  </div>
+  <p class="sum">红黑树 + 增广字段 high + 被跳过的整棵子树淡化显示 + 增广自检</p>
+  <div class="tags"><span>增广</span><span>high</span><span>区间查询</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/interval-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/interval-tree-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="amortized 摊还 分析 势能 记账 二进制计数器 摊还分析 amortized analysis 动态数组倍增扩容（记账法 + 势能法）+ 二进制计数器 + 势能曲线 记账法 势能法 φ 函数 amortized-analysis">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>摊还分析</h3>
+      <p class="en">Amortized Analysis</p>
+    </div>
+  </div>
+  <p class="sum">动态数组倍增扩容（记账法 + 势能法）+ 二进制计数器 + 势能曲线</p>
+  <div class="tags"><span>记账法</span><span>势能法</span><span>Φ 函数</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/amortized-analysis-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/amortized-analysis-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="fibonacci 斐波那契 堆 二项树 级联切 consolidate 斐波那契堆 fibonacci heap 二项树森林 + 根链表 + mark 位与级联切 + consolidate 合并 摊还 o(1) 级联切 合并 fibonacci-heap">
+  <div class="card-head">
+    <div class="lec">L13</div>
+    <div class="titles">
+      <h3>斐波那契堆</h3>
+      <p class="en">Fibonacci Heap</p>
+    </div>
+  </div>
+  <p class="sum">二项树森林 + 根链表 + mark 位与级联切 + CONSOLIDATE 合并</p>
+  <div class="tags"><span>摊还 O(1)</span><span>级联切</span><span>合并</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/fibonacci-heap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/fibonacci-heap-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="caching 缓存 竞争比 belady lru fifo opt 缓存与竞争分析 caching &amp; competitive analysis lru / fifo / opt(belady) 三策略同屏 + 竞争比 + belady 最优性结论 belady k-近似 lru 栈性质 caching">
+  <div class="card-head">
+    <div class="lec">L14</div>
+    <div class="titles">
+      <h3>缓存与竞争分析</h3>
+      <p class="en">Caching &amp; Competitive Analysis</p>
+    </div>
+  </div>
+  <p class="sum">LRU / FIFO / OPT(Belady) 三策略同屏 + 竞争比 + Belady 最优性结论</p>
+  <div class="tags"><span>Belady</span><span>k-近似</span><span>LRU 栈性质</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/caching-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/caching-visualizer.html">打开可视化器</a><span class="pill none">暂无专篇</span></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="bellman ford 负权 最短路 负环 bellman–ford 单源最短路 bellman-ford 负权边松弛动画 + 前驱树 + 第 |v| 轮负环检测（含可达性前提说明） 负权边 θ(ve) 负环检测 bellman-ford">
+  <div class="card-head">
+    <div class="lec">L18</div>
+    <div class="titles">
+      <h3>Bellman–Ford 单源最短路</h3>
+      <p class="en">Bellman–Ford</p>
+    </div>
+  </div>
+  <p class="sum">负权边松弛动画 + 前驱树 + 第 |V| 轮负环检测（含可达性前提说明）</p>
+  <div class="tags"><span>负权边</span><span>Θ(VE)</span><span>负环检测</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/bellman-ford-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/bellman-ford-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/16_负权最短路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="dag 拓扑序 有向无环 最短路 dag 上的最短路 dag shortest paths 拓扑序色带 + 按拓扑序一遍松弛 + 与 bellman–ford 的轮数对照 拓扑序 θ(v+e) 负权安全 dag-shortest-path">
+  <div class="card-head">
+    <div class="lec">R10</div>
+    <div class="titles">
+      <h3>DAG 上的最短路</h3>
+      <p class="en">DAG Shortest Paths</p>
+    </div>
+  </div>
+  <p class="sum">拓扑序色带 + 按拓扑序一遍松弛 + 与 Bellman–Ford 的轮数对照</p>
+  <div class="tags"><span>拓扑序</span><span>Θ(V+E)</span><span>负权安全</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/dag-shortest-path-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/dag-shortest-path-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/16_负权最短路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="johnson 全源 势函数 重加权 johnson 全源最短路 johnson all-pairs 势函数 h → 重加权 → 逐点 dijkstra 三阶段 + 距离矩阵热力图 势函数 重加权 全源最短路 johnson-all-pairs">
+  <div class="card-head">
+    <div class="lec">L19</div>
+    <div class="titles">
+      <h3>Johnson 全源最短路</h3>
+      <p class="en">Johnson All-Pairs</p>
+    </div>
+  </div>
+  <p class="sum">势函数 h → 重加权 → 逐点 Dijkstra 三阶段 + 距离矩阵热力图</p>
+  <div class="tags"><span>势函数</span><span>重加权</span><span>全源最短路</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/johnson-all-pairs-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/johnson-all-pairs-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/16_负权最短路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="avl 平衡因子 旋转 高度平衡 avl 树 avl tree 平衡因子实时显示 + 四种失衡类型判定 + 单旋/双旋动画 + 四条性质自检 高度平衡 旋转 与红黑树对照 avl-tree">
+  <div class="card-head">
+    <div class="lec">L10</div>
+    <div class="titles">
+      <h3>AVL 树</h3>
+      <p class="en">AVL Tree</p>
+    </div>
+  </div>
+  <p class="sum">平衡因子实时显示 + 四种失衡类型判定 + 单旋/双旋动画 + 四条性质自检</p>
+  <div class="tags"><span>高度平衡</span><span>旋转</span><span>与红黑树对照</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/avl-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/avl-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/17_AVL树.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="weighted interval 带权 区间 调度 贪心对比 带权区间调度 weighted interval scheduling 甘特时间轴 + p[j] 关联 + dp 表逐格填充 + 贪心失败对照 动态规划 p[j] 贪心反例 weighted-interval-scheduling">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>带权区间调度</h3>
+      <p class="en">Weighted Interval Scheduling</p>
+    </div>
+  </div>
+  <p class="sum">甘特时间轴 + p[j] 关联 + DP 表逐格填充 + 贪心失败对照</p>
+  <div class="tags"><span>动态规划</span><span>p[j]</span><span>贪心反例</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/weighted-interval-scheduling-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/weighted-interval-scheduling-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/18_经典动态规划模型.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="tsp 旅行商 held karp 状压 位串 旅行商 · held–karp held-karp tsp 状压位串 + 集合版 dp 表 + 最优回路高亮 + n! 与 n²2ⁿ 复杂度对照 状压 dp 位串 哈密顿回路 held-karp">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>旅行商 · Held–Karp</h3>
+      <p class="en">Held–Karp TSP</p>
+    </div>
+  </div>
+  <p class="sum">状压位串 + 集合版 DP 表 + 最优回路高亮 + n! 与 n²2ⁿ 复杂度对照</p>
+  <div class="tags"><span>状压 DP</span><span>位串</span><span>哈密顿回路</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/held-karp-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/held-karp-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/18_经典动态规划模型.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="matrix 矩阵链乘 区间dp 括号 chain 矩阵链乘 matrix-chain multiplication 矩阵链示意图 + dp 表热力图逐格推进 + 最优括号化表达式生长 区间 dp θ(n³) 分割点 matrix-chain-multiplication">
+  <div class="card-head">
+    <div class="lec">L06</div>
+    <div class="titles">
+      <h3>矩阵链乘</h3>
+      <p class="en">Matrix-Chain Multiplication</p>
+    </div>
+  </div>
+  <p class="sum">矩阵链示意图 + DP 表热力图逐格推进 + 最优括号化表达式生长</p>
+  <div class="tags"><span>区间 DP</span><span>Θ(n³)</span><span>分割点 s[i][j]</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/matrix-chain-multiplication-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/matrix-chain-multiplication-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="triangle 数字三角形 路径和 自底向上 自顶向下 number triangle 数字三角形（最大路径和） 自底向上 / 自顶向下两种填表顺序同页对照 + 贪心失败反例 区间 dp 两种填表 贪心反例 number-triangle">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>数字三角形（最大路径和）</h3>
+      <p class="en">Number Triangle</p>
+    </div>
+  </div>
+  <p class="sum">自底向上 / 自顶向下两种填表顺序同页对照 + 贪心失败反例</p>
+  <div class="tags"><span>区间 DP</span><span>两种填表</span><span>贪心反例</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/number-triangle-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/number-triangle-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="substring 公共子串 连续 字符串 longest common substring 最长公共子串 dp 表热力图 + 连续段「归零」规则 + 与 lcs 子序列版的对照 连续子串 dp 归零 对比 lcs longest-common-substring">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最长公共子串</h3>
+      <p class="en">Longest Common Substring</p>
+    </div>
+  </div>
+  <p class="sum">DP 表热力图 + 连续段「归零」规则 + 与 LCS 子序列版的对照</p>
+  <div class="tags"><span>连续子串</span><span>dp 归零</span><span>对比 LCS</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/longest-common-substring-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/longest-common-substring-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/13_动态规划.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="activity 活动选择 贪心 时间轴 gantt 活动选择问题 activity selection 甘特时间轴 + 迭代 / 递归双实现 + 贪心解 vs 精确最优解对照 贪心 交换论证 排序前提 activity-selection">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>活动选择问题</h3>
+      <p class="en">Activity Selection</p>
+    </div>
+  </div>
+  <p class="sum">甘特时间轴 + 迭代 / 递归双实现 + 贪心解 vs 精确最优解对照</p>
+  <div class="tags"><span>贪心</span><span>交换论证</span><span>排序前提</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/activity-selection-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/activity-selection-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/14_贪心算法.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="huffman 哈夫曼 编码 前缀码 熵 最小堆 huffman coding 哈夫曼树逐次合并 + 最小堆面板 + 前缀码 / 码长 / 熵三条性质自检 贪心 最小堆 前缀码 huffman-coding">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>Huffman 编码</h3>
+      <p class="en">Huffman Coding</p>
+    </div>
+  </div>
+  <p class="sum">哈夫曼树逐次合并 + 最小堆面板 + 前缀码 / 码长 / 熵三条性质自检</p>
+  <div class="tags"><span>贪心</span><span>最小堆</span><span>前缀码</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/huffman-coding-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/huffman-coding-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/14_贪心算法.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="graph traversal bfs dfs 遍历 队列 栈 判环 图的遍历 · bfs 与 dfs graph traversal bfs / dfs 双模式同图对照 + 队列 / 栈 / 时间戳面板 + 无向图判环 bfs dfs 后向边判环 graph-traversal">
+  <div class="card-head">
+    <div class="lec">L14</div>
+    <div class="titles">
+      <h3>图的遍历 · BFS 与 DFS</h3>
+      <p class="en">Graph Traversal</p>
+    </div>
+  </div>
+  <p class="sum">BFS / DFS 双模式同图对照 + 队列 / 栈 / 时间戳面板 + 无向图判环</p>
+  <div class="tags"><span>BFS</span><span>DFS</span><span>后向边判环</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/graph-traversal-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/graph-traversal-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/15_图的遍历.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="union find 并查集 路径压缩 按秩合并 不相交集合 并查集 union-find 路径压缩 + 按秩合并 + 森林视图 / parent 表 + 反阿克曼函数 α(n) 与 kruskal 联动 路径压缩 按秩合并 α(n) union-find">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>并查集 Union-Find</h3>
+      <p class="en">Disjoint-Set Forest</p>
+    </div>
+  </div>
+  <p class="sum">路径压缩 + 按秩合并 + 森林视图 / parent 表 + α(n) 与 Kruskal 联动</p>
+  <div class="tags"><span>路径压缩</span><span>按秩合并</span><span>α(n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/union-find-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/union-find-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/19_并查集.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="difference constraints 差分约束 最短路 负环 bellman ford 差分约束系统 difference constraints 约束组转图 + bellman-ford 逐轮松弛 + 负环判定横幅 + 可行解与势函数 负环检测 θ(ve) 势函数 difference-constraints">
+  <div class="card-head">
+    <div class="lec">L18</div>
+    <div class="titles">
+      <h3>差分约束系统</h3>
+      <p class="en">Difference Constraints</p>
+    </div>
+  </div>
+  <p class="sum">约束组转图 + 逐轮松弛 + 负环判定横幅 + 可行解 / 势函数</p>
+  <div class="tags"><span>负环检测</span><span>Θ(VE)</span><span>势函数</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/difference-constraints-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/difference-constraints-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/20_差分约束.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="critical path 关键路径 dag 拓扑排序 甘特图 slack dag 关键路径 dag critical path kahn 拓扑序 + early/late/slack 任务表 + 甘特图 + 缩短关键任务提示 拓扑排序 slack 甘特图 critical-path">
+  <div class="card-head">
+    <div class="lec">L16</div>
+    <div class="titles">
+      <h3>DAG 关键路径</h3>
+      <p class="en">DAG Critical Path</p>
+    </div>
+  </div>
+  <p class="sum">Kahn 拓扑序 + early/late/slack 任务表 + 甘特图 + 缩短关键任务提示</p>
+  <div class="tags"><span>拓扑排序</span><span>slack</span><span>甘特图</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/critical-path-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/critical-path-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/20_差分约束.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="karatsuba 乘法 大整数 分治 代数恒等式 karatsuba multiplication 递归树 + z0 / z1 / z2 恒等式 + 与朴素 o(n²) 乘法次数对照 分治 代数技巧 n^1.585 karatsuba">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>Karatsuba 乘法</h3>
+      <p class="en">Karatsuba Multiplication</p>
+    </div>
+  </div>
+  <p class="sum">递归树 + z0/z1/z2 代数恒等式 + 与朴素 O(n²) 乘法次数实时对照</p>
+  <div class="tags"><span>分治</span><span>代数技巧</span><span>n^1.585</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/karatsuba-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/karatsuba-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/21_Karatsuba与分治乘法.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="fft 快速傅里叶变换 多项式乘法 蝶形 位反转 单位根 fft 多项式乘法 fft · 多项式乘法 位反转置换 + lg n 个蝶形阶段 + 点值相乘 + 逆 fft 共轭技巧 蝶形 单位根 θ(n lg n) fft">
+  <div class="card-head">
+    <div class="lec">L03</div>
+    <div class="titles">
+      <h3>快速傅里叶变换 FFT</h3>
+      <p class="en">Fast Fourier Transform</p>
+    </div>
+  </div>
+  <p class="sum">位反转置换 + lg n 个蝶形阶段 + 点值相乘 + 逆 FFT 共轭技巧</p>
+  <div class="tags"><span>蝶形</span><span>单位根</span><span>Θ(n lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/fft-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/fft-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/22_快速傅里叶变换.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="parallel merge sort 并行归并排序 多线程 work span spawn wait 并行归并排序 parallel merge sort spawn / wait 双处理器模拟 + l/r 并行归并 + work 与串行对照 多线程 work / span θ(lg² n) parallel-merge-sort">
+  <div class="card-head">
+    <div class="lec">L22</div>
+    <div class="titles">
+      <h3>并行归并排序</h3>
+      <p class="en">Parallel Merge Sort</p>
+    </div>
+  </div>
+  <p class="sum">spawn/wait 双处理器模拟 + L/R 并行归并 + work 与串行对照</p>
+  <div class="tags"><span>多线程</span><span>work / span</span><span>Θ(lg² n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/parallel-merge-sort-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/parallel-merge-sort-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/23_并行与缓存友好算法.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="convex hull 凸包 graham 扫描 单调链 andrew cross 叉积 退化 共线 clrs 33 凸包 convex hull graham 扫描 / andrew 单调链 排序 + 下/上凸壳两次扫描 + 叉积转向判定 + 栈与凸包结果面板 凸包 叉积 单调链 θ(n log n) convex-hull">
+  <div class="card-head">
+    <div class="lec">CH33</div>
+    <div class="titles">
+      <h3>凸包 Convex Hull</h3>
+      <p class="en">Graham Scan / Monotone Chain</p>
+    </div>
+  </div>
+  <p class="sum">排序 + 下/上凸壳两次扫描 + 叉积转向判定 + 栈与凸包结果面板</p>
+  <div class="tags"><span>叉积</span><span>单调链</span><span>Θ(n log n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/convex-hull-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/convex-hull-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/24_凸包与最近点对.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="closest pair 最近点对 分治 带子 strip 7 邻居 clrs 33 最近点对 closest pair 分治 + 带子检查 + 7 邻居窗口 递归区间高亮 + δ 实时更新 + 带子区域与最优点对 分治 带子 δ θ(n log n) closest-pair">
+  <div class="card-head">
+    <div class="lec">CH33</div>
+    <div class="titles">
+      <h3>最近点对 Closest Pair</h3>
+      <p class="en">Divide &amp; Conquer + Strip</p>
+    </div>
+  </div>
+  <p class="sum">分治 + 带子检查 + 每个点只看 7 个邻居 + δ 实时更新</p>
+  <div class="tags"><span>分治</span><span>带子</span><span>Θ(n log n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/closest-pair-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/closest-pair-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/24_凸包与最近点对.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="z function z 函数 扩展 kmp 字符串匹配 前缀 lcp z-box 线性时间 重叠匹配 clrs 32 z 函数 z-function z 算法 z-box 复用 z[i-l] + p#t 模式匹配 + 重叠匹配 z-box lcp θ(n+m) z-function">
+  <div class="card-head">
+    <div class="lec">CH32</div>
+    <div class="titles">
+      <h3>Z 函数 / 扩展 KMP</h3>
+      <p class="en">Z-Function &amp; Z-Matcher</p>
+    </div>
+  </div>
+  <p class="sum">Z-box 复用 z[i−l] + P#T 模式匹配 + 重叠匹配</p>
+  <div class="tags"><span>Z-box</span><span>LCP</span><span>Θ(n+m)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/z-function-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/z-function-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/25_Z函数与扩展KMP.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="articulation points bridges 割点 桥 tarjan low disc dfs 无向图 双连通 clrs 22 割点与桥 articulation bridges low disc dfs 树边 根特例 删除法 独立校验 clrs 22 割点 桥 low-link θ(v+e) articulation-bridges">
+  <div class="card-head">
+    <div class="lec">CH22</div>
+    <div class="titles">
+      <h3>割点与桥</h3>
+      <p class="en">Articulation Points &amp; Bridges</p>
+    </div>
+  </div>
+  <p class="sum">DFS 低值 low-link + 根特例 + 删除法独立校验</p>
+  <div class="tags"><span>割点 / 桥</span><span>low-link</span><span>Θ(V+E)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/articulation-bridges-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/articulation-bridges-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/26_割点与桥.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="rabin karp rabin-karp rolling hash 滚动哈希 字符串匹配 有限自动机 finite automaton dfa transition delta 转移函数 clrs 32 rabin-karp 与有限自动机 rabin-karp 滚动哈希 + 有限自动机 δ 表 哈希碰撞 伪命中 重叠匹配 clrs 32 θ(n+m) rabin-karp-automaton">
+  <div class="card-head">
+    <div class="lec">CH32</div>
+    <div class="titles">
+      <h3>Rabin-Karp 与有限自动机</h3>
+      <p class="en">Rabin-Karp &amp; Finite Automaton</p>
+    </div>
+  </div>
+  <p class="sum">滚动哈希 + 显式验证 / 转移函数 δ 表构造 + 状态扫描</p>
+  <div class="tags"><span>滚动哈希</span><span>有限自动机</span><span>Θ(n+m)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/rabin-karp-automaton-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/rabin-karp-automaton-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/27_Rabin-Karp与有限自动机.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="euler 欧拉路径 欧拉回路 hierholzer 一笔画 栈 拼接 有向图 clrs 22 22-3 euler tour 欧拉路径与欧拉回路 度数 + 连通性检查 + 栈式 hierholzer + 回溯拼接 欧拉回路 欧拉路径 hierholzer o(v+e) euler-tour">
+  <div class="card-head">
+    <div class="lec">CH22</div>
+    <div class="titles">
+      <h3>欧拉路径与欧拉回路</h3>
+      <p class="en">Eulerian Path &amp; Circuit (Hierholzer)</p>
+    </div>
+  </div>
+  <p class="sum">度数 + 弱连通性检查 + 栈式 Hierholzer + 回溯拼接</p>
+  <div class="tags"><span>欧拉回路</span><span>Hierholzer</span><span>O(V+E)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/euler-tour-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/euler-tour-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/28_欧拉路径与欧拉回路.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="two-three 2-3 tree 2-3-4 tree b-tree split borrow merge 2-3 树 2-3-4 树 自底向上分裂 借位 合并 属性自检 红黑树等价 clrs 18 r7 o(log n) two-three-tree">
+  <div class="card-head">
+    <div class="lec">CH18</div>
+    <div class="titles">
+      <h3>2-3 树 / 2-3-4 树</h3>
+      <p class="en">2-3 Tree &amp; 2-3-4 Tree</p>
+    </div>
+  </div>
+  <p class="sum">自底向上分裂 + 删除借位/合并 + 性质自检 + 红黑树等价计数</p>
+  <div class="tags"><span>2-3 树</span><span>2-3-4 树</span><span>O(log n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/two-three-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/two-three-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/29_2-3树与2-3-4树.md">配套笔记</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="comparison sort lower bound decision tree stirling 比较排序 比较排序下界 决策树 决策树下界 斯特林 斯特林公式 stirling 公式 n! lg(n!) ceil lg n omega(n lg n) 插入排序 clrs 8 l05 comparison-sort-lower-bound">
+  <div class="card-head">
+    <div class="lec">CH8</div>
+    <div class="titles">
+      <h3>比较排序下界 · 决策树与斯特林公式</h3>
+      <p class="en">Comparison Sort Lower Bound &amp; Stirling</p>
+    </div>
+  </div>
+  <p class="sum">完整决策树构造 + n! 叶子/树高验证 + Stirling 近似与 1/(12n ln 2) 误差上界</p>
+  <div class="tags"><span>比较排序</span><span>决策树</span><span>Ω(n lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/comparison-sort-lower-bound-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/comparison-sort-lower-bound-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/08_比较排序.md">配套笔记 08</a><a class="pill note" href="07_算法专题笔记/10_斯特林公式.md">斯特林笔记 10</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="line segment intersection sweep line any-segments-intersect 线段相交 扫描线 状态树 叉积 计算几何 clrs 33 33.2 端点事件 线段相交扫描线 line-segment-intersection">
+  <div class="card-head">
+    <div class="lec">CH33</div>
+    <div class="titles">
+      <h3>线段相交 · 扫描线算法</h3>
+      <p class="en">Line Segment Intersection (Sweep Line)</p>
+    </div>
+  </div>
+  <p class="sum">2n 个端点事件 + 状态树 T 维护 y 序 + 上下邻居检查 + 叉积与退化相交判定</p>
+  <div class="tags"><span>扫描线</span><span>计算几何</span><span>O(n lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/line-segment-intersection-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/line-segment-intersection-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/30_线段相交扫描线.md">配套笔记 30</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="randomized select randomized-select order statistics selection expected linear time 随机化选择 顺序统计 第k小 中位数 pivot lomuto 划分 clrs 9 9.2 l06 randomized-select">
+  <div class="card-head">
+    <div class="lec">CH9</div>
+    <div class="titles">
+      <h3>随机化选择 Randomized-Select</h3>
+      <p class="en">Selection in Expected Linear Time</p>
+    </div>
+  </div>
+  <p class="sum">随机 pivot + Lomuto 划分 + 只递归一侧 + 局部排名 i−k 调整 + 期望 O(n) / 最坏 O(n²)</p>
+  <div class="tags"><span>顺序统计</span><span>随机化选择</span><span>期望 O(n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/randomized-select-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/randomized-select-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/31_随机化选择.md">配套笔记 31</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="parallel matrix multiply 并行矩阵乘 多线程 work span 贪心调度 调度 spawn sync 三重并行循环 递归矩阵乘 t1 t∞ 竞争条件 clrs 27 27.2 l22 l23 parallel-matrix-multiply">
+  <div class="card-head">
+    <div class="lec">L23</div>
+    <div class="titles">
+      <h3>并行矩阵乘 · work/span 调度</h3>
+      <p class="en">Parallel Matrix Multiply &amp; Greedy Scheduling</p>
+    </div>
+  </div>
+  <p class="sum">递归 spawn/sync 与三重并行循环同页对比 + 贪心调度甘特图 + work/span 与实测 T_P</p>
+  <div class="tags"><span>多线程</span><span>work / span</span><span>贪心调度</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/parallel-matrix-multiply-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/parallel-matrix-multiply-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/32_并行矩阵乘与work-span调度.md">配套笔记 32</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="cache oblivious 缓存无关 理想缓存模型 ideal cache lru z-order 递归分块 矩阵乘 io 复杂度 funnelsort 缓存无关算法 cache-oblivious">
+  <div class="card-head">
+    <div class="lec">L24</div>
+    <div class="titles">
+      <h3>缓存无关算法 · 理想缓存与递归分块</h3>
+      <p class="en">Cache-Oblivious Algorithms</p>
+    </div>
+  </div>
+  <p class="sum">理想缓存模型 + LRU 缓存槽 + 递归分块矩阵乘 vs 朴素循环 + I/O 计数多层次对照</p>
+  <div class="tags"><span>缓存无关</span><span>I/O 复杂度</span><span>递归分块</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/cache-oblivious-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/cache-oblivious-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/33_缓存无关算法.md">配套笔记 33</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="aho corasick aho-corasick 多模式匹配 trie 字典树 失败指针 fail 字符串匹配 模式匹配 重叠匹配 clrs 32 ch32 aho-corasick">
+  <div class="card-head">
+    <div class="lec">CH32</div>
+    <div class="titles">
+      <h3>Aho–Corasick 多模式匹配</h3>
+      <p class="en">Aho–Corasick Multi-Pattern Matching</p>
+    </div>
+  </div>
+  <p class="sum">trie 插入 + BFS 构建 fail 指针 + 线性扫描 + 输出传播与重叠匹配</p>
+  <div class="tags"><span>多模式匹配</span><span>trie / fail</span><span>O(n + z)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/aho-corasick-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/aho-corasick-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/34_Aho-Corasick与多模式匹配.md">配套笔记 34</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="suffix array 后缀数组 lcp kasai 倍增 rank sa 字符串匹配 字典序 最长公共前缀 clrs 32 ch32 suffix-array">
+  <div class="card-head">
+    <div class="lec">CH32</div>
+    <div class="titles">
+      <h3>后缀数组 · 倍增与 Kasai LCP</h3>
+      <p class="en">Suffix Array &amp; LCP</p>
+    </div>
+  </div>
+  <p class="sum">前缀倍增排序（二元组 key / 重命名 rank）+ Kasai 继承 k 求相邻 LCP + 后缀表与 LCP 柱</p>
+  <div class="tags"><span>后缀数组</span><span>Kasai LCP</span><span>O(n log² n) / O(n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/suffix-array-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/suffix-array-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/35_后缀数组与LCP.md">配套笔记 35</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="suffix automaton sam 后缀自动机 在线构造 子串 endpos len link clone 不同子串 字符串匹配 clrs 32 ch32 suffix-automaton">
+  <div class="card-head">
+    <div class="lec">CH32</div>
+    <div class="titles">
+      <h3>后缀自动机 · 在线构造与子串识别</h3>
+      <p class="en">Suffix Automaton (SAM)</p>
+    </div>
+  </div>
+  <p class="sum">逐字符 SAM-EXTEND + cur/ p / q / clone 状态图 + 转移与后缀链接重定向 + 不同子串计数</p>
+  <div class="tags"><span>后缀自动机</span><span>endpos / link</span><span>不同子串计数</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/suffix-automaton-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/suffix-automaton-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/36_后缀自动机.md">配套笔记 36</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="treap 随机化 二叉搜索树 bst 优先级 prio 堆 单旋 旋转 split merge 平衡树 随机化数据结构 clrs 12 13 treap">
+  <div class="card-head">
+    <div class="lec">CH12</div>
+    <div class="titles">
+      <h3>Treap 随机化二叉搜索树</h3>
+      <p class="en">Treap (Randomized BST)</p>
+    </div>
+  </div>
+  <p class="sum">BST 查找 + 随机优先级大根堆 + 插入上浮 / 删除旋转下沉 + 性质实时自检</p>
+  <div class="tags"><span>随机化平衡</span><span>单旋</span><span>期望 O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/treap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/treap-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/37_Treap.md">配套笔记 37</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="splay 自调整 二叉搜索树 bst 旋转 zig zig-zig zig-zag 展开 均摊 摊销 amortized 平衡树 splay tree clrs 12 13 splay">
+  <div class="card-head">
+    <div class="lec">CH12</div>
+    <div class="titles">
+      <h3>Splay 树 · 自调整二叉搜索树</h3>
+      <p class="en">Splay Tree</p>
+    </div>
+  </div>
+  <p class="sum">访问 / 插入 / 删除后双旋展开 + zig / zig-zig / zig-zag + BST 性质实时自检</p>
+  <div class="tags"><span>自调整平衡</span><span>zig-zig / zig-zag</span><span>均摊 O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/splay-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/splay-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/38_Splay树.md">配套笔记 38</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="leftist 左倾堆 可合并堆 优先队列 npl null path length merge 合并 小根堆 递归 交换 dijkstra kruskal heap clrs 6 19 leftist heap">
+  <div class="card-head">
+    <div class="lec">CH6</div>
+    <div class="titles">
+      <h3>左倾堆 · 可合并优先队列</h3>
+      <p class="en">Leftist Heap</p>
+    </div>
+  </div>
+  <p class="sum">递归 MERGE 双堆 H1/H2 + npl 左倾性质 + 插入单节点 / 删除最小值 + 性质实时自检</p>
+  <div class="tags"><span>可合并堆</span><span>npl / 左倾</span><span>最坏 O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/leftist-heap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/leftist-heap-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/39_左倾堆.md">配套笔记 39</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="binomial 二项堆 二项树 可合并堆 优先队列 link union 进位 森林 degree 度 二进制 clrs 6 19 binomial heap">
+  <div class="card-head">
+    <div class="lec">CH19</div>
+    <div class="titles">
+      <h3>二项堆 · 二项树森林与合并进位</h3>
+      <p class="en">Binomial Heap</p>
+    </div>
+  </div>
+  <p class="sum">二项树森林 + 根度互异 + UNION 归并同度根 LINK 进位 + 插入 / 删除最小值 + 性质实时自检</p>
+  <div class="tags"><span>可合并堆</span><span>B_k / LINK 进位</span><span>最坏 O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/binomial-heap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/binomial-heap-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/40_二项堆.md">配套笔记 40</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="trie 字典树 前缀树 前缀 字符串 pass end 插入 删除 查找 前缀计数 radix clrs 12 32 trie prefix tree">
+  <div class="card-head">
+    <div class="lec">CH12</div>
+    <div class="titles">
+      <h3>Trie 字典树 · 前缀共享与计数</h3>
+      <p class="en">Trie (Prefix Tree)</p>
+    </div>
+  </div>
+  <p class="sum">字符边 + pass/end 不变量 + 插入 / 删除剪枝 + 完整查找 / 前缀计数 + 实时自检</p>
+  <div class="tags"><span>前缀共享</span><span>pass / end 计数</span><span>O(|w|)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/trie-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/trie-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/41_Trie.md">配套笔记 41</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="fenwick 树状数组 bit binary indexed tree 前缀和 prefix sum lowbit 区间和 点更新 数组 clrs 14 fenwick tree">
+  <div class="card-head">
+    <div class="lec">CH14</div>
+    <div class="titles">
+      <h3>Fenwick 树 · 树状数组与前缀和</h3>
+      <p class="en">Fenwick Tree (Binary Indexed Tree)</p>
+    </div>
+  </div>
+  <p class="sum">数组 A + BIT 树（父 = i + lowbit(i)）+ 点更新沿 i += lowbit + 前缀/区间和沿 i -= lowbit + 一致性自检</p>
+  <div class="tags"><span>前缀和</span><span>lowbit 路径</span><span>O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/fenwick-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/fenwick-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/42_Fenwick树.md">配套笔记 42</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="segment tree 线段树 区间和 区间加 区间减 懒标记 lazy propagation push pull 点赋值 区间查询 数组 clrs 14 segment tree">
+  <div class="card-head">
+    <div class="lec">CH14</div>
+    <div class="titles">
+      <h3>线段树 · 区间和查询与懒标记</h3>
+      <p class="en">Segment Tree (Lazy Propagation)</p>
+    </div>
+  </div>
+  <p class="sum">线段树 1..15 号节点 + 区间和 / 懒标记下推 PUSH + 点赋值与区间加减 + 结构不变量实时自检</p>
+  <div class="tags"><span>区间查询</span><span>懒标记</span><span>O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/segment-tree-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/segment-tree-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/43_线段树.md">配套笔记 43</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="skew heap 斜堆 可合并堆 优先队列 递归合并 merge 无条件交换 swap 均摊 amortized 势能 右脊 右重 clrs 6 19 skew heap">
+  <div class="card-head">
+    <div class="lec">CH6</div>
+    <div class="titles">
+      <h3>斜堆 · 递归合并与无条件交换</h3>
+      <p class="en">Skew Heap</p>
+    </div>
+  </div>
+  <p class="sum">小根堆 + 递归 MERGE + 回溯无条件交换左右孩子 + 右脊与势能 Φ 统计 + 小根堆实时自检</p>
+  <div class="tags"><span>可合并堆</span><span>无条件交换</span><span>均摊 O(lg n)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/skew-heap-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/skew-heap-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/44_斜堆.md">配套笔记 44</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="biconnected components 点双连通分量 边栈 estack tarjan 块 blocks low disc dfs 桥 割点 clrs 22 22-2 biconnected-components">
+  <div class="card-head">
+    <div class="lec">CH22</div>
+    <div class="titles">
+      <h3>点双连通分量 · Tarjan 边栈分块</h3>
+      <p class="en">Biconnected Components (Blocks)</p>
+    </div>
+  </div>
+  <p class="sum">DFS 低值 + 边栈 estack 弹块 + 分量着色 + 删点后连通分类独立校验</p>
+  <div class="tags"><span>DFS 边栈</span><span>点双连通块</span><span>O(V+E)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/biconnected-components-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/biconnected-components-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/45_点双连通分量.md">配套笔记 45</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="lca tarjan offline 离线lca 最近公共祖先 并查集 树 dfs ancestor union find 离线 lca 46 lca-tarjan">
+  <div class="card-head">
+    <div class="lec">CH21</div>
+    <div class="titles">
+      <h3>离线 LCA · Tarjan 并查集</h3>
+      <p class="en">Offline LCA (Tarjan)</p>
+    </div>
+  </div>
+  <p class="sum">DFS 三色 + 并查集 parent/rank + ancestor + find 路径 + 查询回答与暴力 LCA 独立校验</p>
+  <div class="tags"><span>DFS + 并查集</span><span>离线查询</span><span>O((n+q)α(n))</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/lca-tarjan-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/lca-tarjan-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/46_离线LCA.md">配套笔记 46</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="2sat 2-sat twosat 蕴含图 scc tarjan 可满足性 2-sat 蕴含图 可满足性 47 2sat-visualizer">
+  <div class="card-head">
+    <div class="lec">CH22</div>
+    <div class="titles">
+      <h3>2-SAT · 蕴含图与 SCC</h3>
+      <p class="en">2-Satisfiability (Implication Graph + SCC)</p>
+    </div>
+  </div>
+  <p class="sum">子句 → 蕴含边 + Tarjan SCC 判 x 与 ¬x 同分量 + 按分量编号赋值 + 2^n 暴力枚举独立校验</p>
+  <div class="tags"><span>蕴含图</span><span>Tarjan SCC</span><span>O(n+m)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/2sat-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/2sat-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/47_2SAT.md">配套笔记 47</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="push relabel push-relabel 预流推进 最大流 最小割 高度函数 预流 重标号 discharge 48 push-relabel-visualizer">
+  <div class="card-head">
+    <div class="lec">CH26</div>
+    <div class="titles">
+      <h3>预流推进 · Push–Relabel 最大流</h3>
+      <p class="en">Preflow-Push / Relabel-to-Front</p>
+    </div>
+  </div>
+  <p class="sum">预流 + 高度函数 PUSH/RELABEL + 表 L 重标号移表头 + 边流/残量实时表 + Edmonds–Karp 与最小割独立校验</p>
+  <div class="tags"><span>预流推进</span><span>高度函数</span><span>O(V^3)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/push-relabel-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/push-relabel-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/48_预流推进.md">配套笔记 48</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="obst optimal bst 最优二叉搜索树 区间dp 动态规划 虚键 root 期望代价 49 obst-visualizer">
+  <div class="card-head">
+    <div class="lec">L15</div>
+    <div class="titles">
+      <h3>最优二叉搜索树 · 区间 DP</h3>
+      <p class="en">Optimal Binary Search Tree</p>
+    </div>
+  </div>
+  <p class="sum">区间 DP e[i][j]/w[i][j]/root + 候选根评估 + 最优 BST 重建（含虚叶）+ 暴力枚举全部 BST 独立校验</p>
+  <div class="tags"><span>区间 DP</span><span>虚键</span><span>O(n^3)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/obst-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/obst-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/49_最优二叉搜索树.md">配套笔记 49</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="vertex cover 顶点覆盖 近似算法 极大匹配 maximal matching 2-近似 35.1 clrs 35 50 vertex-cover">
+  <div class="card-head">
+    <div class="lec">CH35</div>
+    <div class="titles">
+      <h3>顶点覆盖 · 2-近似（极大匹配）</h3>
+      <p class="en">Vertex Cover 2-Approximation</p>
+    </div>
+  </div>
+  <p class="sum">极大匹配 M + 端点覆盖 C + 逐边扫描表 + 暴力枚举 2^n 子集独立校验 + 比值紧例</p>
+  <div class="tags"><span>极大匹配</span><span>2-近似</span><span>O(V+E)</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/vertex-cover-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/vertex-cover-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/50_近似算法.md">配套笔记 50</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="set cover 集合覆盖 贪心 greedy 调和 h_n harmonic 35.3 clrs 35 50 set-cover">
+  <div class="card-head">
+    <div class="lec">CH35</div>
+    <div class="titles">
+      <h3>集合覆盖 · 贪心 H<sub>n</sub>-近似</h3>
+      <p class="en">Greedy Set Cover</p>
+    </div>
+  </div>
+  <p class="sum">贪心选本轮新增最多集合 + 宇宙元素着色 + 迭代历史 + 暴力枚举 2^m 子集独立校验</p>
+  <div class="tags"><span>贪心</span><span>H<sub>n</sub>-近似</span><span>NP-hard</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/set-cover-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/set-cover-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/50_近似算法.md">配套笔记 50</a></div>
+</article>
+<article class="card vcard" data-module="m7" data-kind="viz" data-search="tsp 旅行商 度量 近似 mst 最小生成树 抄近路 shortcut dfs 2-近似 35.2 clrs 35 50 tsp-approximation">
+  <div class="card-head">
+    <div class="lec">CH35</div>
+    <div class="titles">
+      <h3>度量 TSP · 2-近似（MST + 抄近路）</h3>
+      <p class="en">MST-Approximation for Metric TSP</p>
+    </div>
+  </div>
+  <p class="sum">Prim 求 MST + DFS 先序 + 抄近路成哈密顿回路 + Held–Karp 与暴力排列独立校验</p>
+  <div class="tags"><span>MST</span><span>三角不等式</span><span>2-近似</span></div>
+  <div class="meta"><span class="label">VIS</span><code>08_算法可视化/tsp-approximation-visualizer.html</code></div>
+  <div class="links"><a class="pill go" href="08_算法可视化/tsp-approximation-visualizer.html">打开可视化器</a><a class="pill note" href="07_算法专题笔记/50_近似算法.md">配套笔记 50</a></div>
+</article>
+  </div>
+</section>
+  <div class="empty" id="empty">没有匹配的讲次或工具，试试别的关键词。</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>资料来源</strong>：MIT OpenCourseWare, 6.046J Introduction to Algorithms (SMA 5503), Fall 2005。原始课程页：ocw.mit.edu/courses/6-046j-introduction-to-algorithms-sma-5503-fall-2005</p>
+    <p><strong>许可</strong>：CC BY-NC-SA 4.0。资料仅供个人学习，转载请注明 MIT OCW 出处并保持相同许可。本页为本地离线索引，所有链接指向本目录内的 PDF。</p>
+  </div>
+</footer>
+
+<script>
+const cards = Array.from(document.querySelectorAll('.card'));
+const sections = Array.from(document.querySelectorAll('.module'));
+const q = document.getElementById('q');
+const count = document.getElementById('count');
+const empty = document.getElementById('empty');
+let active = 'all';
+
+function apply() {
+  const kw = (q.value || '').trim().toLowerCase();
+  let shown = 0;
+  const shownCards = [];
+  cards.forEach(c => {
+    const okM = active === 'all' || c.dataset.module === active;
+    const okQ = !kw || c.dataset.search.indexOf(kw) !== -1;
+    const ok = okM && okQ;
+    c.style.display = ok ? '' : 'none';
+    if (ok) { shown++; shownCards.push(c); }
+  });
+  sections.forEach(s => {
+    const n = s.querySelectorAll('.card:not([style*="display: none"])').length;
+    s.style.display = n ? '' : 'none';
+  });
+  const lec = shownCards.filter(c => c.dataset.kind !== 'viz').length;
+  const viz = shownCards.filter(c => c.dataset.kind === 'viz').length;
+  count.textContent = (lec ? lec + ' 讲' : '') + (lec && viz ? ' · ' : '') + (viz ? viz + ' 工具' : '');
+  empty.style.display = shown ? 'none' : 'block';
+}
+
+q.addEventListener('input', apply);
+apply();   /* 首次渲染时同步计数（讲 + 工具） */
+document.getElementById('chips').addEventListener('click', e => {
+  if (!e.target.classList.contains('chip')) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  e.target.classList.add('on');
+  active = e.target.dataset.module;
+  apply();
+});
+</script>
+</body>
+</html>

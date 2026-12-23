@@ -1,0 +1,1296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旅行商问题 · Held–Karp 状压动态规划</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput.mid{width:96px}
+  .txtinput.wide{width:300px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln .cm{color:#6b82a3}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#ffd76a}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc b{color:#ffd76a}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 主画布 ---------- */
+  .vizrow{margin:14px 0 3px}
+  .vizlabel{display:block;font-size:11.5px;color:#6b82a3;margin-bottom:6px;letter-spacing:.4px}
+  .graph{
+    position:relative;width:100%;height:340px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 240px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .edges,.weights,.nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .gedge{
+    position:absolute;height:1px;background:#233350;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:left .25s,top .25s,width .25s,transform .25s,background .2s,height .2s;
+  }
+  .gedge.e-cand{background:rgba(139,163,194,.5);height:2px}
+  .gedge.e-hot{background:rgba(251,191,36,.9);height:2px;box-shadow:0 0 9px rgba(251,191,36,.55);z-index:3}
+  .gedge.e-best{background:rgba(45,212,191,.85);height:3px;box-shadow:0 0 10px rgba(45,212,191,.5);z-index:3}
+  .gedge.e-tour{background:rgba(45,212,191,.85);height:3px;box-shadow:0 0 10px rgba(45,212,191,.5);z-index:3}
+  .gweight{
+    position:absolute;z-index:2;pointer-events:none;
+    transform:translate(-50%,-50%);
+    font-family:ui-monospace,monospace;font-size:9.5px;
+    padding:0 3px;border-radius:4px;background:rgba(10,17,30,.82);
+    color:#6b82a3;white-space:nowrap;
+  }
+  .gweight.show{color:#ffe08f;background:rgba(64,39,3,.9)}
+  .gweight.tour{color:#9ff5e6;background:rgba(10,45,38,.9)}
+  .gvertex{
+    position:absolute;width:44px;height:44px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    border:2px solid #2b3d5c;
+    transition:left .3s cubic-bezier(.4,0,.2,1),top .3s cubic-bezier(.4,0,.2,1),background .2s,box-shadow .2s,border-color .2s;
+  }
+  .gvertex.start{
+    background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#7defd6;
+  }
+  .gvertex.cur{
+    box-shadow:0 0 0 3px var(--accent),0 0 20px rgba(56,189,248,.6);border-color:#7dd3fc;z-index:6;
+  }
+  .gvertex.cand{
+    box-shadow:0 0 0 3px var(--pivot),0 0 20px rgba(251,191,36,.55);border-color:#ffe08f;z-index:5;
+  }
+  .gvertex.visited{
+    box-shadow:0 0 0 2px rgba(45,212,191,.7);border-color:#7defd6;z-index:5;
+  }
+  .gvertex.tour{
+    box-shadow:0 0 0 3px var(--leftc),0 0 22px rgba(45,212,191,.7);border-color:#9ff5e6;z-index:6;
+  }
+  .glabel{
+    position:absolute;z-index:7;transform:translate(-50%,-50%);
+    font-family:ui-monospace,monospace;font-size:9px;color:#5f7799;
+    pointer-events:none;white-space:nowrap;
+  }
+
+  /* ---------- DP 表 ---------- */
+  #dpTable{overflow-x:auto;padding-bottom:2px}
+  table.dptable{border-collapse:separate;border-spacing:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  .dptable th{
+    font-weight:600;color:var(--dim);font-size:11px;padding:3px 6px;text-align:center;white-space:nowrap;
+  }
+  .dptable th.corner{color:#5f7799;text-align:left;padding-right:8px}
+  .dptable th.rowh{color:#8ea6c5;text-align:left;padding-right:8px;white-space:nowrap}
+  .dptable th.colh.cur{color:#b7ecff}
+  .dptable td{
+    min-width:40px;text-align:center;padding:4px 6px;border-radius:6px;
+    background:#101b2d;border:1px solid #1b2942;color:#cfe0f5;
+    font-variant-numeric:tabular-nums;transition:background .18s,color .18s,box-shadow .18s,border-color .18s;
+  }
+  .dptable td.empty{background:#0a111d;color:#33445e;border-color:#141f33}
+  .dptable td.filled{border-color:#1e2f4d}
+  .dptable td.ref{
+    background:#3b2c0c;border-color:var(--pivot);color:#ffe9b0;
+    box-shadow:0 0 0 2px rgba(251,191,36,.3);
+  }
+  .dptable td.cur{
+    background:#0e3a52;border-color:var(--accent);color:#eaf8ff;
+    box-shadow:0 0 0 2px rgba(56,189,248,.4);
+  }
+  .dptable td.tour{background:#123a2c;border-color:#2e7d5c;color:#c9f6e4}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  /* ---------- 面板 ---------- */
+  .panel{
+    margin-top:12px;border:1px solid #1b2942;border-radius:12px;background:#0b1524;overflow:hidden;
+  }
+  .panel-h{
+    padding:9px 12px;border-bottom:1px solid #1b2942;background:#0e1a2c;
+    font-size:12.5px;color:#b9ccea;font-weight:600;display:flex;align-items:center;gap:8px;
+  }
+  .panel-h .tagx{margin-left:auto;font-family:ui-monospace,monospace;font-size:11px;color:#8298b8;font-weight:400}
+  .plist{padding:10px 12px}
+  .pnote{
+    margin:8px 0 2px;font-size:11.5px;line-height:1.7;color:#8298b8;
+    padding:7px 9px;border-radius:8px;background:#101c2e;border:1px dashed #23344f;
+  }
+  .pnote.warn{color:#f3c98b;border-color:#5b4718;background:#1d1809}
+  .pnote.ok{color:#7ee0bd;border-color:#1c4a3c;background:#0c2019}
+  .pnote.bad{color:#ff9dab;border-color:#5d2a35;background:#180f16}
+  .pnote b{color:#ffd76a}
+
+  /* 位串 */
+  .bitrow{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
+  .bit{
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    min-width:30px;padding:3px 4px;border-radius:6px;
+    background:#0f1a2b;border:1px solid #1c2b45;
+    font-family:ui-monospace,monospace;font-size:11px;color:#5f7799;
+  }
+  .bit .bv{font-weight:700;font-size:12.5px}
+  .bit .bl{font-size:8.5px}
+  .bit.on{background:#0e2b28;border-color:#1d5f57;color:#7ef0d0}
+  .bit.on .bv{color:#c6fff4}
+  .bit.cur{background:#3b2c0c;border-color:var(--pivot);color:#ffe08f}
+  .bit.cur .bv{color:#fff3d0}
+  .bit.start{border-color:#1d5f57}
+  .bitstr{
+    font-family:ui-monospace,monospace;font-size:18px;letter-spacing:3px;
+    color:#6b82a3;background:#0a1220;border:1px solid #182741;border-radius:8px;
+    padding:6px 12px;display:inline-block;margin:4px 0;
+  }
+  .bitstr b{color:#7ef0d0}
+  .bitstr s{color:#fbbf24;text-decoration:none}
+
+  .cmp2{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+  .cmpcol{border:1px solid #18273f;border-radius:9px;padding:9px 10px;background:#0d1929}
+  .cmpcol h4{margin:0 0 6px;font-size:12.5px;color:#b9ccea;font-weight:700}
+  .cmpcol p{margin:0 0 6px;font-size:11.5px;line-height:1.75;color:#8298b8}
+  .cmpcol .big{font-family:ui-monospace,monospace;font-size:17px;font-weight:700;color:#eaf3ff;line-height:1.3}
+  .cmpcol .lbl2{font-size:11px;color:#8298b8}
+  .cmpcol.hk{border-color:#1c4a3c;background:#0c2019}
+  .cmpcol.bf{border-color:#5d2a35;background:#180f16}
+  .tbl{width:100%;border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11.5px}
+  .tbl th,.tbl td{padding:3px 6px;border-bottom:1px solid #18273f;text-align:right}
+  .tbl th{color:#8298b8;font-weight:600}
+  .tbl td:first-child,.tbl th:first-child{text-align:left;color:#a9c0dd}
+  .tbl .win{color:#7ef0d0;font-weight:700}
+  .tbl .lose{color:#ff9dab}
+
+  .tourlist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:4px}
+  .tnode2{
+    font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 9px;border-radius:7px;
+    background:#123a2c;border:1px solid #2e7d5c;color:#c9f6e4;
+  }
+  .tnode2.s{background:#0e2b28;border-color:#1d5f57;color:#7ef0d0}
+  .tarrow{color:#43587a;font-size:12px}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .graph{height:280px}
+  }
+
+  /* --- 目录导航（迁移到 08_算法可视化 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>旅行商问题 · <em>Held–Karp 状压动态规划</em></h1>
+    <p class="sub">《算法导论》第 3 版 §35.3 NP 完备与旅行商问题 · §16.3 · MIT 6.046J 讲义 <b>L15 Dynamic Programming</b> 经典例子<br>
+      <b>配套笔记</b>：<a class="notelink" href="../07_算法专题笔记/18_经典动态规划模型.md"><code>07_算法专题笔记/18_经典动态规划模型.md</code></a>（CLRS 第 3 版 §35.3 · 讲义 L15）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">顶点数 n</span>
+    <select id="sizeSel">
+      <option value="5">5</option>
+      <option value="6" selected>6</option>
+      <option value="7">7</option>
+      <option value="8">8</option>
+    </select>
+    <span class="lbl">随机种子</span>
+    <input class="txtinput mid" id="seedInput" value="20240612">
+    <button class="btn" id="btnRand">随机生成</button>
+    <button class="btn primary" id="btnApply">应用</button>
+    <span class="lbl">自定义距离矩阵（每行 n 个数字，空格分隔）</span>
+    <input class="txtinput wide" id="matrixInput" placeholder="0 20 42 35 12&#10;20 0 18 30 26&#10;…">
+    <button class="btn" id="btnMatrix">使用矩阵</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="hk">
+        <div class="fn">HELD-KARP(G, c)</div>
+        <div class="ln" data-line="hk1"><span class="no">1</span><span>  <span class="cm">// S = V \ {s}，s = 起点</span></span></div>
+        <div class="ln" data-line="hk2"><span class="no">2</span><span>  let S be a set of vertices</span></div>
+        <div class="ln" data-line="hk3"><span class="no">3</span><span>  for each v ∈ S</span></div>
+        <div class="ln" data-line="hk4"><span class="no">4</span><span>    D[v][0] = c(s, v)</span></div>
+        <div class="ln" data-line="hk5"><span class="no">5</span><span>  for k = 1 to |S| − 1</span></div>
+        <div class="ln" data-line="hk6"><span class="no">6</span><span>    for each v ∈ S</span></div>
+        <div class="ln" data-line="hk7"><span class="no">7</span><span>      D[v][k] = ∞</span></div>
+        <div class="ln" data-line="hk8"><span class="no">8</span><span>      for each u ∈ S − {v}</span></div>
+        <div class="ln" data-line="hk9"><span class="no">9</span><span>        D[v][k] = min(D[v][k], D[u][k−1] + c(u, v))</span></div>
+        <div class="ln" data-line="hk10"><span class="no">10</span><span>  return min over v ≠ s of D[v][|S|−1] + c(v, s)</span></div>
+      </div>
+      <div class="code-note">
+        <b>状态语义</b>：D[v][k] = 从起点 s 出发，<b>恰好访问过 k 个顶点</b>（不含起点 s、<b>含终点 v</b>）且最后停在 v 的最小代价。<br>
+        <b>下标偏移</b>：D[v][0] = c(s, v) 那一格其实已经访问了 <b>1 个</b>顶点（就是 v），<br>
+        所以「已访问顶点数 = k + 1」，k 只是一个计数器。<br>
+        D[v][|S|−1] = 访问完 S 的全部 |S| = n−1 个顶点并停在 v 的最小代价。<br>
+        <b>为什么必须带上「集合」</b>：只记 (v, k) 是不够的 —— 递推会把同一个顶点走两遍，<br>
+        得到一条比哈密顿回路更短的「闭合走法」。所以真正的状态是 <b>D[A][v]</b>，<br>
+        A 是已访问顶点集合（含 s），k = |A| − 2；代码里的 <b>S − {v}</b> 指的是<b>当前集合</b> A 去掉 v。<br>
+        这就是<b>状态压缩</b>：把 A 压成一个二进制整数（见下方面板的位串）。<br>
+        <b>复杂度</b>：状态数 O(n·2ⁿ)，每个状态枚举 O(n) 个前驱 ⇒ <b>O(n²2ⁿ)</b>。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <!-- 主画布 -->
+      <div class="vizrow">
+        <span class="vizlabel">主画布：顶点固定在圆周上，淡线是完整图；当前 DP 转移用的高亮边染黄，胜出的前驱染青，最优回路最后整条点亮</span>
+        <div class="graph" id="graph">
+          <div class="edges" id="edges"></div>
+          <div class="weights" id="weights"></div>
+          <div class="nodes" id="nodes"></div>
+        </div>
+      </div>
+
+      <!-- DP 表 -->
+      <div class="vizrow">
+        <span class="vizlabel">DP 表 D[v][k]（行 = 终点 v，列 = k = 0..|S|−1）：热力着色，当前格高亮，它引用的前一列格子用琥珀色标出</span>
+        <div id="dpTable"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前转移边 / 被引用的格子</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>胜出的前驱 / 最优回路</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前顶点 / 当前格</span>
+        <span class="lg"><i class="dot" style="background:#233350"></i>完整图的普通边</span>
+      </div>
+
+      <!-- 状态压缩位串 -->
+      <div class="panel">
+        <div class="panel-h">状态压缩的直观解释 <span class="tagx" id="bitTag">—</span></div>
+        <div class="plist" id="bitPanel"></div>
+      </div>
+
+      <!-- 子问题图示 -->
+      <div class="panel">
+        <div class="panel-h">子问题图示 · 从哪些前驱 u 转移过来 <span class="tagx" id="predTag">—</span></div>
+        <div class="plist" id="predPanel"></div>
+      </div>
+
+      <!-- 最优回路 -->
+      <div class="panel">
+        <div class="panel-h">最优回路 <span class="tagx" id="tourTag">—</span></div>
+        <div class="plist" id="tourPanel"></div>
+      </div>
+
+      <!-- 复杂度对照 -->
+      <div class="panel">
+        <div class="panel-h">复杂度对照：Held–Karp vs 暴力枚举</div>
+        <div class="plist">
+          <div class="cmp2">
+            <div class="cmpcol hk">
+              <h4>Held–Karp（状压 DP）</h4>
+              <div class="big">O(n² · 2ⁿ)</div>
+              <div class="lbl2">状态数 O(n·2ⁿ)，每个状态枚举 O(n) 个前驱</div>
+              <p style="margin-top:8px">n = 8 时约 <b>1.6 万</b> 次转移，n = 12 时约 <b>59 万</b> 次，n = 16 时约 <b>1678 万</b> 次。</p>
+            </div>
+            <div class="cmpcol bf">
+              <h4>暴力枚举所有排列</h4>
+              <div class="big">O(n!)</div>
+              <div class="lbl2">枚举 (n−1)! 个排列，每个 O(n) 求和</div>
+              <p style="margin-top:8px">n = 8 时约 <b>5040</b> 个排列，n = 12 时约 <b>3992 万</b> 个，n = 16 时约 <b>1.3 万亿</b> 个。</p>
+            </div>
+          </div>
+          <div id="cmpTable"></div>
+          <div class="pnote" id="cmpNote"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的不可变快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+/* ===== 生成步骤时使用的可变状态 ===== */
+var C = [];              /* 距离矩阵 n×n */
+var N = 0;               /* 顶点数 */
+var S0 = 0;              /* 起点（顶点 0） */
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    n: o.n || 0,
+    table: (o.table || []).map(function (row) { return row.slice(); }),
+    cur: o.cur ? { v: o.cur.v, k: o.cur.k } : null,
+    refCells: (o.refCells || []).slice(),
+    cands: (o.cands || []).slice(),
+    bestU: (o.bestU === undefined) ? null : o.bestU,
+    hotEdge: o.hotEdge ? { u: o.hotEdge.u, v: o.hotEdge.v } : null,
+    candEdges: (o.candEdges || []).slice(),
+    mask: (o.mask === undefined) ? null : o.mask,
+    bitstr: o.bitstr || '',
+    tour: (o.tour || []).slice(),
+    tourEdges: (o.tourEdges || []).slice(),
+    tourCost: (o.tourCost === undefined) ? null : o.tourCost,
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'call',
+    phase: o.phase || 'fill'
+  });
+}
+
+/* ============================================================
+ *  Held–Karp 主算法（带插桩）
+ *  内部状态：dp[mask][v]，mask 是已访问顶点集合（含起点 s = 0），
+ *  dp[mask][v] = 从 s 出发、恰好访问 mask 里的这些顶点、最后停在 v 的最小代价。
+ *  表里显示的是 D[v][k] = min{ dp[A][v] : |A| = k+2 }。
+ * ============================================================ */
+
+/* 位串：第 i 位对应顶点 i（1 = 已访问），从高位到低位显示 */
+function maskToStr(mask, n) {
+  var s = '';
+  var i;
+  for (i = n - 1; i >= 0; i--) {
+    s += (mask & (1 << i)) ? '1' : '0';
+  }
+  return s;
+}
+
+function popcount(x) {
+  var c = 0;
+  var i;
+  for (i = 0; i < 31; i++) {
+    if (x & (1 << i)) { c++; }
+  }
+  return c;
+}
+
+function buildSteps(matrix) {
+  steps = [];
+  C = matrix;
+  N = matrix.length;
+  S0 = 0;
+
+  var m = N - 1;                        /* |S| = n − 1 个非起点顶点 */
+  var INF = 1e15;
+  var ALL = (1 << N) - 1;
+
+  /* 枚举所有包含起点 s（bit 0）的集合，按 |A| 从小到大排序 */
+  var masks = [];
+  var sub;
+  for (sub = 0; sub < (1 << (N - 1)); sub++) { masks.push(1 | (sub << 1)); }
+  masks.sort(function (a, b) { return popcount(a) - popcount(b) || a - b; });
+
+  /* dp[mask] 是一个长度 N 的数组；parent[mask] 同样长度 */
+  var dp = {};
+  var parent = {};
+
+  /* 显示用的表：T[v][k]，k = 0..m-1；T[v][k] = min{ dp[A][v] : |A| = k+2 } */
+  var T = [];
+  var v, k;
+  for (v = 0; v < N; v++) {
+    T.push([]);
+    for (k = 0; k < m; k++) { T[v].push(null); }
+  }
+
+  snap({
+    n: N, table: T.map(function (row) { return row.slice(); }),
+    line: null, tag: 'init', phase: 'init',
+    desc: '顶点数 n = <b>' + N + '</b>，起点 s = 顶点 <b>0</b>，S = 其余 <b>' + m + '</b> 个顶点。' +
+      '目标：从 0 出发，<b>每个顶点恰好访问一次</b>，最后回到 0，求最短回路。'
+  });
+
+  var mi2;
+  for (mi2 = 0; mi2 < masks.length; mi2++) {
+    var mask = masks[mi2];
+    var size = popcount(mask);
+    if (size < 2) { continue; }
+    var kk = size - 2;                    /* 表里的列号 k */
+
+    /* 取出集合里的非起点顶点 */
+    var vs = [];
+    var vi;
+    for (vi = 1; vi < N; vi++) { if (mask & (1 << vi)) { vs.push(vi); } }
+
+    var vi2;
+    for (vi2 = 0; vi2 < vs.length; vi2++) {
+      var vv = vs[vi2];
+      var prevMask = mask ^ (1 << vv);
+
+      dp[mask] = dp[mask] || [];
+      parent[mask] = parent[mask] || [];
+
+      if (size === 2) {
+        /* 基例：D[v][0] = c(s, v) */
+        dp[mask][vv] = C[S0][vv];
+        parent[mask][vv] = S0;
+        if (T[vv][kk] === null || dp[mask][vv] < T[vv][kk]) { T[vv][kk] = dp[mask][vv]; }
+        snap({
+          n: N, table: T.map(function (row) { return row.slice(); }),
+          cur: { v: vv, k: kk }, mask: mask,
+          bitstr: maskToStr(mask, N),
+          line: 'hk4', tag: 'place', phase: 'fill',
+          desc: '基例 <b>D[' + vv + '][0] = c(s, ' + vv + ') = ' + C[S0][vv] + '</b>：' +
+            '从起点 0 直接走到顶点 ' + vv + '，此时已访问集合 = <b>{0, ' + vv + '}</b>，只访问了 1 个顶点。'
+        });
+        continue;
+      }
+
+      /* 枚举前驱 u ∈ 集合 − {v} − {s} */
+      dp[mask][vv] = INF;
+      var us = [];
+      var ui;
+      for (ui = 0; ui < vs.length; ui++) {
+        if (vs[ui] === vv) { continue; }
+        us.push(vs[ui]);
+      }
+
+      snap({
+        n: N, table: T.map(function (row) { return row.slice(); }),
+        cur: { v: vv, k: kk }, mask: mask,
+        bitstr: maskToStr(mask, N),
+        line: 'hk7', tag: 'init', phase: 'fill',
+        desc: '先令 <b>D[' + vv + '][' + kk + '] = ∞</b>。当前已访问集合 A = <b>{' +
+          maskToStr(mask, N).replace(/0/g, ' ').replace(/1/g, ',') + '}</b>（用位串表示），' +
+          '终点 v = <b>' + vv + '</b>，要枚举前驱 u ∈ A − {' + vv + '}。'
+      });
+
+      var cands = [];
+      var bestU = null;
+      var bestVal = INF;
+      var uu;
+      for (uu = 0; uu < us.length; uu++) {
+        var u = us[uu];
+        var prevRow = dp[prevMask];
+        var prev = prevRow ? prevRow[u] : null;
+        if (prev === null || prev === undefined || prev >= INF) { continue; }
+        var cand = prev + C[u][vv];
+        cands.push({ u: u, val: cand });
+        var improved = (cand < bestVal);
+        if (improved) { bestVal = cand; bestU = u; }
+        snap({
+          n: N, table: T.map(function (row) { return row.slice(); }),
+          cur: { v: vv, k: kk }, mask: mask,
+          refCells: [{ v: u, k: kk - 1 }],
+          candEdges: cands.map(function (c2) { return { u: c2.u, v: vv }; }),
+          hotEdge: { u: u, v: vv },
+          bestU: improved ? u : bestU,
+          line: 'hk9', tag: 'compare', phase: 'fill',
+          desc: '尝试从 <b>u = ' + u + '</b> 转移过来：' +
+            'D[A\\{' + vv + '}][u] + c(' + u + ', ' + vv + ') = ' + prev + ' + ' + C[u][vv] +
+            ' = <b>' + cand + '</b>' +
+            (improved ? ' ⇒ <b>新的最优</b>（前驱换成 ' + u + '）'
+                      : ' ⇒ 不如当前最优 ' + bestVal + '（前驱仍是 ' + bestU + '）')
+        });
+      }
+
+      dp[mask][vv] = bestVal;
+      parent[mask][vv] = bestU;
+      if (T[vv][kk] === null || bestVal < T[vv][kk]) { T[vv][kk] = bestVal; }
+
+      snap({
+        n: N, table: T.map(function (row) { return row.slice(); }),
+        cur: { v: vv, k: kk }, mask: mask,
+        bitstr: maskToStr(mask, N),
+        refCells: bestU !== null ? [{ v: bestU, k: kk - 1 }] : [],
+        hotEdge: bestU !== null ? { u: bestU, v: vv } : null,
+        candEdges: cands.map(function (c2) { return { u: c2.u, v: vv }; }),
+        bestU: bestU,
+        line: 'hk9', tag: 'place', phase: 'fill',
+        desc: '写回 <b>D[' + vv + '][' + kk + '] = ' + bestVal + '</b>，最优前驱 u = <b>' +
+          (bestU === null ? '（无）' : bestU) + '</b>。' +
+          (bestU === null ? '这个状态不可达。' : '对应位串见下方「状态压缩」面板。')
+      });
+    }
+  }
+
+  /* 收尾：从每个终点回到起点 */
+  snap({
+    n: N, table: T.map(function (row) { return row.slice(); }),
+    line: 'hk10', tag: 'return', phase: 'close',
+    desc: '所有状态算完。最后枚举终点 v，比较 <b>D[v][|S|−1] + c(v, s)</b>，取最小者就是最优回路长度。'
+  });
+
+  var bestV = -1;
+  var bestCost = INF;
+  var vv2;
+  for (vv2 = 1; vv2 < N; vv2++) {
+    var row = dp[ALL];
+    var base = row ? row[vv2] : null;
+    if (base === null || base === undefined || base >= INF) { continue; }
+    var total = base + C[vv2][S0];
+    if (total < bestCost) { bestCost = total; bestV = vv2; }
+    snap({
+      n: N, table: T.map(function (row2) { return row2.slice(); }),
+      cur: { v: vv2, k: m - 1 }, mask: ALL,
+      bitstr: maskToStr(ALL, N),
+      hotEdge: { u: vv2, v: S0 },
+      line: 'hk10', tag: 'compare', phase: 'close',
+      desc: '从终点 <b>' + vv2 + '</b> 回到起点 0：c(' + vv2 + ', s) = ' + C[vv2][S0] +
+        '，总长 = D[' + vv2 + '][' + (m - 1) + '] + ' + C[vv2][S0] + ' = ' + base + ' + ' +
+        C[vv2][S0] + ' = <b>' + total + '</b>' + (total === bestCost ? ' ⇒ <b>目前最优</b>' : '')
+    });
+  }
+
+  /* 回溯最优回路：沿 parent 从 (ALL, bestV) 一路退回到起点 */
+  var seq = [];
+  var msk = ALL;
+  var cv = bestV;
+  var guard = 0;
+  while (guard++ < 100) {
+    seq.unshift(cv);
+    var pm = msk ^ (1 << cv);
+    if (pm === 1) { break; }                     /* 只剩起点 ⇒ cv 是第一个访问的非起点顶点 */
+    var pRow = parent[msk];
+    var pu = pRow ? pRow[cv] : null;
+    if (pu === null || pu === undefined) { break; }
+    msk = pm;
+    cv = pu;
+  }
+  seq.unshift(S0);
+
+  var tour = seq.slice();
+  var tourEdges = [];
+  var ti;
+  for (ti = 0; ti < tour.length - 1; ti++) {
+    tourEdges.push({ u: tour[ti], v: tour[ti + 1] });
+  }
+  tourEdges.push({ u: tour[tour.length - 1], v: S0 });
+
+  /* 回溯过程逐条点亮回路边 */
+  var litEdges = [];
+  var li;
+  for (li = 0; li < tourEdges.length; li++) {
+    litEdges.push(tourEdges[li]);
+    snap({
+      n: N, table: T.map(function (row) { return row.slice(); }),
+      line: 'hk10', tag: 'place', phase: 'back',
+      tour: tour.slice(),
+      tourEdges: litEdges.slice(),
+      tourCost: bestCost,
+      mask: ALL,
+      bitstr: maskToStr(ALL, N),
+      desc: '回溯回路：第 <b>' + (li + 1) + '</b> 条边是 <b>' + tourEdges[li].u + ' → ' +
+        tourEdges[li].v + '</b>（代价 ' + C[tourEdges[li].u][tourEdges[li].v] + '），已在主画布上点亮。'
+    });
+  }
+
+  snap({
+    n: N, table: T.map(function (row) { return row.slice(); }),
+    line: 'hk10', tag: 'finish', phase: 'done',
+    tour: tour.slice(), tourEdges: tourEdges.slice(), tourCost: bestCost,
+    mask: ALL, bitstr: maskToStr(ALL, N),
+    desc: '最优回路长度 = <b>' + bestCost + '</b>，回路顶点顺序：<b>' +
+      tour.join(' → ') + ' → ' + S0 + '</b>。主画布上回路的边已全部点亮成青色粗线。'
+  });
+
+  return { tour: tour, tourCost: bestCost, T: T };
+}
+
+/* ============================================================
+ *  视图层
+ * ============================================================ */
+var GRAPH_W = 600, GRAPH_H = 340;
+
+function vertexPos(i) {
+  var ang = (-90 + (360 / N) * i) * Math.PI / 180;
+  return {
+    x: (GRAPH_W / 2) + (GRAPH_W * 0.37) * Math.cos(ang),
+    y: (GRAPH_H / 2) + (GRAPH_H * 0.40) * Math.sin(ang)
+  };
+}
+
+function renderGraph(st) {
+  var edgesBox = $('edges');
+  var weightsBox = $('weights');
+  var nodesBox = $('nodes');
+  edgesBox.innerHTML = '';
+  weightsBox.innerHTML = '';
+  nodesBox.innerHTML = '';
+
+  if (!N) { return; }
+
+  var i, j;
+  var pos = [];
+  for (i = 0; i < N; i++) { pos.push(vertexPos(i)); }
+
+  var tourKeys = {};
+  for (i = 0; i < st.tourEdges.length; i++) {
+    tourKeys[st.tourEdges[i].u + '-' + st.tourEdges[i].v] = true;
+  }
+  var hotKey = st.hotEdge ? (st.hotEdge.u + '-' + st.hotEdge.v) : null;
+  var candKeys = {};
+  for (i = 0; i < st.candEdges.length; i++) {
+    candKeys[st.candEdges[i].u + '-' + st.candEdges[i].v] = true;
+  }
+
+  /* 边 */
+  for (i = 0; i < N; i++) {
+    for (j = i + 1; j < N; j++) {
+      var key = i + '-' + j;
+      var key2 = j + '-' + i;
+      var p1 = pos[i], p2 = pos[j];
+      var dx = p2.x - p1.x, dy = p2.y - p1.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      var e = document.createElement('div');
+      var cls = 'gedge';
+      var showW = false;
+      var wCls = '';
+      if (tourKeys[key] || tourKeys[key2]) {
+        cls += ' e-tour';
+        showW = true;
+        wCls = ' tour';
+      } else if (hotKey && (hotKey === key || hotKey === key2)) {
+        cls += ' e-hot';
+        showW = true;
+        wCls = ' show';
+      } else if (candKeys[key] || candKeys[key2]) {
+        cls += ' e-cand';
+        showW = true;
+      }
+      e.className = cls;
+      e.style.left = p1.x + 'px';
+      e.style.top = p1.y + 'px';
+      e.style.width = len + 'px';
+      e.style.transform = 'rotate(' + ang.toFixed(2) + 'deg)';
+      edgesBox.appendChild(e);
+
+      if (showW) {
+        var wl = document.createElement('div');
+        wl.className = 'gweight' + (wCls ? ' ' + wCls : '');
+        wl.textContent = String(C[i][j]);
+        wl.style.left = ((p1.x + p2.x) / 2) + 'px';
+        wl.style.top = ((p1.y + p2.y) / 2) + 'px';
+        weightsBox.appendChild(wl);
+      }
+    }
+  }
+
+  /* 顶点 */
+  for (i = 0; i < N; i++) {
+    var el = document.createElement('div');
+    el.className = 'gvertex';
+    if (i === S0) { el.className += ' start'; }
+    if (st.mask !== null && st.mask !== undefined && (st.mask & (1 << i))) { el.className += ' visited'; }
+    if (st.cur && st.cur.v === i) { el.className += ' cur'; }
+    if (st.bestU !== null && st.bestU !== undefined && st.bestU === i && st.cur) { el.className += ' cand'; }
+    if (st.tour && st.tour.indexOf(i) >= 0 && st.phase === 'done') { el.className += ' tour'; }
+    el.textContent = String(i);
+    el.style.left = pos[i].x + 'px';
+    el.style.top = pos[i].y + 'px';
+    el.title = '顶点 ' + i;
+    nodesBox.appendChild(el);
+
+    var lb = document.createElement('div');
+    lb.className = 'glabel';
+    lb.textContent = (i === S0) ? 's' : '';
+    lb.style.left = pos[i].x + 'px';
+    lb.style.top = (pos[i].y + 30) + 'px';
+    nodesBox.appendChild(lb);
+  }
+}
+
+/* ---------- DP 表 ---------- */
+var dpThead = null, dpTbody = null;
+
+function ensureTable() {
+  var host = $('dpTable');
+  if (dpThead && dpTbody) { return; }
+  var table = document.createElement('table');
+  table.className = 'dptable';
+  dpThead = document.createElement('thead');
+  dpTbody = document.createElement('tbody');
+  table.appendChild(dpThead);
+  table.appendChild(dpTbody);
+  host.appendChild(table);
+}
+
+/* 热力配色：值越小越冷（青），越大越暖（红） */
+function heatColor(val, lo, hi) {
+  if (val === null || val === undefined) { return null; }
+  var t = (hi > lo) ? (val - lo) / (hi - lo) : 0;
+  if (t < 0) { t = 0; }
+  if (t > 1) { t = 1; }
+  var c1 = [0x0e, 0x2b, 0x28];
+  var c2 = [0x2a, 0x11, 0x19];
+  var c = [];
+  var i;
+  for (i = 0; i < 3; i++) { c.push(Math.round(c1[i] + (c2[i] - c1[i]) * t)); }
+  return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+}
+
+function renderTable(st) {
+  ensureTable();
+  dpThead.innerHTML = '';
+  dpTbody.innerHTML = '';
+
+  var m = N - 1;
+  var headRow = document.createElement('tr');
+  var corner = document.createElement('th');
+  corner.className = 'corner';
+  corner.textContent = 'v \\ k';
+  headRow.appendChild(corner);
+  var k;
+  for (k = 0; k < m; k++) {
+    var th = document.createElement('th');
+    th.className = 'colh';
+    th.textContent = String(k);
+    if (st.cur && st.cur.k === k) { th.className += ' cur'; }
+    headRow.appendChild(th);
+  }
+  dpThead.appendChild(headRow);
+
+  /* 求出所有有限值的最小/最大，用于热力归一化 */
+  var lo = Infinity, hi = -Infinity;
+  var v;
+  for (v = 1; v < N; v++) {
+    for (k = 0; k < m; k++) {
+      var val = st.table[v] ? st.table[v][k] : null;
+      if (val !== null && val !== undefined) {
+        if (val < lo) { lo = val; }
+        if (val > hi) { hi = val; }
+      }
+    }
+  }
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+
+  for (v = 1; v < N; v++) {
+    var tr = document.createElement('tr');
+    var rh = document.createElement('th');
+    rh.className = 'rowh';
+    rh.textContent = 'D[' + v + '][]';
+    tr.appendChild(rh);
+    for (k = 0; k < m; k++) {
+      var td = document.createElement('td');
+      var value = st.table[v] ? st.table[v][k] : null;
+      var cls = 'dpc';
+      if (value === null || value === undefined) {
+        cls += ' empty';
+        td.textContent = '·';
+      } else {
+        cls += ' filled';
+        td.textContent = String(value);
+        td.style.background = heatColor(value, lo, hi);
+      }
+      var i;
+      for (i = 0; i < st.refCells.length; i++) {
+        if (st.refCells[i].v === v && st.refCells[i].k === k) { cls += ' ref'; }
+      }
+      if (st.cur && st.cur.v === v && st.cur.k === k) { cls += ' cur'; }
+      td.className = cls;
+      tr.appendChild(td);
+    }
+    dpTbody.appendChild(tr);
+  }
+}
+
+/* ---------- 伪代码高亮（line 可为字符串或数组） ---------- */
+function renderCode(st) {
+  var ids = {};
+  var line = st.line;
+  if (typeof line === 'string') {
+    ids[line] = true;
+  } else if (line && typeof line.length === 'number') {
+    for (var i = 0; i < line.length; i++) { ids[line[i]] = true; }
+  }
+  var lines = document.querySelectorAll('.ln');
+  for (var j = 0; j < lines.length; j++) {
+    var lid = lines[j].getAttribute('data-line');
+    lines[j].classList.toggle('active', !!ids[lid]);
+  }
+  var blks = document.querySelectorAll('.blk');
+  var any = Object.keys(ids).length > 0;
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', any && !has);
+  }
+}
+
+/* ---------- 状态条 ---------- */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', 'n', st.n));
+  chips.push(pill('', '|S|', st.n - 1));
+  if (st.cur) {
+    chips.push(pill('', 'v', st.cur.v));
+    chips.push(pill('ci', 'k', st.cur.k));
+    chips.push(pill('cx', '已访问顶点数', st.cur.k + 1));
+  }
+  if (st.bitstr) { chips.push(pill('ci', '集合位串', st.bitstr)); }
+  if (st.tourCost !== null && st.tourCost !== undefined) {
+    chips.push(pill('ci', '最优回路长度', st.tourCost));
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ---------- 状态压缩位串面板 ---------- */
+function renderBits(st) {
+  var html = '';
+  if (st.bitstr) {
+    html += '<div class="pnote">当前状态的<b>已访问集合</b>用二进制位串表示（bit i 对应顶点 i，1 = 已访问）：<br>' +
+      '<span class="bitstr">' + st.bitstr.split('').map(function (c) {
+        return (c === '1') ? '<b>' + c + '</b>' : '<s>' + c + '</s>';
+      }).join('') + '</span></div>';
+  }
+
+  var row = '<div class="bitrow">';
+  var i;
+  for (i = N - 1; i >= 0; i--) {
+    var on = st.bitstr && st.bitstr.charAt(N - 1 - i) === '1';
+    var cls = 'bit';
+    if (on) { cls += ' on'; }
+    if (i === S0) { cls += ' start'; }
+    if (st.cur && st.cur.v === i) { cls += ' cur'; }
+    row += '<span class="' + cls + '"><span class="bv">' + (on ? '1' : '0') + '</span>' +
+      '<span class="bl">v' + i + (i === S0 ? '(s)' : '') + '</span></span>';
+  }
+  row += '</div>';
+  html += row;
+
+  html += '<div class="pnote">' +
+    '一个子问题真正要记住的是「<b>访问过哪些顶点</b>」，那是一个 <b>' + (N - 1) + ' 位</b>的集合，' +
+    '共 <b>2^' + (N - 1) + ' = ' + Math.pow(2, N - 1) + '</b> 种可能。' +
+    '位串里每个 1 代表这个顶点已经走过 ⇒ 「状态压缩」就是这么回事：' +
+    '把集合塞进一个整数，用位运算判断成员、增删元素。<br>' +
+    '如果只记 (v, k) 而不记集合，递推会把同一个顶点走两遍，算出比哈密顿回路更短的「闭合走法」；' +
+    '所以真正的状态是 <b>D[A][v]</b>，A 用位串压缩 ⇒ 状态数 O(n·2ⁿ)，' +
+    '每个状态再枚举 O(n) 个前驱 ⇒ 总共 <b>O(n²2ⁿ)</b>。' +
+    '</div>';
+
+  $('bitPanel').innerHTML = html;
+  $('bitTag').textContent = st.bitstr ? '集合 = ' + st.bitstr : '—';
+}
+
+/* ---------- 子问题图示面板 ---------- */
+function renderPred(st) {
+  if (!st.cur || !st.cands || !st.cands.length) {
+    $('predTag').textContent = '—';
+    $('predPanel').innerHTML = '<div class="pnote">还没有进入状态转移阶段。' +
+      '每一层里，对每个终点 v 都要枚举所有前驱 u ∈ A − {v}（A = 当前已访问集合），' +
+      '取 D[A\\{v}][u] + c(u, v) 的最小值。</div>';
+    return;
+  }
+  var v = st.cur.v;
+  var k = st.cur.k;
+  var html = '<div class="pnote">当前状态 <b>D[' + v + '][' + k + ']</b> 的候选前驱（全部在已访问集合 A 内）：</div>';
+  html += '<div class="bitrow">';
+  var i;
+  for (i = 0; i < st.cands.length; i++) {
+    var c = st.cands[i];
+    var cls = 'bit';
+    if (c.u === st.bestU) { cls += ' on'; }
+    html += '<span class="' + cls + '"><span class="bv">u=' + c.u + '</span>' +
+      '<span class="bl">' + c.val + '</span></span>';
+  }
+  html += '</div>';
+  html += '<div class="pnote' + (st.bestU !== null ? ' ok' : ' warn') + '">' +
+    '比较完所有前驱后，胜出的是 <b>u = ' + (st.bestU === null ? '（无）' : st.bestU) + '</b>' +
+    (st.bestU !== null ? '（D[A\\{' + v + '}][u] + c(u, ' + v + ')，在主画布上这条边染成<b>黄色</b>）' : '') +
+    '。主画布上，当前顶点 v 用<b>蓝色</b>圈出，候选前驱用<b>黄色</b>圈出，' +
+    '已经访问过的顶点带一圈<b>青色</b>描边。</div>';
+  $('predTag').textContent = 'D[' + v + '][' + k + '] 的前驱';
+  $('predPanel').innerHTML = html;
+}
+
+/* ---------- 最优回路面板 ---------- */
+function renderTour(st) {
+  if (!st.tour || !st.tour.length) {
+    $('tourTag').textContent = '—';
+    $('tourPanel').innerHTML = '<div class="pnote">还没有算出最优回路。</div>';
+    return;
+  }
+  var html = '<div class="tourlist">';
+  var i;
+  for (i = 0; i < st.tour.length; i++) {
+    if (i > 0) { html += '<span class="tarrow">→</span>'; }
+    html += '<span class="tnode2' + (st.tour[i] === S0 ? ' s' : '') + '">v' + st.tour[i] + '</span>';
+  }
+  html += '<span class="tarrow">→</span><span class="tnode2 s">v' + S0 + '（起点）</span>';
+  html += '</div>';
+  html += '<div class="pnote ok">回路总长度 = <b>' + st.tourCost + '</b>，恰好访问每个顶点一次。' +
+    '主画布上回路的边已经依次点亮成<b>青色粗线</b>。</div>';
+  $('tourPanel').innerHTML = html;
+  $('tourTag').textContent = '长度 ' + st.tourCost;
+}
+
+/* ---------- 复杂度对照 ---------- */
+function renderComplexity(st) {
+  var rows = [8, 12, 16];
+  var html = '<table class="tbl" style="margin-top:10px"><tr>' +
+    '<th>n</th><th>Held–Karp：n²·2ⁿ</th><th>暴力：(n−1)!</th><th>倍数</th></tr>';
+  var i;
+  for (i = 0; i < rows.length; i++) {
+    var n = rows[i];
+    var hk = Math.pow(2, n) * n * n;
+    var bf = 1;
+    var f;
+    for (f = 2; f <= n - 1; f++) { bf *= f; }
+    var ratio = bf / hk;
+    html += '<tr><td>' + n + '</td>' +
+      '<td>' + hk.toLocaleString('en-US') + '</td>' +
+      '<td class="' + (bf > hk ? 'lose' : 'win') + '">' + bf.toLocaleString('en-US') + '</td>' +
+      '<td class="' + (bf > hk ? 'lose' : 'win') + '">' + (ratio >= 1000
+        ? Math.round(ratio / 1000) + ',000×'
+        : (ratio >= 100 ? Math.round(ratio) + '×' : ratio.toFixed(1) + '×')) + '</td></tr>';
+  }
+  html += '</table>';
+  $('cmpTable').innerHTML = html;
+
+  $('cmpNote').innerHTML = '两个都是<b>指数级</b>，但底数不同：Held–Karp 的底数是 <b>2</b>（状态的指数），' +
+    '暴力枚举的底数是 <b>n</b>（排列数的阶乘）。所以 n 一大，差距就是<b>天壤之别</b>：' +
+    'n = 16 时暴力要算 <b>1.3 万亿</b> 条路径，Held–Karp 只要 <b>1678 万</b> 次转移。<br>' +
+    '注意：Held–Karp 是<b>精确算法</b>，O(n²2ⁿ)；TSP 之所以是 NP 完备，是因为还不知道有没有<b>多项式</b>算法 —— ' +
+    '本页展示的正是 CLRS §35.3 里那个「多项式时间的子集 DP」如何绕开 n! 的组合爆炸。';
+}
+
+/* ---------- 主渲染 ---------- */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderTable(st);
+  renderCode(st);
+  renderStatus(st);
+  renderBits(st);
+  renderPred(st);
+  renderTour(st);
+  renderComplexity(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ---------- 播放控制 ---------- */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⸂ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ---------- 数据生成 ---------- */
+function makeRandomMatrix(n, seed) {
+  /* 线性同余伪随机，保证同一 seed 得到同一张图 */
+  var s = (seed >>> 0) || 1;
+  function rnd() {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+    return (s >>> 8) / 16777216;
+  }
+  var m = [];
+  var i, j;
+  for (i = 0; i < n; i++) {
+    m.push([]);
+    for (j = 0; j < n; j++) { m[i].push(0); }
+  }
+  for (i = 0; i < n; i++) {
+    for (j = i + 1; j < n; j++) {
+      var w = 5 + Math.floor(rnd() * 46);
+      m[i][j] = w;
+      m[j][i] = w;
+    }
+  }
+  return m;
+}
+
+function parseMatrix(raw, n) {
+  var lines = String(raw || '').split(/[\n;]+/);
+  var m = [];
+  var i;
+  for (i = 0; i < lines.length; i++) {
+    var toks = lines[i].trim().split(/[\s,]+/);
+    if (!toks.length || (toks.length === 1 && toks[0] === '')) { continue; }
+    var row = [];
+    var j;
+    for (j = 0; j < toks.length; j++) {
+      if (toks[j] === '') { continue; }
+      var v = parseFloat(toks[j]);
+      if (isNaN(v)) { return null; }
+      row.push(v);
+    }
+    if (row.length) { m.push(row); }
+  }
+  if (m.length !== n) { return null; }
+  for (i = 0; i < n; i++) {
+    if (m[i].length !== n) { return null; }
+  }
+  /* 对称化 + 去掉自环 */
+  for (i = 0; i < n; i++) {
+    for (var j2 = 0; j2 < n; j2++) {
+      if (i === j2) { m[i][j2] = 0; }
+      else {
+        var a = m[i][j2], b = m[j2][i];
+        if (isNaN(a)) { a = b; }
+        if (isNaN(b)) { b = a; }
+        m[i][j2] = m[j2][i] = (a + b) / 2;
+      }
+    }
+  }
+  return m;
+}
+
+function applyData(matrix) {
+  pause();
+  buildSteps(matrix);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ---------- 事件绑定 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  function showError(msg) {
+    $('desc').innerHTML = msg;
+    $('desc').className = 'desc t-pivot';
+  }
+
+  function currentMatrix() {
+    var n = parseInt($('sizeSel').value, 10);
+    var seed = parseInt($('seedInput').value, 10);
+    if (isNaN(seed)) { seed = 1; }
+    return makeRandomMatrix(n, seed);
+  }
+
+  $('btnRand').addEventListener('click', function () {
+    var m = currentMatrix();
+    $('matrixInput').value = m.map(function (row) { return row.join(' '); }).join('\n');
+    applyData(m);
+  });
+
+  $('btnApply').addEventListener('click', function () {
+    applyData(currentMatrix());
+  });
+
+  $('sizeSel').addEventListener('change', function () {
+    applyData(currentMatrix());
+  });
+
+  $('btnMatrix').addEventListener('click', function () {
+    var n = parseInt($('sizeSel').value, 10);
+    var m = parseMatrix($('matrixInput').value, n);
+    if (!m) {
+      showError('距离矩阵格式不对：需要 <b>' + n + ' 行 × ' + n + ' 列</b> 的数字，每行用空格分隔。');
+      return;
+    }
+    applyData(m);
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  var m0 = currentMatrix();
+  $('matrixInput').value = m0.map(function (row) { return row.join(' '); }).join('\n');
+  applyData(m0);
+});
+
+/* ===== 对外测试接口 ===== */
+var HELDKARP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.HELDKARP_API = HELDKARP_API; }
+</script>
+</body>
+</html>
