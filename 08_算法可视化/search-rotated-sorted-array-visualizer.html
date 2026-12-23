@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜索旋转排序数组（二分）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --mid:#fbbf24; --lo:#34d399; --hi:#f472b6; --target:#fb7185; --range:#2dd4bf; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .bars{position:relative;height:300px;display:flex;gap:6px;align-items:stretch;padding-top:34px;margin-bottom:6px}
+  .cell{position:relative;flex:1 1 0;min-width:22px}
+  .markers{position:absolute;top:-30px;left:-4px;right:-4px;height:30px;pointer-events:none}
+  .mk{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;opacity:0;transition:opacity .15s;line-height:11px;white-space:nowrap}
+  .mk.on{opacity:1}
+  .mk-lo{color:#5eead4}
+  .mk-mid{color:#fbbf24}
+  .mk-hi{color:#fda4af}
+  .bar{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;border-radius:7px 7px 3px 3px;transition:height .3s cubic-bezier(.4,0,.2,1),background .2s,box-shadow .2s;font-weight:700;overflow:hidden}
+  .bar .val{font-size:10.5px;font-variant-numeric:tabular-nums;line-height:1}
+  .cell.is-mid .bar{outline:2px solid rgba(251,191,36,.55);outline-offset:1px}
+  .c-pending{background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5}
+  .c-range{background:linear-gradient(180deg,#2b7ea6,#1c5877);color:#d8f1ff}
+  .c-mid{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 2px rgba(251,191,36,.35)}
+  .c-target{background:linear-gradient(180deg,#fb7185,#e11d48);color:#fff;box-shadow:0 0 0 2px rgba(251,113,133,.4)}
+  .c-found{background:linear-gradient(180deg,#4ade80,#16a34a);color:#04240f;box-shadow:0 0 0 2px rgba(74,222,128,.45)}
+  .idx-row{display:flex;gap:6px;margin-bottom:10px}
+  .idx{flex:1 1 0;min-width:22px;text-align:center;font-size:10px;color:#5f7699;font-family:ui-monospace,monospace}
+  .zones{display:flex;gap:4px;margin-bottom:10px;font-size:11px}
+  .zl,.zm,.zr{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;padding:4px 6px;border-radius:7px;transition:flex-grow .3s ease}
+  .zl{background:#15272e;color:#5f8b96;border:1px solid #22434a}
+  .zm{background:#12324a;color:#8fd8ff;border:1px solid #1e6a86;font-weight:700}
+  .zr{background:#2a1c24;color:#a37789;border:1px solid #4a2c38}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-mid{border-left-color:var(--mid)}
+  .desc.t-cmp{border-left-color:#8aa3c2}
+  .desc.t-found{border-left-color:#34d399}
+  .desc.t-miss{border-left-color:var(--hi)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cf{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cm{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.bars{height:240px}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>搜索旋转排序数组（二分）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 33 · <b>变体二分</b> · 数组被旋转后仍分两段有序，利用分段性质每次砍掉一半<br>
+      配套笔记：<a href="../07_算法专题笔记/03_二分查找.md"><code>07_算法专题笔记/03_二分查找.md</code></a>（二分查找）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">数组</span>
+    <select id="arrSel">
+      <option value="0" selected>[4,5,6,7,0,1,2]</option>
+      <option value="1">[1,2,3,4,5]</option>
+      <option value="2">[5,1,3]</option>
+    </select>
+    <span class="lbl">目标</span>
+    <input class="txtinput" id="targetInp" value="0" style="width:80px">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">SEARCH-ROTATED(nums, target) <span>← 变体二分</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>lo = 0, hi = n − 1</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while lo ≤ hi</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    mid = ⌊(lo + hi) / 2⌋</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    if nums[mid] == target: return mid</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    if nums[lo] ≤ nums[mid]   ← 左段有序</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        if target 在左段: hi = mid − 1</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>        else: lo = mid + 1</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    else  ← 右段有序，同理</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return −1</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：旋转排序数组由两个<b>升序段</b>拼接（如 [4,5,6,7,0,1,2] = [4..7] + [0..2]）。
+        普通二分不能直接用，但每次取 mid 后，<b>左半 [lo..mid] 或右半 [mid..hi] 必有一段是有序的</b>。
+        判断哪段有序，再看 target 是否落在该有序段内，从而砍掉另一半。
+      </div>
+      <div class="code-note">
+        <b>判断有序段</b>：若 <span class="hl">nums[lo] ≤ nums[mid]</span>，则左段 [lo..mid] 升序；
+        否则右段 [mid..hi] 升序。再根据 target 与该段端点的大小关系，决定收缩方向。
+        复杂度仍为 <span class="hl2">O(log n)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="zones">
+        <span class="zl" id="zoneL">左段</span>
+        <span class="zm" id="zoneM">搜索区间</span>
+        <span class="zr" id="zoneR">右段</span>
+      </div>
+
+      <div class="bars" id="bars"></div>
+      <div class="idx-row" id="idxRow"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>mid（正在比较）</span>
+        <span class="lg"><i class="dot" style="background:#1c5877"></i>当前搜索区间</span>
+        <span class="lg"><i class="dot" style="background:#16a34a"></i>找到目标</span>
+        <span class="lg"><i class="dot" style="background:#41566f"></i>已排除</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">lo / mid / hi · 比较结果</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var cells = [];
+
+var nums = [];
+var target = 0;
+var lo = 0, hi = -1, mid = -1;
+var result = -1;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    lo: o.lo === undefined ? null : o.lo,
+    hi: o.hi === undefined ? null : o.hi,
+    mid: o.mid === undefined ? null : o.mid,
+    result: o.result === undefined ? -1 : o.result,
+    side: o.side === undefined ? null : o.side,   /* 'left' | 'right' | 'found' */
+    reason: o.reason === undefined ? null : o.reason,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function searchRotated(){
+  var n = nums.length;
+  lo = 0; hi = n - 1; mid = -1;
+  result = -1;
+  snap({lo:0, hi:n-1, mid:null, result:-1, line:'a1', tag:'init',
+    desc:'初始化：搜索区间为整个数组 A[1..' + n + ']（下标 0..' + (n-1) + '）。目标 target = ' + target + '。'});
+
+  while (lo <= hi){
+    mid = lo + Math.floor((hi - lo) / 2);
+    snap({lo:lo, hi:hi, mid:mid, result:-1, line:'a3', tag:'mid',
+      desc:'取中点 mid = ⌊(lo + hi) / 2⌋ = ⌊(' + lo + ' + ' + hi + ') / 2⌋ = ' + mid + '，对应 A[' + (mid+1) + '] = <b>' + nums[mid] + '</b>。'});
+    if (nums[mid] === target){
+      result = mid;
+      snap({lo:lo, hi:hi, mid:mid, result:mid, side:'found', line:'a4', tag:'found', done:true,
+        desc:'A[' + (mid+1) + '] = ' + nums[mid] + ' 正好等于目标 ' + target + '，<b>返回下标 ' + (mid+1) + '</b>。'});
+      return;
+    }
+    snap({lo:lo, hi:hi, mid:mid, result:-1, line:'a4', tag:'cmp',
+      desc:'A[' + (mid+1) + '] = ' + nums[mid] + ' ≠ 目标 ' + target + '，继续判断哪一段有序、目标落在哪一侧。'});
+    if (nums[lo] <= nums[mid]){
+      /* 左段 [lo..mid] 有序 */
+      snap({lo:lo, hi:hi, mid:mid, result:-1, side:'left', line:'a5', tag:'cmp',
+        desc:'因为 A[' + (lo+1) + '] = ' + nums[lo] + ' ≤ A[' + (mid+1) + '] = ' + nums[mid] + '，<b>左段 A[lo..mid] 是升序的</b>。'});
+      if (nums[lo] <= target && target < nums[mid]){
+        hi = mid - 1;
+        snap({lo:lo, hi:hi, mid:mid, result:-1, side:'left', reason:'left', line:'a6', tag:'cmp',
+          desc:'目标 ' + target + ' 落在有序左段内（' + nums[lo] + ' ≤ ' + target + ' < ' + nums[mid] + '），目标在左半，<b>hi = mid − 1 = ' + hi + '</b>。'});
+      } else {
+        lo = mid + 1;
+        snap({lo:lo, hi:hi, mid:mid, result:-1, side:'left', reason:'right', line:'a7', tag:'cmp',
+          desc:'目标 ' + target + ' 不在左段范围内，目标在右半，<b>lo = mid + 1 = ' + lo + '</b>。'});
+      }
+    } else {
+      /* 右段 [mid..hi] 有序 */
+      snap({lo:lo, hi:hi, mid:mid, result:-1, side:'right', line:'a8', tag:'cmp',
+        desc:'A[' + (lo+1) + '] = ' + nums[lo] + ' &gt; A[' + (mid+1) + '] = ' + nums[mid] + '，左段无序，<b>右段 A[mid..hi] 是升序的</b>。'});
+      if (nums[mid] < target && target <= nums[hi]){
+        lo = mid + 1;
+        snap({lo:lo, hi:hi, mid:mid, result:-1, side:'right', reason:'right', line:'a7', tag:'cmp',
+          desc:'目标 ' + target + ' 落在有序右段内（' + nums[mid] + ' &lt; ' + target + ' ≤ ' + nums[hi] + '），目标在右半，<b>lo = mid + 1 = ' + lo + '</b>。'});
+      } else {
+        hi = mid - 1;
+        snap({lo:lo, hi:hi, mid:mid, result:-1, side:'right', reason:'left', line:'a6', tag:'cmp',
+          desc:'目标 ' + target + ' 不在右段范围内，目标在左半，<b>hi = mid − 1 = ' + hi + '</b>。'});
+      }
+    }
+  }
+  snap({lo:lo, hi:hi, mid:null, result:-1, line:'a9', tag:'miss', done:true,
+    desc:'搜索区间已空（lo = ' + lo + ' &gt; hi = ' + hi + '），数组中<b>不存在</b>目标 ' + target + '，返回 −1。'});
+}
+
+function buildSteps(arr, tgt){
+  steps = [];
+  nums = arr.slice();
+  target = tgt;
+  searchRotated();
+}
+
+function classify(k, st){
+  if (st.done && st.result === k) return 'found';
+  if (st.mid !== null && k === st.mid) return 'mid';
+  if (st.lo === null) return 'pending';
+  if (k < st.lo || k > st.hi) return 'pending';
+  return 'range';
+}
+
+function ensureCells(n){
+  if (cells.length === n) return;
+  var bars = $('bars'), row = $('idxRow');
+  bars.innerHTML = ''; row.innerHTML = ''; cells = [];
+  for (var k = 0; k < n; k++){
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    var mk = document.createElement('div');
+    mk.className = 'markers';
+    var mLo = document.createElement('span'); mLo.className = 'mk mk-lo'; mLo.textContent = 'lo';
+    var mMid = document.createElement('span'); mMid.className = 'mk mk-mid'; mMid.textContent = 'mid';
+    var mHi = document.createElement('span'); mHi.className = 'mk mk-hi'; mHi.textContent = 'hi';
+    mk.appendChild(mLo); mk.appendChild(mMid); mk.appendChild(mHi);
+    var bar = document.createElement('div');
+    bar.className = 'bar c-pending';
+    var val = document.createElement('span'); val.className = 'val';
+    bar.appendChild(val);
+    cell.appendChild(mk); cell.appendChild(bar); bars.appendChild(cell);
+    cells.push({cell:cell, bar:bar, val:val, mks:[mLo, mMid, mHi]});
+    var ix = document.createElement('div'); ix.className = 'idx'; ix.textContent = String(k+1);
+    row.appendChild(ix);
+  }
+}
+
+function renderBars(st){
+  var n = nums.length;
+  var max = 1;
+  for (var m = 0; m < n; m++){ if (Math.abs(nums[m]) > max) max = Math.abs(nums[m]); }
+  ensureCells(n);
+  for (var k = 0; k < n; k++){
+    var c = cells[k], v = nums[k];
+    c.bar.style.height = ((Math.abs(v) / max) * 82 + 8).toFixed(1) + '%';
+    c.val.textContent = String(v);
+    c.bar.className = 'bar c-' + classify(k, st);
+    c.cell.classList.toggle('is-mid', st.mid !== null && k === st.mid);
+    var act = [];
+    if (st.lo !== null && k === st.lo) act.push(0);
+    if (st.mid !== null && k === st.mid) act.push(1);
+    if (st.hi !== null && k === st.hi) act.push(2);
+    for (var t = 0; t < 3; t++){
+      var sp = c.mks[t], idx = act.indexOf(t);
+      if (idx >= 0){ sp.classList.add('on'); sp.style.top = ((act.length-1-idx)*11)+'px'; }
+      else sp.classList.remove('on');
+    }
+  }
+}
+
+function renderZones(st){
+  var n = nums.length;
+  var lo2 = st.lo, hi2 = st.hi;
+  var left = 0, midc = n, right = 0;
+  if (lo2 !== null){
+    left = lo2;
+    midc = Math.max(0, hi2 - lo2 + 1);
+    right = Math.max(0, n - 1 - hi2);
+  }
+  $('zoneL').style.flexGrow = String(Math.max(left, 0.001));
+  $('zoneM').style.flexGrow = String(Math.max(midc, 0.001));
+  $('zoneR').style.flexGrow = String(Math.max(right, 0.001));
+  $('zoneL').textContent = left === 0 ? '左段（空）' : '左段 A[1..' + left + ']';
+  $('zoneM').textContent = midc === 0 ? '搜索区间（空）' : '搜索区间 A[' + (lo2+1) + '..' + (hi2+1) + ']';
+  $('zoneR').textContent = right === 0 ? '右段（空）' : '右段 A[' + (hi2+2) + '..' + n + ']';
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push(st.lo === null ? '<span class="chip">lo = —</span>' : '<span class="chip ci">lo = <b>' + (st.lo+1) + '</b></span>');
+  chips.push(st.hi === null ? '<span class="chip">hi = —</span>' : '<span class="chip cj">hi = <b>' + (st.hi+1) + '</b></span>');
+  chips.push(st.mid === null ? '<span class="chip">mid = —</span>' : '<span class="chip cx">mid = <b>' + (st.mid+1) + '</b></span>');
+  chips.push('<span class="chip">target = <b>' + target + '</b></span>');
+  if (st.done){
+    chips.push(st.result >= 0 ? '<span class="chip cf">找到 · 下标 <b>' + (st.result+1) + '</b></span>' : '<span class="chip cm">未找到 · −1</span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '搜索区间 A[' + ((st.lo===null?0:st.lo)+1) + '..' + ((st.hi===null?0:st.hi)+1) + ']，mid = ' + (st.mid===null?'—':(st.mid+1)) + '。' +
+    '每次判断左/右哪段有序，再据 target 位置砍半，复杂度 <b>O(log n)</b>。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderBars(st);
+  renderZones(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [4,5,6,7,0,1,2];
+  else if ($('arrSel').value === '1') arr = [1,2,3,4,5];
+  else arr = [5,1,3];
+  var tgt = parseInt($('targetInp').value, 10);
+  if (isNaN(tgt)) tgt = 0;
+  buildSteps(arr, tgt);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+$('targetInp').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
