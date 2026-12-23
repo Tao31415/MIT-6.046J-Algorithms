@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小覆盖子串（滑动窗口）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --win:#34d399; --left:#fbbf24; --right:#f472b6; --t:#a78bfa; --best:#fb7185; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .strbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .slabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .srow{display:flex;gap:4px;align-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.3}
+  .ch{width:30px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#13203a;border:1px solid #22334f;color:#cfe0f7;transition:background .18s,border-color .18s,box-shadow .18s;position:relative}
+  .ch.win{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .ch.best{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .ch.cur{box-shadow:0 0 0 3px rgba(244,114,182,.4)}
+  .ch .idx{position:absolute;bottom:-2px;font-size:7.5px;color:#5f7799}
+  .markrow{display:flex;gap:4px;margin-top:6px;font-size:9px;color:#5f7799;font-family:ui-monospace,monospace}
+  .mk{width:30px;text-align:center}
+  .mk.l{color:#fbbf24}
+  .mk.r{color:#f472b6}
+  .tbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .tlabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .trow{display:flex;gap:5px;align-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px}
+  .tch{padding:3px 8px;border-radius:6px;background:#1c1530;border:1px solid #4c3a7a;color:#c4b6ff}
+  .countbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .clabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .crow{display:flex;flex-wrap:wrap;gap:6px}
+  .cpill{font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 9px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4}
+  .cpill.satis{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-expand{border-left-color:var(--right)}
+  .desc.t-shrink{border-left-color:var(--left)}
+  .desc.t-best{border-left-color:var(--best)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cl{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cb{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>最小覆盖子串（滑动窗口）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 76 · <b>滑动窗口 + 频次统计</b> · 在 s 中找<b>最短</b>子串使其<b>包含</b> t 的所有字符<br>
+      配套笔记：<a href="../07_算法专题笔记/13_动态规划.md"><code>07_算法专题笔记/13_动态规划.md</code></a>（双指针/窗口思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">字符串 s</span>
+    <select id="sSel">
+      <option value="0" selected>ADOBECODEBANC</option>
+      <option value="1">aabaacaa</option>
+      <option value="2">自定义</option>
+    </select>
+    <input class="txtinput" id="sInp" placeholder="如 ADBECODEBANC" style="display:none;width:150px">
+    <span class="lbl">子串 t</span>
+    <input class="txtinput" id="tInp" value="ABC" style="width:80px">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">MIN-WINDOW(s, t) <span>← 滑动窗口</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>统计 t 的字符频次 need[c]</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>left = 0, formed = 0, best = ∞</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>for right = 0 to n−1</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    窗口加入 s[right]，更新计数</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    while 窗口已覆盖 t</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        更新 best，尝试收缩 left</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>return best 对应的子串</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：在字符串 s 上维护一个<b>滑动窗口</b>，统计窗口内各字符的出现次数。
+        当窗口<b>包含了 t 的所有字符</b>（且数量足够）时，尝试<b>收缩左边界</b>以寻找更短的覆盖子串，并记录最短者。
+      </div>
+      <div class="code-note">
+        <b>覆盖判定</b>：用 <span class="hl">need</span> 记录 t 中每个字符<b>需要的数量</b>，<span class="hl2">window</span> 记录窗口内数量。
+        当某个字符的 window 计数达到 need 时，<b>formed</b>（已满足的字符种类数）+1。当 formed 等于 t 中不同字符数时，窗口覆盖 t。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：左右指针各至多遍历一遍，时间 <span class="hl">O(n)</span>，空间 <span class="hl2">O(字符集)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="strbox">
+        <div class="slabel">字符串 s</div>
+        <div class="srow" id="srow"></div>
+        <div class="markrow" id="markrow"></div>
+      </div>
+
+      <div class="tbox">
+        <div class="tlabel">子串 t（需要覆盖的字符）</div>
+        <div class="trow" id="trow"></div>
+      </div>
+
+      <div class="countbox">
+        <div class="clabel">窗口内字符计数（绿色 = 已满足 need）</div>
+        <div class="crow" id="crow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#34d399"></i>当前窗口</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>历史最短覆盖</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>右指针</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>左指针</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">窗口 · 已满足种类 · 最短覆盖</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var s = '', t = '';
+var need = {};          /* 字符 -> 需要数量 */
+var needKeys = [];
+var window = {};        /* 字符 -> 窗口内数量 */
+var formed = 0;         /* 已满足的字符种类数 */
+var left = 0, right = -1;
+var bestLen = Infinity, bestRange = null;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    left: o.left === undefined ? null : o.left,
+    right: o.right === undefined ? null : o.right,
+    formed: o.formed === undefined ? 0 : o.formed,
+    window: o.window === undefined ? null : o.window,
+    bestLen: o.bestLen === undefined ? Infinity : o.bestLen,
+    bestRange: o.bestRange === undefined ? null : o.bestRange,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function minWindow(){
+  need = {}; needKeys = [];
+  for (var i = 0; i < t.length; i++){
+    var c = t[i];
+    if (!need[c]){ need[c] = 0; needKeys.push(c); }
+    need[c]++;
+  }
+  window = {};
+  formed = 0;
+  left = 0; right = -1;
+  bestLen = Infinity; bestRange = null;
+  snap({left:0, right:-1, formed:0, window:{}, bestLen:Infinity, bestRange:null, line:'a1', tag:'init',
+    desc:'统计子串 t 的字符频次 need：' + needKeys.map(function(k){return k + '×' + need[k];}).join(', ') + '。共 ' + needKeys.length + ' 种字符需要覆盖。'});
+  snap({left:0, right:-1, formed:0, window:{}, bestLen:Infinity, bestRange:null, line:'a2', tag:'init',
+    desc:'初始化：left = 0，formed = 0（已满足的字符种类数），best = ∞（最短覆盖长度，初始无限大）。'});
+
+  for (right = 0; right < s.length; right++){
+    var c = s[right];
+    window[c] = (window[c] || 0) + 1;
+    snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a4', tag:'expand',
+      desc:'右指针扩展到位置 ' + right + '，字符 = <b>' + c + '</b>，加入窗口。窗口内 ' + c + ' 计数 = ' + window[c] + '。'});
+    if (need[c] && window[c] === need[c]){
+      formed++;
+      snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a4', tag:'expand',
+        desc:'字符 ' + c + ' 的窗口计数达到 need（' + window[c] + '），<b>formed + 1 = ' + formed + '</b>。' + (formed === needKeys.length ? '窗口已覆盖 t 的所有字符！' : '')});
+    }
+
+    while (formed === needKeys.length){
+      var len = right - left + 1;
+      if (len < bestLen){
+        bestLen = len;
+        bestRange = [left, right];
+        snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a6', tag:'best',
+          desc:'窗口 [left, right] = [' + left + ', ' + right + '] 已覆盖 t，长度 ' + len + ' < 当前 best，<b>更新最短覆盖</b>为该窗口。'});
+      }
+      /* 收缩左边界 */
+      var lc = s[left];
+      snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a6', tag:'shrink',
+        desc:'尝试收缩左边界：移除位置 ' + left + ' 的字符 ' + lc + '，窗口左移。'});
+      window[lc]--;
+      if (need[lc] && window[lc] < need[lc]){
+        formed--;
+        snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a5', tag:'shrink',
+          desc:'移除后 ' + lc + ' 的计数（' + window[lc] + '）低于 need（' + need[lc] + '），<b>formed − 1 = ' + formed + '</b>，窗口不再覆盖 t，停止收缩。'});
+      } else {
+        snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a5', tag:'shrink',
+          desc:'移除后 ' + lc + ' 的计数仍 ≥ need，窗口仍覆盖 t，继续收缩。'});
+      }
+      left++;
+    }
+  }
+
+  if (bestRange === null){
+    snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:Infinity, bestRange:null, line:'a7', tag:'done', done:true,
+      desc:'扫描完成，未找到能覆盖 t 的子串，返回空。'});
+  } else {
+    snap({left:left, right:right, formed:formed, window:Object.assign({}, window), bestLen:bestLen, bestRange:bestRange, line:'a7', tag:'done', done:true,
+      desc:'扫描完成。最短覆盖子串为 s[' + bestRange[0] + '..' + bestRange[1] + '] = <b>' + s.substring(bestRange[0], bestRange[1]+1) + '</b>，长度 ' + bestLen + '。'});
+  }
+}
+
+function buildSteps(str, sub){
+  steps = [];
+  s = str; t = sub;
+  minWindow();
+}
+
+function renderS(st){
+  var row = $('srow');
+  var html = '';
+  for (var i = 0; i < s.length; i++){
+    var cls = 'ch';
+    var inWin = (st.left !== null && i >= st.left && i <= st.right);
+    if (st.bestRange && i >= st.bestRange[0] && i <= st.bestRange[1]) cls += ' best';
+    else if (inWin) cls += ' win';
+    if (i === st.right) cls += ' cur';
+    html += '<div class="' + cls + '">' + s[i] + '<span class="idx">' + i + '</span></div>';
+  }
+  row.innerHTML = html;
+  var mk = $('markrow');
+  var mhtml = '';
+  for (var j = 0; j < s.length; j++){
+    var mcls = 'mk';
+    if (st.left === j) mcls += ' l';
+    if (st.right === j) mcls += ' r';
+    mhtml += '<div class="' + mcls + '">' + (st.left === j ? 'L' : (st.right === j ? 'R' : '')) + '</div>';
+  }
+  mk.innerHTML = mhtml;
+}
+
+function renderT(){
+  var row = $('trow');
+  var html = '';
+  for (var i = 0; i < t.length; i++){
+    html += '<span class="tch">' + t[i] + '</span>';
+  }
+  row.innerHTML = html;
+}
+
+function renderCounts(st){
+  var box = $('crow');
+  var w = st.window || {};
+  var html = '';
+  for (var i = 0; i < needKeys.length; i++){
+    var c = needKeys[i];
+    var cnt = w[c] || 0;
+    var cls = 'cpill' + (cnt >= need[c] ? ' satis' : '');
+    html += '<span class="' + cls + '">' + c + ': ' + cnt + '/' + need[c] + '</span>';
+  }
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cl">left = <b>' + (st.left === null ? '—' : st.left) + '</b></span>');
+  chips.push('<span class="chip cr">right = <b>' + (st.right === null ? '—' : st.right) + '</b></span>');
+  chips.push('<span class="chip">formed = <b>' + st.formed + '/' + needKeys.length + '</b></span>');
+  if (st.bestRange) chips.push('<span class="chip cb">最短 = <b>' + st.bestLen + '</b></span>');
+  if (st.done) chips.push(st.bestRange ? '<span class="chip cb">完成 · ' + s.substring(st.bestRange[0], st.bestRange[1]+1) + '</span>' : '<span class="chip cb">无覆盖</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '窗口 [left, right]，已满足 <b>' + st.formed + '/' + needKeys.length + '</b> 种字符。' +
+    (st.bestRange ? '当前最短覆盖长度 <b>' + st.bestLen + '</b>。' : '尚未找到覆盖。') + ' 单趟滑动，O(n)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderS(st);
+  renderT();
+  renderCounts(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var str;
+  if ($('sSel').value === '2') str = $('sInp').value.trim() || 'ADOBECODEBANC';
+  else if ($('sSel').value === '0') str = 'ADOBECODEBANC';
+  else str = 'aabaacaa';
+  var sub = $('tInp').value.trim() || 'ABC';
+  buildSteps(str, sub);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('sSel').onchange = function(){ $('sInp').style.display = (this.value === '2') ? '' : 'none'; regen(); };
+$('tInp').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
