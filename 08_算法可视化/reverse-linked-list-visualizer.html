@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>反转链表 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#f472b6; --prev:#fbbf24; --next:#34d399; --done:#a78bfa; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .listbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .lrow{display:flex;align-items:center;gap:6px;min-height:44px}
+  .node{width:42px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:15px;font-weight:700;flex:none;position:relative;transition:background .18s,border-color .18s,box-shadow .18s}
+  .node.normal{background:#13203a;border:1px solid #22334f;color:#cfe0f7}
+  .node.rev{background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .node.cur{box-shadow:0 0 0 3px rgba(244,114,182,.4);outline:2px solid var(--cur)}
+  .arrow{color:#42556f;font-size:15px;flex:none;min-width:14px;text-align:center}
+  .arrow.rev{color:#34d399}
+  .ptrrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #1c2a41}
+  .ptr{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid #22334f;background:#13203a;color:#9fb6d4}
+  .ptr.prev{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .ptr.cur{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .ptr.next{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-step{border-left-color:var(--cur)}
+  .desc.t-done{border-left-color:#a78bfa}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cp{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cpv{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cn{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>反转链表 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 206 · <b>三指针迭代</b> · 用 <b>prev / cur / next</b> 逐个反转节点的 next 指向<br>
+      配套笔记：<a href="../07_算法专题笔记/15_图的遍历.md"><code>07_算法专题笔记/15_图的遍历.md</code></a>（数据结构基础）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">链表</span>
+    <select id="lenSel">
+      <option value="4" selected>4 个节点</option>
+      <option value="5">5 个节点</option>
+      <option value="6">6 个节点</option>
+      <option value="7">7 个节点</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">REVERSE-LIST(head) <span>← 迭代三指针</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>prev = NIL, cur = head</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while cur ≠ NIL</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    next = cur.next   ← 先存下一个</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    cur.next = prev   ← 反转指向</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    prev = cur, cur = next</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return prev   ← 新头</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：反转链表就是让每个节点的 <b>next</b> 指向它<b>前一个</b>节点。用三个指针：
+        <span class="hl">prev</span>（已反转部分的头）、<span class="hl2">cur</span>（当前处理的节点）、<span class="hl3">next</span>（暂存 cur 的下一个，防止断链）。
+        每轮把 cur.next 指向 prev，然后三指针整体前移。
+      </div>
+      <div class="code-note">
+        <b>关键细节</b>：必须先用 next 暂存 cur.next，再改 cur.next，否则反转后找不到下一个节点，链表会断。
+        循环结束时 prev 指向原链表最后一个节点，即反转后的新头。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个节点处理一次，时间 <span class="hl">O(n)</span>，额外空间 <span class="hl2">O(1)</span>。递归法需 O(n) 栈空间。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="listbox">
+        <div class="lrow" id="list"></div>
+        <div class="ptrrow" id="ptrs"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前节点 cur</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>已反转部分 prev</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>暂存的 next</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>反转完成</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">三指针位置 · 已反转节点数</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var list = [];
+/* 每步状态：prevIdx, curIdx, nextIdx（-1 表示 NIL），以及每个节点当前 next 指向的下标 */
+var prevIdx = -1, curIdx = 0, nextIdx = -1;
+var nexts = [];   /* 每个节点的 next 指向下标，初始 i+1，末位 -1 */
+var reversed = []; /* 哪些节点已反转（next 指向了前一个） */
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    prev: o.prev === undefined ? null : o.prev,
+    cur: o.cur === undefined ? null : o.cur,
+    next: o.next === undefined ? null : o.next,
+    nexts: o.nexts === undefined ? null : o.nexts,
+    reversed: o.reversed === undefined ? null : o.reversed,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function reverseList(){
+  prevIdx = -1; curIdx = 0; nextIdx = -1;
+  reversed = [];
+  nexts = [];
+  for (var i = 0; i < list.length; i++) nexts[i] = i + 1 < list.length ? i + 1 : -1;
+  snap({prev:-1, cur:0, next:-1, nexts:nexts.slice(), reversed:[], line:'a1', tag:'init',
+    desc:'初始化：prev = NIL，cur 指向链表头（第 1 个节点）。准备逐节点反转。'});
+
+  var guard = 0;
+  while (curIdx !== -1 && guard < 50){
+    guard++;
+    snap({prev:prevIdx, cur:curIdx, next:nexts[curIdx], nexts:nexts.slice(), reversed:reversed.slice(), line:'a2', tag:'step',
+      desc:'cur ≠ NIL（当前节点为第 ' + (curIdx+1) + ' 个，值 ' + list[curIdx] + '）。先暂存它的下一个节点。'});
+    nextIdx = nexts[curIdx];
+    snap({prev:prevIdx, cur:curIdx, next:nextIdx, nexts:nexts.slice(), reversed:reversed.slice(), line:'a3', tag:'step',
+      desc:'next = cur.next = ' + (nextIdx === -1 ? 'NIL' : '第 ' + (nextIdx+1) + ' 个节点（值 ' + list[nextIdx] + '）') + '。先存下来，防止反转后断链。'});
+    nexts[curIdx] = prevIdx;
+    reversed.push(curIdx);
+    snap({prev:prevIdx, cur:curIdx, next:nextIdx, nexts:nexts.slice(), reversed:reversed.slice(), line:'a4', tag:'step',
+      desc:'反转：cur.next = prev，第 ' + (curIdx+1) + ' 个节点（值 ' + list[curIdx] + '）的 next 现在指向' + (prevIdx === -1 ? ' NIL' : '第 ' + (prevIdx+1) + ' 个节点') + '。'});
+    prevIdx = curIdx;
+    curIdx = nextIdx;
+    snap({prev:prevIdx, cur:curIdx, next:nextIdx, nexts:nexts.slice(), reversed:reversed.slice(), line:'a5', tag:'step',
+      desc:'指针前移：prev = cur = 第 ' + (prevIdx+1) + ' 个节点，cur = next = ' + (curIdx === -1 ? 'NIL（循环将结束）' : '第 ' + (curIdx+1) + ' 个节点') + '。'});
+  }
+
+  snap({prev:prevIdx, cur:curIdx, next:nextIdx, nexts:nexts.slice(), reversed:reversed.slice(), line:'a6', tag:'done', done:true,
+    desc:'循环结束，cur = NIL。prev 指向原链表最后一个节点，即反转后的<b>新头</b>，返回它。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  list = arr.slice();
+  reverseList();
+}
+
+function renderList(st){
+  var box = $('list');
+  var nexts = st.nexts || [];
+  var html = '';
+  for (var i = 0; i < list.length; i++){
+    if (i > 0) html += '<span class="arrow' + (nexts[i-1] === i || (st.reversed && st.reversed.indexOf(i-1) >= 0) ? ' rev' : '') + '">→</span>';
+    var cls = 'node normal';
+    if (st.reversed && st.reversed.indexOf(i) >= 0) cls = 'node rev';
+    if (st.cur === i) cls += ' cur';
+    html += '<span class="' + cls + '">' + list[i] + '</span>';
+  }
+  box.innerHTML = html;
+}
+
+function renderPtrs(st){
+  var box = $('ptrs');
+  var html = '';
+  html += '<span class="ptr prev">prev = ' + (st.prev === -1 ? 'NIL' : (st.prev+1) + '(' + list[st.prev] + ')') + '</span>';
+  html += '<span class="ptr cur">cur = ' + (st.cur === -1 ? 'NIL' : (st.cur+1) + '(' + list[st.cur] + ')') + '</span>';
+  html += '<span class="ptr next">next = ' + (st.next === -1 ? 'NIL' : (st.next+1) + '(' + list[st.next] + ')') + '</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cpv">prev = ' + (st.prev === -1 ? 'NIL' : list[st.prev]) + '</span>');
+  chips.push('<span class="chip cp">cur = ' + (st.cur === -1 ? 'NIL' : list[st.cur]) + '</span>');
+  chips.push('<span class="chip cn">next = ' + (st.next === -1 ? 'NIL' : list[st.next]) + '</span>');
+  chips.push('<span class="chip">已反转 = <b>' + (st.reversed ? st.reversed.length : 0) + '</b></span>');
+  if (st.done) chips.push('<span class="chip cn">完成 · 新头 = ' + list[st.prev] + '</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '三指针 prev / cur / next 逐步前移，每轮把 cur.next 指向 prev，反转一个节点。' +
+    '共处理 <b>' + (st.reversed ? st.reversed.length : 0) + '</b> 个节点，时间 O(n)，空间 O(1)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderList(st);
+  renderPtrs(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var n = parseInt($('lenSel').value, 10);
+  var arr = [];
+  for (var i = 0; i < n; i++) arr.push(i + 1);
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
