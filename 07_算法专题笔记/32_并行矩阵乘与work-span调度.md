@@ -17,6 +17,17 @@
 
 ---
 
+## 0. 标志性问题（Signature Problem）
+
+> 定位：CLRS 第 3 版 §27.1–§27.2；MIT 6.046J L22–L23。配套可视化器：parallel-matrix-multiply-visualizer.html。
+
+> **场景提问**：8 核 CPU 上要算 $1000\times1000$ 矩阵乘：把三重循环全并行和把矩阵递归四分后并行，work 都是 $\Theta(n^3)$，为什么墙钟时间能差出一个数量级？
+> **形式化定义**：基于动态多线程（spawn / sync）模型的两种写法：`P-MATRIX-MULTIPLY` 对 $i,j$ 双重 `parallel for`；`P-MATRIX-MULTIPLY-RECURSIVE` 把 $C_{ij}$ 拆成 8 个 $(n/2)^3$ 子任务 spawn 后 sync。
+> **朴素做法为何不够**：串行三重循环 work $\Theta(n^3)$、span $\Theta(n^3)$；粗暴并行若多个线程写同一 $C_{ij}$ 会引发竞争条件（race）。
+> **易混区分**：span 是**依赖 DAG 的最长路径**，与处理器数 $P$ 无关；$T_P\le T_1/P+T_\infty$（Brent）；三重并行循环 span $\Theta(n)$、递归版 span $\Theta(\lg n)$，后者并行度高出约 $n/\lg n$ 倍。
+
+---
+
 ## 1. Work、Span 与贪心调度（§27.1 回顾）
 
 | 记号 | 含义 | 直观解释 |
@@ -210,6 +221,55 @@ $$T_1(n)=\sum_{\ell=0}^{\lg n}8^\ell=\frac{8n^3-1}{7}=\Theta(n^3).$$
 - **自测 4**：若在 $n=2$ 的递归版本中把 8 个叶调用全部放在同一处理器上串行执行，$T_P$ 是多少？对应的加速比是多少？
 - **延伸**：比较并行矩阵乘与并行归并排序（笔记 23）的并行度：为什么归并排序的并行度只有 $\Theta(n/\lg n)$，而递归矩阵乘达到 $\Theta(n^3/\lg n)$？两者各自用到了什么并行结构？
 
+---
+
+## 附 A · 形象化流程说明：一堆工人同时填格子 vs 把棋盘不断四分同时开工
+
+**贯穿比喻：三重并行循环像把 $n^2$ 个格子一次性摊给所有工人，但每个格子仍需沿 $k$ 串行累加 $n$ 步；递归版像把棋盘对半切再切，越切越多的短任务同时铺开**。在 `parallel for i, j` 中，每个 $C_{ij}$ 的 $k$ 循环仍串行 ⇒ 关键路径长 $n$；递归版把 $C_{ij}$ 拆成 8 个 $(i,j,k)$ 半尺寸子块，每层递归深度只加 $\lg 8=3$ 的依赖，共 $\lg n$ 层 ⇒ 关键路径 $\Theta(\lg n)$。两者 work 相同（都是 $\Theta(n^3)$ 次乘加），但递归版的并行度 $T_1/T_\infty=\Theta(n^3/\lg n)$ 远大于三重循环版的 $\Theta(n^2)$。
+
+**手算样例**：手算 $n=4$ 两种并行写法的 work 与 span（叶为 1 次乘加）。
+
+| 步骤 | 画面上发生什么 | 关键状态 |
+|---|---|---|
+| 三重并行循环 | $4^2=16$ 个 $C_{ij}$ 任务同时开始，每个串行做 $k=1..4$ | work $=4^3=64$，span $=4$ |
+| 递归版第 1 层 | 1 个 $4\times4$ 任务 spawn 8 个 $2\times2$ 子任务 | 深度 +1，8 路并行 |
+| 递归版第 2 层 | 每个 $2\times2$ 再 spawn 8 个 $1\times1$ 叶任务 | 深度再 +1，共 $8^2=64$ 个叶 |
+| 递归版汇总 | 叶层 64 次乘加全并行，沿一条 spawn 链共 2 层 | work $=64$，span $=2\cdot3+1=7$ 量级（$\Theta(\lg n)$） |
+| 调度对照 | $P=4$ 贪心调度：$T_4\le T_1/4+T_\infty$ | 递归版 ≤23、三重循环版 ≤20（$n=4$ 时递归常数略大）；$n$ 增大后递归版 $\Theta(\lg n)$ span 完胜 $\Theta(n)$ |
+
+对照可视化器：`08_算法可视化/parallel-matrix-multiply-visualizer.html`（可逐步回放上表）。
+
+---
+
+## 附 B · 复杂度计算流程（五环推导）
+
+1. **操作计数**：两种写法的基本操作都是 $n^3$ 次标量乘加（work $T_1=\Theta(n^3)$）；三重并行循环每个 $C_{ij}$ 的 $k$ 循环 $n$ 步串行；递归版每递归一层把三个维度各减半，8 个子问题并行。
+
+2. **递推式 / 求和式**：三重并行循环 $T_\infty(n)=\Theta(n)$；递归版 $T_\infty(n)=T_\infty(n/2)+\Theta(1)$（沿 8 路中一条依赖链），$T_1(n)=8T_1(n/2)+\Theta(1)$。
+
+3. **求解过程**：work 由主定理 Case 1 得 $\Theta(n^{\log_2 8})=\Theta(n^3)$；递归版 span 由 Case 2 得 $\Theta(\lg n)$；由贪心调度定理 $T_P\le T_1/P+T_\infty$。
+
+4. **结论**：三重并行循环：work $\Theta(n^3)$、span $\Theta(n)$、并行度 $\Theta(n^2)$；递归 spawn/sync：work $\Theta(n^3)$、span $\Theta(\lg n)$、并行度 $\Theta(n^3/\lg n)$；空间 $O(n^2)$ 加递归栈 $O(n^2)$ 或 $O(\lg n)$（视是否 copy）。
+
+5. **小规模核验与对照**：$n=4$ 时两版 work 同为 64；$n=1024$ 时三重循环 span $\approx1024$，递归版 span $\approx10\lg2+1\approx31$，在 $P=64$ 上关键路径不再主导，递归版墙钟时间优势明显（可视化器甘特图可逐拍核验小 $n$）。
+
+---
+
+## 附 C · 扩展与优化算法
+
+- **写冲突与原子性（L23）**：若递归时多个任务同时累加同一 $C_{ij}$，需分配独立临时子矩阵最后归约，或用原子加/锁，否则丢失更新。
+- **并行 Strassen**：把 7 次子乘法 spawn 并行，work 仍 $\Theta(n^{\lg7})$，span 降为 $\Theta(\lg n)$ 量级。
+- **缓存无关并行矩阵乘**：递归分块同时优化并行度与缓存 I/O（见 `33_缓存无关算法.md`）。
+- **work-stealing 与 Cilk**：随机偷取空闲处理器的任务，期望仍满足 $T_P\le T_1/P+T_\infty$。
+
+**适用边界**：Brent 界是上界，真实性能受内存带宽、伪共享与调度开销制约；当 $P$ 小于并行度时，降低 span 的收益有限；递归版临时矩阵分配频繁，需按阈值切到串行/分块叶实现。
+
+| 算法 / 变体 | 核心思想 | Work | Span | 对应笔记 / 可视化器 |
+|---|---|---|---|---|
+| 串行矩阵乘 | 三重循环 | $\Theta(n^3)$ | $\Theta(n^3)$ | 01 / matrix-exponentiation-visualizer.html |
+| 三重并行循环 | parallel for i,j | $\Theta(n^3)$ | $\Theta(n)$ | 本篇 / parallel-matrix-multiply-visualizer.html |
+| 递归并行矩阵乘 | 8 路 spawn/sync | $\Theta(n^3)$ | $\Theta(\lg n)$ | 本篇 / parallel-matrix-multiply-visualizer.html |
+| 并行 Strassen | 7 路 spawn | $\Theta(n^{\lg7})$ | $\Theta(\lg n)$ | 04 / strassen-visualizer.html |
 ---
 
 ## 7. 配套可视化器
