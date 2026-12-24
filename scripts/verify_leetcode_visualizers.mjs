@@ -275,6 +275,11 @@ const expectations = [
     ['4×4', [[[5, 1, 9, 11], [6, 10, 1, 12], [11, 13, 3, 10], [4, 8, 12, 7]]]],
     ['2×2', [[[1, 2], [3, 4]]]],
   ] },
+  { file: '08_算法可视化/minimum-size-subarray-sum-visualizer.html', api: 'MINSUB_API', cases: [
+    ['默认样例', [7, [2, 3, 1, 2, 4, 3]]],
+    ['无解', [11, [1, 2, 3]]],
+    ['单元素', [4, [4]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
