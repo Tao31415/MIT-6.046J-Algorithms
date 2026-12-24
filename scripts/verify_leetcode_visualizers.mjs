@@ -280,6 +280,11 @@ const expectations = [
     ['无解', [11, [1, 2, 3]]],
     ['单元素', [4, [4]]],
   ] },
+  { file: '08_算法可视化/partition-labels-visualizer.html', api: 'PARTITION_API', cases: [
+    ['默认样例', ['ababcbacadefegdehijhklij']],
+    ['全相同', ['aaaa']],
+    ['无重叠', ['abc']],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
