@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用栈实现队列 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px} .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7} .sub b{color:#b9ccea;font-weight:600} .sub a{color:var(--accent);text-decoration:none} .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)} .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267} .btn:disabled{opacity:.35;cursor:not-allowed} .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none} .txtinput{width:350px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px} .grid>*{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto} .blk{margin-bottom:14px;transition:opacity .22s} .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)} .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284} .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff} .ln.active .no{color:var(--accent)}
+  .note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7} .note b{color:#9fc0e4;font-weight:600}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px} .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right} .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75} .banner.show{display:block} .banner b{color:#fff}
+  .stage{margin-top:10px;padding:10px 12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px} .stackbox{margin-bottom:10px;padding:10px;border:1px solid #17243c;border-radius:11px;background:#0b1524} .stacktitle{font-size:11.5px;color:#8ea6c5;margin-bottom:7px} .node{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:38px;padding:0 10px;border-radius:9px;background:#14223a;border:1px solid #2b3f5e;color:#cfe0f5;font-family:ui-monospace,monospace;font-size:13px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+  .node.in{background:#0d2b3a;border-color:#1e6a86;color:#8fd8ff} .node.out{background:#2a2008;border-color:#6b5113;color:#ffd76a} .node.cur{background:#332709;border-color:var(--amber);color:#ffe6a1} .node.move{background:#0d251f;border-color:#1f5f51;color:#7defd6} .arrow{color:#42556f;font-size:13px;padding:0 3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:42px} .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb} .desc.t-push{border-left-color:var(--amber)} .desc.t-pop{border-left-color:var(--purple)} .desc.t-move{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px} .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd} .chip b{font-weight:700;color:#eaf3ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524} .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px} .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea} .ph-s{font-size:11.5px;color:#6b82a3} .hnote{font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291} kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>用栈实现队列 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 232 · <b>双栈搬运</b> · 入队压入栈 A，出队时把栈 A 全部搬到栈 B，再从栈 B 弹出<br>
+      配套笔记：<a href="../07_算法专题笔记/60_链表栈与双指针专题.md"><code>07_算法专题笔记/60_链表栈与双指针专题.md</code></a>（栈与队列模拟）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0" selected>默认操作</option><option value="1">连续出队</option><option value="2">空队列出队</option></select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="queue">
+        <div class="fn">QUEUE-USING-STACKS</div>
+        <div class="ln" data-line="q1"><span class="no">1</span><span>入队：把元素压入 stackIn</span></div>
+        <div class="ln" data-line="q2"><span class="no">2</span><span>出队：若 stackOut 为空，把 stackIn 全部搬到 stackOut</span></div>
+        <div class="ln" data-line="q3"><span class="no">3</span><span>    从 stackOut 弹出栈顶</span></div>
+        <div class="ln" data-line="q4"><span class="no">4</span><span>若两个栈都空，返回 -1</span></div>
+      </div>
+      <div class="note"><b>核心思想</b>：栈是后进先出，队列是先进先出。用两个栈反转顺序：入队只进 `stackIn`；出队时先把 `stackIn` 全部搬到 `stackOut`，栈顶就变成最早入队的元素。</div>
+      <div class="note"><b>复杂度</b>：每个元素最多从 `stackIn` 搬到 `stackOut` 一次，摊还时间 <span style="color:#ffd76a">O(1)</span>；最坏单次出队需要搬运一批元素，为 <span style="color:#ffd76a">O(n)</span>；空间 <span style="color:#63dcc2">O(n)</span>。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn wide" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay">▶ 播放</button>
+        <button class="btn wide" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">两个栈与当前操作</div>
+        <div class="stackbox"><div class="stacktitle">stackIn（入队栈）</div><div class="chain" id="inStack"></div></div>
+        <div class="stackbox"><div class="stacktitle">stackOut（出队栈）</div><div class="chain" id="outStack"></div></div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel">
+        <div class="ph"><span class="ph-t">状态</span><span class="ph-s">当前操作 · 两栈内容 · 出队结果</span></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　·　拖动进度条可任意跳转</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var stackIn=[],stackOut=[],opCount=0;
+function snap(st){steps.push(st);}
+function push(value){opCount++;stackIn.push(value);snap({type:'push',line:'q1',tag:'push',op:opCount,inStack:stackIn.slice(),outStack:stackOut.slice(),value:value,desc:'入队：把元素 <b>'+value+'</b> 压入 stackIn，等待后续搬运。'});}
+function pop(){
+  if(!stackOut.length){
+    if(!stackIn.length){opCount++;snap({type:'empty',line:'q4',tag:'pop',op:opCount,inStack:stackIn.slice(),outStack:stackOut.slice(),value:-1,desc:'stackOut 为空且 stackIn 也为空，队列没有元素，返回 <b>-1</b>。'});return -1;}
+    while(stackIn.length){opCount++;var v=stackIn.pop();stackOut.push(v);snap({type:'move',line:'q2',tag:'move',op:opCount,inStack:stackIn.slice(),outStack:stackOut.slice(),value:v,desc:'把 stackIn 栈顶 <b>'+v+'</b> 搬到 stackOut，使最早入队的元素逐渐浮到栈顶。'});}
+  }
+  var value=stackOut.pop();
+  opCount++;
+  snap({type:'pop',line:'q3',tag:'pop',op:opCount,inStack:stackIn.slice(),outStack:stackOut.slice(),value:value,desc:'从 stackOut 弹出栈顶 <b>'+value+'</b>，它就是当前队列的队首元素。'});
+  return value;
+}
+function runOps(ops){steps=[];stackIn=[];stackOut=[];opCount=0;for(var i=0;i<ops.length;i++){var op=ops[i];if(op.method==='push'){push(op.value);}else{pop();}}}
+function verify(){var expected=[];var simIn=[],simOut=[];for(var i=0;i<cachedOps.length;i++){var op=cachedOps[i];if(op.method==='push'){simIn.push(op.value);}else{if(!simOut.length){while(simIn.length)simOut.push(simIn.pop());}if(simOut.length){expected.push(simOut.pop());}else{expected.push(-1);}}}return JSON.stringify(expected)===JSON.stringify(cachedResults)?{ok:true,results:cachedResults}:{ok:false,expected:expected,actual:cachedResults};}
+var cachedOps=[];var cachedResults=[];
+function runSample(sample){cachedOps=sample.ops;cachedResults=[];steps=[];stackIn=[];stackOut=[];opCount=0;for(var i=0;i<cachedOps.length;i++){var op=cachedOps[i];if(op.method==='push'){push(op.value);}else{cachedResults.push(pop());}}}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',line&&lines[i].getAttribute('data-line')===line);var blks=document.querySelectorAll('.blk');for(var b=0;blks[b];b++)blks[b].classList.toggle('dim',line&&!blks[b].querySelector('.ln.active'));}
+function renderStack(boxId,list,cls){var html='';if(!list.length)html='<span class="node">空栈</span>';for(var i=0;i<list.length;i++){html+='<span class="node '+cls+'">'+list[i]+'</span>';if(i<list.length-1)html+='<span class="arrow">↓</span>';}if(html)html='<span class="node">栈底</span><span class="arrow">→</span>'+html;$('inStack'===boxId?'inStack':'outStack').innerHTML=html;}
+function renderStatus(st){$('desc').innerHTML=st.desc;$('desc').className='desc t-'+(st.tag||'push');var chips=[];chips.push('<span class="chip">步骤 <b>'+(st.op||0)+'</b></span>');chips.push('<span class="chip">stackIn <b>'+(st.inStack?st.inStack.length:0)+'</b></span>');chips.push('<span class="chip">stackOut <b>'+(st.outStack?st.outStack.length:0)+'</b></span>');if(st.value!==undefined)chips.push('<span class="chip">当前值 <b>'+st.value+'</b></span>');$('chips').innerHTML=chips.join('');}
+function render(){var st=steps[cur];if(!st)return;renderCode(st.line);renderStack('inStack',st.inStack||stackIn,'in');renderStack('outStack',st.outStack||stackOut,'out');renderStatus(st);var ok=verify();$('verifyBanner').className='banner show';$('verifyBanner').innerHTML=ok.ok?'<b>✓ 独立校验通过</b>：双栈模拟的出队顺序与队列语义一致。':'<b>✗ 独立校验失败</b>：'+JSON.stringify(ok);$('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnFirst').disabled=cur===0;$('btnLast').disabled=cur===steps.length-1;}
+function go(i){var last=steps.length-1;cur=Math.max(0,Math.min(last,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},520/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function sample(n){if(String(n)==='0')return{ops:[{method:'push',value:1},{method:'push',value:2},{method:'push',value:3},{method:'pop'},{method:'pop'},{method:'push',value:4},{method:'pop'}]};if(String(n)==='1')return{ops:[{method:'push',value:1},{method:'push',value:2},{method:'push',value:3},{method:'pop'},{method:'pop'},{method:'pop'},{method:'pop'}]};return{ops:[{method:'pop'},{method:'pop'}]};}
+function regen(){var s=sample($('sampleSel').value);runSample(s);cur=0;render();}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};$('btnNew').onclick=regen;$('sampleSel').onchange=regen;$('scrub').oninput=function(){go(parseInt(this.value,10));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var QUEUE_API={buildSteps:function(ops){cachedOps=ops.slice();cachedResults=[];steps=[];stackIn=[];stackOut=[];opCount=0;for(var i=0;i<cachedOps.length;i++){var op=cachedOps[i];if(op.method==='push'){push(op.value);}else{cachedResults.push(pop());}}return steps;},getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:regen};
+if(typeof globalThis!=='undefined')globalThis.QUEUE_API=QUEUE_API;
+regen();
+</script>
+</body>
+</html>

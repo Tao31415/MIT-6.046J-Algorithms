@@ -240,6 +240,11 @@ const expectations = [
     ['四个数', [[1, 2, 3, 4]]],
     ['含重复', [[1, 1, 2]]],
   ] },
+  { file: '08_算法可视化/implement-queue-using-stacks-visualizer.html', api: 'QUEUE_API', cases: [
+    ['默认操作', [[{ method: 'push', value: 1 }, { method: 'push', value: 2 }, { method: 'push', value: 3 }, { method: 'pop' }, { method: 'pop' }, { method: 'push', value: 4 }, { method: 'pop' }]]],
+    ['连续出队', [[{ method: 'push', value: 1 }, { method: 'push', value: 2 }, { method: 'push', value: 3 }, { method: 'pop' }, { method: 'pop' }, { method: 'pop' }, { method: 'pop' }]]],
+    ['空队列出队', [[{ method: 'pop' }, { method: 'pop' }]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
