@@ -290,6 +290,11 @@ const expectations = [
     ['需多次跳', [[2, 3, 0, 1, 4]]],
     ['单步到达', [[1, 1, 1, 1]]],
   ] },
+  { file: '08_算法可视化/best-time-to-buy-and-sell-stock-with-cooldown-visualizer.html', api: 'STOCK_API', cases: [
+    ['默认样例', [[1, 2, 3, 0, 2]]],
+    ['上涨行情', [[1, 2, 3, 4, 5]]],
+    ['单日', [[5]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
