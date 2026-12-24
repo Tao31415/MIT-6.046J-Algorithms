@@ -288,7 +288,7 @@
     <h1>桶排序 · <em>分步可视化</em></h1>
     <p class="sub">
       《算法导论》第 8 章 · <b>BUCKET-SORT</b> · 期望 <b>Θ(n + k)</b> 的代价与前提：<b>元素必须近似均匀分布</b><br>
-      桶排序在本仓库<b>暂无专篇笔记</b>，属 <b>CLRS 第 3 版 §8.4</b>，课程位置见 <b>6.046J 讲义 L05《Linear-Time Sorting》</b>；
+      桶排序的完整专题见 <a class="notelink" href="../07_算法专题笔记/51_插入排序与桶排序.md"><code>07_算法专题笔记/51_插入排序与桶排序.md</code></a>，属 <b>CLRS 第 3 版 §8.4</b>，课程位置见 <b>6.046J 讲义 L05《Linear-Time Sorting》</b>；
       相邻笔记：<a class="notelink" href="../07_算法专题笔记/11_计数排序.md"><code>07_算法专题笔记/11_计数排序.md</code></a>、<a class="notelink" href="../07_算法专题笔记/12_基数排序.md"><code>07_算法专题笔记/12_基数排序.md</code></a>
     <br>
       <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
@@ -373,7 +373,7 @@
         <b>桶号 f(x) 就是「值域分桶」</b>：桶 i 收下所有落在 [i/k, (i+1)/k) 的元素。<br>
         <b>桶内为什么还要排序</b>：同一个桶里的元素只保证落在同一段值域，彼此大小未知，
         所以必须再排一次（CLRS §8.4 用的就是插入排序）。<br><br>
-        <b>配套笔记</b>：桶排序在本仓库<b>暂无专篇</b>，属 <b>CLRS 第 3 版 §8.4</b>，
+        <b>配套笔记</b>：<a class="path notelink" href="../07_算法专题笔记/51_插入排序与桶排序.md">07_算法专题笔记/51_插入排序与桶排序.md</a>，属 <b>CLRS 第 3 版 §8.4</b>，
         课程位置见 <b>6.046J 讲义 L05《Linear-Time Sorting》</b>（以及 R4 习题课「Median of medians / bucket sort」）。<br>
         相邻笔记：<br>
         <a class="path notelink" href="../07_算法专题笔记/11_计数排序.md">07_算法专题笔记/11_计数排序.md</a><br>
@@ -462,7 +462,7 @@
         所以能突破比较排序的 <span class="em">Ω(n lg n)</span> 下界；
         但它的 Θ(n) 期望时间<b>完全依赖「元素均匀分布」这个前提</b>。
         一旦所有元素挤进同一个桶，桶内插入排序就退化成 <span class="em">Θ(n²)</span>，整体也随之退化为 <span class="warn">Θ(n²)</span>。<br>
-        <b>配套笔记</b>：桶排序在本仓库暂无专篇，属 <b>CLRS 第 3 版 §8.4</b>，
+        <b>配套笔记</b>：<a class="path notelink" href="../07_算法专题笔记/51_插入排序与桶排序.md">07_算法专题笔记/51_插入排序与桶排序.md</a>，属 <b>CLRS 第 3 版 §8.4</b>，
         参见 <b>6.046J 讲义 L05《Linear-Time Sorting》</b>；
         相邻笔记 <a class="path notelink" href="../07_算法专题笔记/11_计数排序.md">07_算法专题笔记/11_计数排序.md</a>、
         <a class="path notelink" href="../07_算法专题笔记/12_基数排序.md">07_算法专题笔记/12_基数排序.md</a>。
