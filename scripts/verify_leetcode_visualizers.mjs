@@ -230,6 +230,11 @@ const expectations = [
     ['n=3', [3]],
     ['n=4', [4]],
   ] },
+  { file: '08_算法可视化/word-search-visualizer.html', api: 'WS_API', cases: [
+    ['默认命中', [{ board: [['a', 'b'], ['c', 'd']], word: 'abd' }]],
+    ['无命中', [{ board: [['a', 'b'], ['c', 'd']], word: 'abcb' }]],
+    ['多起点', [{ board: [['a', 'b'], ['c', 'd']], word: 'ac' }]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
