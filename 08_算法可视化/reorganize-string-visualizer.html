@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重构字符串 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px} .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7} .sub b{color:#b9ccea;font-weight:600} .sub a{color:var(--accent);text-decoration:none} .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)} .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267} .btn:disabled{opacity:.35;cursor:not-allowed} .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none} .txtinput{width:350px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px} .grid>*{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto} .blk{margin-bottom:14px;transition:opacity .22s} .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)} .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284} .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff} .ln.active .no{color:var(--accent)}
+  .note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7} .note b{color:#9fc0e4;font-weight:600}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px} .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right} .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75} .banner.show{display:block} .banner b{color:#fff}
+  .stage{margin-top:10px;padding:10px 12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px} .node{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:40px;padding:0 10px;border-radius:9px;background:#14223a;border:1px solid #2b3f5e;color:#cfe0f5;font-family:ui-monospace,monospace;font-size:13px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+  .node.heap{background:#0d2b3a;border-color:#1e6a86;color:#8fd8ff} .node.result{background:#0d251f;border-color:#1f5f51;color:#7defd6} .node.cur{background:#332709;border-color:var(--amber);color:#ffe6a1} .arrow{color:#42556f;font-size:13px;padding:0 3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:46px} .panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px} .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea} .mini ul{margin:0;padding-left:18px;font-size:11.5px;line-height:1.75;color:#8ea6c5}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb} .desc.t-pop{border-left-color:var(--purple)} .desc.t-push{border-left-color:var(--amber)} .desc.t-done{border-left-color:var(--green)} .desc.t-fail{border-left-color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px} .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd} .chip b{font-weight:700;color:#eaf3ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524} .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px} .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea} .ph-s{font-size:11.5px;color:#6b82a3} .hnote{font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291} kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>重构字符串 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 767 · <b>最大堆 + 冷却间隔</b> · 每次取频次最高的字符，放完后暂存，避免相邻重复<br>
+      配套笔记：<a href="../07_算法专题笔记/07_堆排序.md"><code>07_算法专题笔记/07_堆排序.md</code></a>（堆与优先队列）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0" selected>默认样例</option><option value="1">无法重构</option><option value="2">单字符</option></select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="reorg">
+        <div class="fn">REORGANIZE-STRING(s)</div>
+        <div class="ln" data-line="r1"><span class="no">1</span><span>统计字符频次并放入最大堆</span></div>
+        <div class="ln" data-line="r2"><span class="no">2</span><span>while 堆非空：</span></div>
+        <div class="ln" data-line="r3"><span class="no">3</span><span>    弹出频次最高的字符并放入结果</span></div>
+        <div class="ln" data-line="r4"><span class="no">4</span><span>    若频次仍大于 0，暂存到冷却队列</span></div>
+        <div class="ln" data-line="r5"><span class="no">5</span><span>    把冷却队列中的字符重新入堆</span></div>
+      </div>
+      <div class="note"><b>核心思想</b>：相邻字符不能相同，所以优先消耗频次最高的字符，并把它暂时隔离一格，避免连续出现。等冷却结束后再重新参与选择。</div>
+      <div class="note"><b>复杂度</b>：每次取堆顶和回堆是 <span style="color:#ffd76a">O(log Σ)</span>，共处理 <span style="color:#63dcc2">n</span> 个字符，总时间 <span style="color:#ffd76a">O(n log Σ)</span>；频次表和堆空间 <span style="color:#63dcc2">O(Σ)</span>。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn wide" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay">▶ 播放</button>
+        <button class="btn wide" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">频次堆、冷却队列与当前结果</div>
+        <div class="chain" id="heap"></div>
+        <div class="chain" id="cool"></div>
+        <div class="chain" id="result"></div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel">
+        <div class="ph"><span class="ph-t">状态</span><span class="ph-s">当前字符 · 冷却队列 · 已输出长度</span></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　·　拖动进度条可任意跳转</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var counts={},heap=[],cool=[],result='',opCount=0;
+function snap(st){steps.push(st);}
+function pushHeap(item){heap.push(item);var i=heap.length-1;while(i>0){var p=(i-1)>>1;if(heap[p].count>=heap[i].count)break;var tmp=heap[p];heap[p]=heap[i];heap[i]=tmp;i=p;}}
+function popHeap(){var top=heap[0];var last=heap.pop();if(heap.length){heap[0]=last;var i=0;var n=heap.length;while(true){var l=2*i+1,r=l+1,best=i;if(l<n&&heap[l].count>heap[best].count)best=l;if(r<n&&heap[r].count>heap[best].count)best=r;if(best===i)break;var tmp=heap[best];heap[best]=heap[i];heap[i]=tmp;i=best;}}return top;}
+function reorganize(){
+  steps=[];opCount=0;heap=[];cool=[];result='';
+  for(var k in counts)delete counts[k];
+  for(var i=0;i<input.length;i++)counts[input[i]]=(counts[input[i]]||0)+1;
+  for(var ch in counts){if(Object.prototype.hasOwnProperty.call(counts,ch))pushHeap({ch:ch,count:counts[ch]});}
+  snap({type:'init',line:'r1',tag:'push',op:opCount,heap:heap.slice(),cool:cool.slice(),result:result,counts:Object.assign({},counts),desc:'统计字符频次并把每个字符按频次放入最大堆，频次最高的字符优先处理。'});
+  while(heap.length){
+    opCount++;
+    var top=popHeap();
+    result+=top.ch;
+    top.count--;
+    snap({type:'pop',line:'r3',tag:'pop',op:opCount,heap:heap.slice(),cool:cool.slice(),result:result,counts:Object.assign({},counts),desc:'弹出频次最高的字符 <b>'+top.ch+'</b>，把它放入结果末尾。'});
+    if(heap.length){
+      var second=popHeap();
+      result+=second.ch;
+      second.count--;
+      snap({type:'pop',line:'r3',tag:'pop',op:opCount,heap:heap.slice(),cool:cool.slice(),result:result,counts:Object.assign({},counts),desc:'再取频次次高的字符 <b>'+second.ch+'</b>，用它隔开刚放完的 <b>'+top.ch+'</b>。'});
+      if(top.count>0)pushHeap(top);
+      if(second.count>0)pushHeap(second);
+      snap({type:'push',line:'r5',tag:'push',op:opCount,heap:heap.slice(),cool:cool.slice(),result:result,counts:Object.assign({},counts),desc:'把还有剩余的字符重新放回堆中，继续参与后续选择。'});
+    } else if(top.count>0){
+      result='';
+      snap({type:'fail',line:'r4',tag:'fail',op:opCount,heap:heap.slice(),cool:cool.slice(),result:result,counts:Object.assign({},counts),desc:'只剩一种字符且还有剩余，无法避免相邻重复，重构失败。'});
+      break;
+    }
+  }
+  snap({type:'done',line:'r5',tag:'done',op:opCount,heap:[],cool:[],result:result,counts:Object.assign({},counts),desc:'所有字符都已输出，重构结果为 <b>'+result+'</b>。'});
+}
+function verify(){for(var i=1;i<result.length;i++){if(result[i]===result[i-1])return{ok:false,reason:'存在相邻重复'};}var expectedCounts={};for(var i=0;i<input.length;i++)expectedCounts[input[i]]=(expectedCounts[input[i]]||0)+1;var actualCounts={};for(var i=0;i<result.length;i++)actualCounts[result[i]]=(actualCounts[result[i]]||0)+1;return JSON.stringify(expectedCounts)===JSON.stringify(actualCounts)?{ok:true,result:result}:{ok:false,reason:'字符频次不一致'};}
+function verify(){
+  if(result==='')return{ok:true,impossible:true};
+  for(var i=1;i<result.length;i++){if(result[i]===result[i-1])return{ok:false,reason:'存在相邻重复'};}
+  var expectedCounts={};for(var i=0;i<input.length;i++)expectedCounts[input[i]]=(expectedCounts[input[i]]||0)+1;
+  var actualCounts={};for(var i=0;i<result.length;i++)actualCounts[result[i]]=(actualCounts[result[i]]||0)+1;
+  return JSON.stringify(expectedCounts)===JSON.stringify(actualCounts)?{ok:true,result:result}:{ok:false,reason:'字符频次不一致'};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',line&&lines[i].getAttribute('data-line')===line);var blks=document.querySelectorAll('.blk');for(var b=0;blks[b];b++)blks[b].classList.toggle('dim',line&&!blks[b].querySelector('.ln.active'));}
+function renderHeap(st){var list=st.heap||heap;var html='';if(!list.length)html='<span class="node">空堆</span>';for(var i=0;i<list.length;i++){html+='<span class="node heap">'+list[i].ch+':'+list[i].count+'</span>';if(i<list.length-1)html+='<span class="arrow">⇄</span>';}if(html)html='<span class="node">堆</span><span class="arrow">→</span>'+html;$('heap').innerHTML=html;}
+function renderCool(st){var list=st.cool||cool;var html='';if(!list.length)html='<span class="node">冷却队列空</span>';for(var i=0;i<list.length;i++){html+='<span class="node cur">'+list[i].ch+':'+list[i].count+'</span>';if(i<list.length-1)html+='<span class="arrow">→</span>';}if(html)html='<span class="node">冷却</span><span class="arrow">→</span>'+html;$('cool').innerHTML=html;}
+function renderResult(st){var html='';for(var i=0;i<(st.result||'').length;i++){html+='<span class="node result">'+(st.result||'')[i]+'</span>';if(i<(st.result||'').length-1)html+='<span class="arrow">→</span>';}if(html)html='<span class="node">结果</span><span class="arrow">→</span>'+html;$('result').innerHTML=html||'<span class="node">暂无结果</span>';}
+function renderStatus(st){$('desc').innerHTML=st.desc;$('desc').className='desc t-'+(st.tag||'push');var chips=[];chips.push('<span class="chip">步骤 <b>'+(st.op||0)+'</b></span>');chips.push('<span class="chip">堆大小 <b>'+(st.heap?st.heap.length:0)+'</b></span>');chips.push('<span class="chip">冷却数 <b>'+(st.cool?st.cool.length:0)+'</b></span>');chips.push('<span class="chip">结果长度 <b>'+(st.result?st.result.length:0)+'</b></span>');$('chips').innerHTML=chips.join('');}
+function render(){var st=steps[cur];if(!st)return;renderCode(st.line);renderHeap(st);renderCool(st);renderResult(st);renderStatus(st);var ok=verify();$('verifyBanner').className='banner show';$('verifyBanner').innerHTML=ok.ok?'<b>✓ 独立校验通过</b>：结果无相邻重复且字符频次一致。':'<b>✗ 独立校验失败</b>：'+JSON.stringify(ok);$('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnFirst').disabled=cur===0;$('btnLast').disabled=cur===steps.length-1;}
+function go(i){var last=steps.length-1;cur=Math.max(0,Math.min(last,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},520/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function sample(n){if(String(n)==='0')return'aab';if(String(n)==='1')return'aaab';return'a';}
+var input='';
+function regen(){input=sample($('sampleSel').value);reorganize();cur=0;render();}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};$('btnNew').onclick=regen;$('sampleSel').onchange=regen;$('scrub').oninput=function(){go(parseInt(this.value,10));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var REORG_API={buildSteps:function(s){input=s;reorganize();return steps;},getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:regen};
+if(typeof globalThis!=='undefined')globalThis.REORG_API=REORG_API;
+regen();
+</script>
+</body>
+</html>

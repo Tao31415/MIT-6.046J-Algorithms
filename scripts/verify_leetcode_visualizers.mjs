@@ -260,6 +260,11 @@ const expectations = [
     ['重复较多', ['cbacdcbc']],
     ['已最简', ['abc']],
   ] },
+  { file: '08_算法可视化/reorganize-string-visualizer.html', api: 'REORG_API', cases: [
+    ['默认样例', ['aab']],
+    ['无法重构', ['aaab']],
+    ['单字符', ['a']],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
