@@ -235,6 +235,11 @@ const expectations = [
     ['无命中', [{ board: [['a', 'b'], ['c', 'd']], word: 'abcb' }]],
     ['多起点', [{ board: [['a', 'b'], ['c', 'd']], word: 'ac' }]],
   ] },
+  { file: '08_算法可视化/permutations-visualizer.html', api: 'PERM_API', cases: [
+    ['三个数', [[1, 2, 3]]],
+    ['四个数', [[1, 2, 3, 4]]],
+    ['含重复', [[1, 1, 2]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
