@@ -245,6 +245,11 @@ const expectations = [
     ['连续出队', [[{ method: 'push', value: 1 }, { method: 'push', value: 2 }, { method: 'push', value: 3 }, { method: 'pop' }, { method: 'pop' }, { method: 'pop' }, { method: 'pop' }]]],
     ['空队列出队', [[{ method: 'pop' }, { method: 'pop' }]]],
   ] },
+  { file: '08_算法可视化/validate-stack-sequences-visualizer.html', api: 'STACKSEQ_API', cases: [
+    ['合法序列', [{ pushed: [1, 2, 3, 4, 5], popped: [4, 5, 3, 2, 1] }]],
+    ['非法序列', [{ pushed: [1, 2, 3, 4, 5], popped: [4, 3, 5, 1, 2] }]],
+    ['空序列', [{ pushed: [], popped: [] }]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);

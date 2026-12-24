@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>验证栈序列 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px} .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7} .sub b{color:#b9ccea;font-weight:600} .sub a{color:var(--accent);text-decoration:none} .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)} .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267} .btn:disabled{opacity:.35;cursor:not-allowed} .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none} .txtinput{width:350px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px} .grid>*{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto} .blk{margin-bottom:14px;transition:opacity .22s} .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)} .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284} .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff} .ln.active .no{color:var(--accent)}
+  .note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7} .note b{color:#9fc0e4;font-weight:600}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px} .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right} .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75} .banner.show{display:block} .banner b{color:#fff}
+  .stage{margin-top:10px;padding:10px 12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px} .node{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:38px;padding:0 10px;border-radius:9px;background:#14223a;border:1px solid #2b3f5e;color:#cfe0f5;font-family:ui-monospace,monospace;font-size:13px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+  .node.push{background:#0d2b3a;border-color:#1e6a86;color:#8fd8ff} .node.pop{background:#2a2008;border-color:#6b5113;color:#ffd76a} .node.cur{background:#332709;border-color:var(--amber);color:#ffe6a1} .node.stack{background:#0d251f;border-color:#1f5f51;color:#7defd6} .arrow{color:#42556f;font-size:13px;padding:0 3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:42px} .panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px} .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea} .mini ul{margin:0;padding-left:18px;font-size:11.5px;line-height:1.75;color:#8ea6c5}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb} .desc.t-push{border-left-color:var(--amber)} .desc.t-pop{border-left-color:var(--purple)} .desc.t-done{border-left-color:var(--green)} .desc.t-fail{border-left-color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px} .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd} .chip b{font-weight:700;color:#eaf3ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524} .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px} .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea} .ph-s{font-size:11.5px;color:#6b82a3} .hnote{font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291} kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>验证栈序列 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 946 · <b>双指针模拟</b> · 按 pushed 顺序入栈，当栈顶等于 popped 当前值时弹出<br>
+      配套笔记：<a href="../07_算法专题笔记/60_链表栈与双指针专题.md"><code>07_算法专题笔记/60_链表栈与双指针专题.md</code></a>（栈与双指针模板）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0" selected>合法序列</option><option value="1">非法序列</option><option value="2">空序列</option></select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="stackseq">
+        <div class="fn">VALIDATE-STACK-SEQUENCES(pushed, popped)</div>
+        <div class="ln" data-line="v1"><span class="no">1</span><span>stack ← 空，i ← 0，j ← 0</span></div>
+        <div class="ln" data-line="v2"><span class="no">2</span><span>while i &lt; pushed.length 或 stack 非空：</span></div>
+        <div class="ln" data-line="v3"><span class="no">3</span><span>    若 stack 顶 = popped[j]，弹出并 j++</span></div>
+        <div class="ln" data-line="v4"><span class="no">4</span><span>    否则压入 pushed[i] 并 i++</span></div>
+        <div class="ln" data-line="v5"><span class="no">5</span><span>返回 j 是否等于 popped.length</span></div>
+      </div>
+      <div class="note"><b>核心思想</b>：`pushed` 规定了入栈顺序，`popped` 规定了期望的出栈顺序。用两个指针分别追踪入栈和出栈位置，只要栈顶等于期望出栈值就弹出，否则继续入栈。</div>
+      <div class="note"><b>复杂度</b>：每个元素最多入栈一次、出栈一次，时间 <span style="color:#ffd76a">O(n)</span>；栈最多保存所有元素，空间 <span style="color:#63dcc2">O(n)</span>。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn wide" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay">▶ 播放</button>
+        <button class="btn wide" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">pushed、popped 与当前栈</div>
+        <div class="chain" id="pushed"></div>
+        <div class="chain" id="popped"></div>
+        <div class="panels">
+          <div class="mini"><h4>当前栈</h4><div class="chain" id="stack"></div></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel">
+        <div class="ph"><span class="ph-t">状态</span><span class="ph-s">pushed 指针 · popped 指针 · 栈顶</span></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　·　拖动进度条可任意跳转</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var pushed=[],popped=[],stack=[],i=0,j=0,opCount=0,validResult=false;
+function snap(st){steps.push(st);}
+function validate(){
+  steps=[];opCount=0;stack=[];i=0;j=0;
+  validResult=false;
+  snap({type:'init',line:'v1',tag:'push',op:opCount,pushed:pushed.slice(),popped:popped.slice(),stack:stack.slice(),i:i,j:j,desc:'初始化空栈，并把 pushed、popped 的指针都放在开头。'});
+  while(i<pushed.length||stack.length){
+    opCount++;
+    if(stack.length&&stack[stack.length-1]===popped[j]){
+      var top=stack.pop();
+      j++;
+      snap({type:'pop',line:'v3',tag:'pop',op:opCount,pushed:pushed.slice(),popped:popped.slice(),stack:stack.slice(),i:i,j:j,desc:'栈顶 <b>'+top+'</b> 等于 popped 当前期望值，弹出并把 popped 指针前移。'});
+    } else if(i<pushed.length){
+      var value=pushed[i];
+      stack.push(value);
+      i++;
+      snap({type:'push',line:'v4',tag:'push',op:opCount,pushed:pushed.slice(),popped:popped.slice(),stack:stack.slice(),i:i,j:j,desc:'栈顶不等于期望值，把 pushed 当前元素 <b>'+value+'</b> 压入栈中，并把 pushed 指针前移。'});
+    } else {
+      snap({type:'fail',line:'v5',tag:'fail',op:opCount,pushed:pushed.slice(),popped:popped.slice(),stack:stack.slice(),i:i,j:j,desc:'没有更多元素可以压入，但栈顶仍不等于 popped 当前期望值，该序列不合法。'});
+      return false;
+    }
+  }
+  validResult=true;
+  snap({type:'done',line:'v5',tag:'done',op:opCount,pushed:pushed.slice(),popped:popped.slice(),stack:stack.slice(),i:i,j:j,desc:'所有元素都已按期望顺序弹出，序列合法。'});
+  return true;
+}
+function verify(){var simStack=[];var si=0;var sj=0;var valid=true;while(si<pushed.length||simStack.length){if(simStack.length&&simStack[simStack.length-1]===popped[sj]){simStack.pop();sj++;}else if(si<pushed.length){simStack.push(pushed[si]);si++;}else{valid=false;break;}}var expected=sj===popped.length;return validResult===expected?{ok:true,valid:validResult}:{ok:false,expected:expected,actual:validResult};}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var k=0;k<lines.length;k++)lines[k].classList.toggle('active',line&&lines[k].getAttribute('data-line')===line);var blks=document.querySelectorAll('.blk');for(var b=0;blks[b];b++)blks[b].classList.toggle('dim',line&&!blks[b].querySelector('.ln.active'));}
+function renderArray(boxId,arr,cls,idx){var html='';for(var k=0;k<arr.length;k++){var nodeCls='node '+cls;if(idx===k)nodeCls+=' cur';html+='<span class="'+nodeCls+'">'+arr[k]+'</span>';if(k<arr.length-1)html+='<span class="arrow">→</span>';}if(html)html='<span class="node">起点</span><span class="arrow">→</span>'+html;$('pushed'===boxId?'pushed':'popped').innerHTML=html;}
+function renderStack(st){var list=st.stack||stack;var html='';if(!list.length)html='<span class="node">空栈</span>';for(var k=0;k<list.length;k++){html+='<span class="node stack">'+list[k]+'</span>';if(k<list.length-1)html+='<span class="arrow">↓</span>';}if(html)html='<span class="node">栈底</span><span class="arrow">→</span>'+html;$('stack').innerHTML=html;}
+function renderStatus(st){$('desc').innerHTML=st.desc;$('desc').className='desc t-'+(st.tag||'push');var chips=[];chips.push('<span class="chip">步骤 <b>'+(st.op||0)+'</b></span>');chips.push('<span class="chip">pushed 指针 <b>'+st.i+'</b></span>');chips.push('<span class="chip">popped 指针 <b>'+st.j+'</b></span>');chips.push('<span class="chip">栈大小 <b>'+(st.stack?st.stack.length:0)+'</b></span>');$('chips').innerHTML=chips.join('');}
+function render(){var st=steps[cur];if(!st)return;renderCode(st.line);renderArray('pushed',st.pushed||pushed,'push',st.i);renderArray('popped',st.popped||popped,'pop',st.j);renderStack(st);renderStatus(st);var ok=verify();$('verifyBanner').className='banner show';$('verifyBanner').innerHTML=ok.ok?'<b>✓ 独立校验通过</b>：双指针模拟与独立重放一致。':'<b>✗ 独立校验失败</b>：'+JSON.stringify(ok);$('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnFirst').disabled=cur===0;$('btnLast').disabled=cur===steps.length-1;}
+function go(idx){var last=steps.length-1;cur=Math.max(0,Math.min(last,idx));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},520/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function sample(n){if(String(n)==='0')return{pushed:[1,2,3,4,5],popped:[4,5,3,2,1]};if(String(n)==='1')return{pushed:[1,2,3,4,5],popped:[4,3,5,1,2]};return{pushed:[],popped:[]};}
+function regen(){var s=sample($('sampleSel').value);pushed=s.pushed.slice();popped=s.popped.slice();validate();cur=0;render();}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};$('btnNew').onclick=regen;$('sampleSel').onchange=regen;$('scrub').oninput=function(){go(parseInt(this.value,10));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var STACKSEQ_API={buildSteps:function(input){pushed=input.pushed.slice();popped=input.popped.slice();validate();return steps;},getSteps:function(){return steps;},goTo:function(idx){pause();go(idx);return cur;},verify:verify,setInputs:regen};
+if(typeof globalThis!=='undefined')globalThis.STACKSEQ_API=STACKSEQ_API;
+regen();
+</script>
+</body>
+</html>
