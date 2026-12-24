@@ -255,6 +255,11 @@ const expectations = [
     ['同身高', [[[5, 0], [5, 1], [4, 0]]]],
     ['单人', [[[6, 0]]]],
   ] },
+  { file: '08_算法可视化/smallest-subsequence-of-distinct-characters-visualizer.html', api: 'SUBSEQ_API', cases: [
+    ['默认样例', ['bcabc']],
+    ['重复较多', ['cbacdcbc']],
+    ['已最简', ['abc']],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
