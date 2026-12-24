@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交替取币 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8; --green:#34d399;
+    --amber:#fbbf24; --red:#fb7185; --purple:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh; background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);
+    color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:210px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-left-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .panel{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .ptitle{font-size:11.5px;color:#7e94b4;letter-spacing:.4px;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ptitle em{font-style:normal;color:#a9c0dd;font-family:ui-monospace,monospace;font-size:11px}
+  .slots{display:flex;flex-wrap:wrap;gap:4px}
+  .slot{min-width:38px;height:36px;padding:0 7px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:12.5px;background:#16233a;border:1px solid #22324e;color:#d3e2f5;transition:background .18s,border-color .18s,color .18s,transform .18s}
+  .slot.cur{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2;border-color:#2e7d5c}
+  .slot.source{background:linear-gradient(180deg,#3f7fd4,#1e4f80);color:#e0f1ff;border-color:#2c6ea8}
+  .slot.target{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#f0a91c}
+  .slot.claimed{opacity:.55}
+  table{width:100%;border-collapse:collapse;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;white-space:nowrap}
+  th,td{padding:6px 7px;border:1px solid #1b2942;text-align:right}
+  th{color:#7e94b4;font-weight:600;background:#0c1424}
+  td.idx,th.idx{text-align:center}
+  tr.cur td{background:rgba(56,189,248,.13);color:#f0f9ff}
+  tr.old td{color:#8fa6c6;background:#101a2b}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-eval{border-left-color:var(--accent)}
+  .desc.t-write{border-left-color:var(--amber)}
+  .desc.t-final{border-left-color:var(--green)}
+  .desc.t-fail{border-left-color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cx{border-color:#7a5312;background:#231a08;color:#ffd76a}
+  .chip.cv{border-color:#3a2d6c;background:#15112b;color:#c8b5ff}
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
+  .panels table{font-size:11px}
+  .note{font-size:11.5px;color:#6b82a3;line-height:1.7;margin:6px 0 0}
+  .ver{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:#a9c0dd;padding:10px;border:1px solid #1b2942;border-radius:10px;background:#0b1524}
+  .ok{color:var(--green);font-weight:700}
+  .bad{color:var(--red);font-weight:700}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}.panels{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>交替取币 <em>Alternating Coin Game</em></h1>
+      <p class="sub">MIT 6.006 Spring 2020 <b>L16 Dynamic Programming, Part 2</b> · CLRS 第 15 章区间动态规划延伸。
+      从区间状态看零和压缩与显式回合两种建模，并用 minimax 暴力独立校验。配套笔记：
+      <a href="../07_算法专题笔记/62_交替取币与子问题约束.md">62_交替取币与子问题约束.md</a>。
+      </p>
+    </div>
+    <a class="btn" href="../index.html">← 返回课程目录</a>
+  </header>
+
+  <div class="toolbar">
+    <span class="lbl">模型</span>
+    <select id="modeSel"><option value="zero">零和区间 X(i,j)</option><option value="turn">显式回合 X(i,j,p)</option></select>
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default">默认 [8,15,3,7]</option>
+      <option value="large">[5,10,15,20,25,30]</option>
+      <option value="neg">[8,-3,12,-6,4]</option>
+      <option value="zero">[4,4,4,4]</option>
+    </select>
+    <input class="txtinput" id="customInput" placeholder="例如 8,15,3,7">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRand">随机</button>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-lines="1,9"><div class="fn">COIN-GAME-ZERO-SUM(v) <span>// 模式切换时保持区间结构一致</span></div>
+        <div class="ln" data-line="1"><span class="no">1</span>n = |v|</div>
+        <div class="ln" data-line="2"><span class="no">2</span>P[0] = 0</div>
+        <div class="ln" data-line="3"><span class="no">3</span>for k = 1 to n</div>
+        <div class="ln" data-line="4"><span class="no">4</span>    P[k] = P[k−1] + v[k−1]</div>
+        <div class="ln" data-line="5"><span class="no">5</span>for i = 0 to n−1</div>
+        <div class="ln" data-line="6"><span class="no">6</span>    X[i][i] = v[i]</div>
+        <div class="ln" data-line="7"><span class="no">7</span>for length = 2 to n</div>
+        <div class="ln" data-line="8"><span class="no">8</span>    for i = 0 to n−length</div>
+        <div class="ln" data-line="9"><span class="no">9</span>        j = i + length − 1</div>
+      </div>
+      <div class="blk" data-lines="10,21"><div class="fn">候选计算 <span>// 零和与显式回合共享区间枚举</span></div>
+        <div class="ln" data-line="10"><span class="no">10</span>        remainL = P[j+1] − P[i+1]</div>
+        <div class="ln" data-line="11"><span class="no">11</span>        remainR = P[j] − P[i]</div>
+        <div class="ln" data-line="12"><span class="no">12</span>        takeL = v[i] + remainL − X[i+1][j]</div>
+        <div class="ln" data-line="13"><span class="no">13</span>        takeR = v[j] + remainR − X[i][j−1]</div>
+        <div class="ln" data-line="14"><span class="no">14</span>        if mode = 显式回合</div>
+        <div class="ln" data-line="15"><span class="no">15</span>            me = max(X(i+1,j,你)+v[i], X(i,j−1,你)+v[j])</div>
+        <div class="ln" data-line="16"><span class="no">16</span>            you = min(X(i+1,j,我), X(i,j−1,我))</div>
+        <div class="ln" data-line="17"><span class="no">17</span>        else</div>
+        <div class="ln" data-line="18"><span class="no">18</span>            best = max(takeL, takeR)</div>
+        <div class="ln" data-line="19"><span class="no">19</span>        X[i][j] = best</div>
+        <div class="ln" data-line="20"><span class="no">20</span>        choice[i][j] = L / R</div>
+        <div class="ln" data-line="21"><span class="no">21</span>return X[0][n−1], choice</div>
+      </div>
+      <div class="code-note">零和版把“对手得分”压成剩余区间总和减去 X(i,j)；显式回合版直接记录当前行动者，避免依赖双方收益互补。</div>
+    </section>
+
+    <section>
+      <div class="card">
+        <div class="transport">
+          <button class="btn wide" id="btnFirst">首步</button>
+          <button class="btn wide" id="btnPrev">← 后退</button>
+          <button class="btn primary wide" id="btnNext">单步 →</button>
+          <button class="btn wide" id="btnLast">末步</button>
+          <button class="btn wide" id="btnPlay">播放</button>
+          <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+          <span class="counter" id="counter">0 / 0</span>
+          <select id="speedSel"><option value="350">慢</option><option value="220" selected>中</option><option value="120">快</option></select>
+        </div>
+        <div class="desc" id="desc">准备开始…</div>
+        <div class="chips" id="chips"></div>
+        <div class="panel">
+          <div class="ptitle">当前序列 <em>v[0..n−1]</em></div>
+          <div class="slots" id="values"></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">前缀和 <em>P[k]</em></div>
+          <div class="slots" id="prefix"></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">候选与选择 <em>当前状态</em></div>
+          <div id="candidatePanel"><div class="note">移动到第一步后显示左右候选和最终写入。</div></div>
+        </div>
+      </div>
+      <div class="panels">
+        <div class="panel">
+          <div class="ptitle">DP 表 <em>X(i,j)</em></div>
+          <div id="tableBox"><div class="note">表格按区间长度从小到大填充。</div></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">最优路径 <em>choice</em></div>
+          <div id="pathBox"><div class="note">末步会沿选择链从 [0,n−1] 走到单点区间。</div></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">独立校验 <em>minimax 暴力</em></div>
+          <div class="ver" id="verifyBox">等待构建…</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  var S = {
+    mode: 'zero',
+    data: null,
+    steps: [],
+    cur: 0,
+    timer: null,
+    playing: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function clone(value) { return value === undefined ? undefined : JSON.parse(JSON.stringify(value)); }
+  function num(value) { return value === null || value === undefined ? '—' : String(value); }
+  function clamp(value, min, max) { return Math.min(Math.max(value, min), max); }
+
+  function makeDefaultData() {
+    return { mode: S.mode, values: [8, 15, 3, 7] };
+  }
+
+  function sampleData(key) {
+    var map = {
+      default: [8, 15, 3, 7],
+      large: [5, 10, 15, 20, 25, 30],
+      neg: [8, -3, 12, -6, 4],
+      zero: [4, 4, 4, 4]
+    };
+    return { mode: S.mode, values: map[key] || map.default };
+  }
+
+  function parseInput(text) {
+    var parts = text.split(/[,，\s]+/).filter(Boolean);
+    if (parts.length < 2 || parts.length > 8) return { error: '请输入 2 到 8 个数字（逗号或空格分隔）' };
+    var values = [];
+    for (var i = 0; i < parts.length; i++) {
+      if (!/^[+-]?\d+$/.test(parts[i])) return { error: '只允许整数，元素为：' + parts[i] };
+      values.push(parseInt(parts[i], 10));
+    }
+    return { data: { mode: S.mode, values: values } };
+  }
+
+  function randomData() {
+    var n = 2 + Math.floor(Math.random() * 6);
+    var values = [];
+    for (var i = 0; i < n; i++) values.push(clamp(Math.round((Math.random() - 0.35) * 18), -8, 24));
+    return { data: { mode: S.mode, values: values } };
+  }
+
+  function zeroState(data) {
+    var n = data.values.length;
+    var P = [0];
+    var X = [];
+    var choice = [];
+    for (var i = 0; i < n; i++) {
+      X.push(new Array(n).fill(null));
+      choice.push(new Array(n).fill('NONE'));
+    }
+    for (var k = 0; k < n; k++) {
+      P.push(P[k] + data.values[k]);
+      X[k][k] = data.values[k];
+    }
+    return { P: P, X: X, choice: choice, n: n, sum: P[n] };
+  }
+
+  function turnState(data) {
+    var n = data.values.length;
+    var P = [0];
+    var XM = [];
+    var XY = [];
+    var choiceM = [];
+    var choiceY = [];
+    for (var i = 0; i < n; i++) {
+      XM.push(new Array(n).fill(null));
+      XY.push(new Array(n).fill(null));
+      choiceM.push(new Array(n).fill('NONE'));
+      choiceY.push(new Array(n).fill('NONE'));
+    }
+    for (var k = 0; k < n; k++) {
+      P.push(P[k] + data.values[k]);
+      XM[k][k] = data.values[k];
+      XY[k][k] = 0;
+    }
+    return { P: P, XM: XM, XY: XY, choiceM: choiceM, choiceY: choiceY, n: n, sum: P[n] };
+  }
+
+  function initState() {
+    return S.mode === 'zero' ? zeroState(S.data) : turnState(S.data);
+  }
+
+  function makeStep(object) {
+    var base = {
+      line: object.line || 0,
+      phase: object.phase || 'init',
+      desc: object.desc || '',
+      tag: object.tag || 'init',
+      snapshot: object.snapshot || clone(S.state)
+    };
+    for (var key in object) {
+      if (['line', 'phase', 'desc', 'tag', 'snapshot'].indexOf(key) < 0) base[key] = object[key];
+    }
+    return base;
+  }
+
+  function buildSteps(input) {
+    var parsed = typeof input === 'string' ? parseInput(input) : input;
+    if (!parsed.error && parsed.data === undefined && parsed.values !== undefined) parsed = { data: parsed };
+    if (parsed.error) {
+      S.steps = [makeStep({ phase: 'fail', desc: parsed.error, tag: 'fail' })];
+      S.cur = 0;
+      return S.steps;
+    }
+    S.data = clone(parsed.data);
+    S.mode = S.data.mode;
+    S.state = initState();
+    var st = S.state;
+    var n = st.n;
+    S.steps = [];
+
+    S.steps.push(makeStep({
+      line: 1, phase: 'init', tag: 'init',
+      desc: '初始化：输入序列 v = [' + S.data.values.join(', ') + ']，长度 n = ' + n + '，总价值 S = ' + st.sum + '。模式为“' + (S.mode === 'zero' ? '零和区间' : '显式回合') + '”。',
+      values: S.data.values.slice(),
+      prefix: st.P.slice(),
+      interval: null,
+      candidates: [],
+      table: clone(st.XM || st.X),
+      path: []
+    }));
+
+    for (var k = 1; k <= n; k++) {
+      S.steps.push(makeStep({
+        line: 4, phase: 'prefix', tag: 'eval',
+        desc: '第 4 行：前缀和 P[' + k + '] = P[' + (k - 1) + '] + v[' + (k - 1) + '] = ' + st.P[k - 1] + ' + ' + S.data.values[k - 1] + ' = ' + st.P[k] + '。',
+        values: S.data.values.slice(),
+        prefix: st.P.slice(),
+        interval: null,
+        candidates: [],
+        table: clone(st.XM || st.X),
+        path: []
+      }));
+    }
+
+    for (var i = 0; i < n; i++) {
+      S.steps.push(makeStep({
+        line: 6, phase: 'base', tag: 'eval',
+        desc: '第 6 行：长度为 1 的基例 X(' + i + ',' + i + ') = v[' + i + '] = ' + S.data.values[i] + '。当前行动者拥有这枚硬币。',
+        values: S.data.values.slice(),
+        prefix: st.P.slice(),
+        interval: [i, i],
+        candidates: [],
+        table: clone(st.XM || st.X),
+        path: []
+      }));
+    }
+
+    for (var length = 2; length <= n; length++) {
+      for (var i = 0; i + length <= n; i++) {
+        var j = i + length - 1;
+        var remainL = st.P[j + 1] - st.P[i + 1];
+        var remainR = st.P[j] - st.P[i];
+        var candidates = [];
+        var desc = '';
+
+        if (S.mode === 'zero') {
+          var takeL = S.data.values[i] + remainL - (st.X[i + 1][j]);
+          var takeR = S.data.values[j] + remainR - (st.X[i][j - 1]);
+          candidates.push({ side: 'L', value: takeL, expr: 'v[' + i + '] + S(' + (i + 1) + ',' + j + ') − X(' + (i + 1) + ',' + j + ') = ' + S.data.values[i] + ' + ' + remainL + ' − ' + st.X[i + 1][j] + ' = ' + takeL });
+          candidates.push({ side: 'R', value: takeR, expr: 'v[' + j + '] + S(' + i + ',' + (j - 1) + ') − X(' + i + ',' + (j - 1) + ') = ' + S.data.values[j] + ' + ' + remainR + ' − ' + st.X[i][j - 1] + ' = ' + takeR });
+          if (takeL >= takeR) {
+            st.X[i][j] = takeL;
+            st.choice[i][j] = 'L';
+            desc = '第 18～20 行：左取候选 ' + takeL + ' 不小于右取候选 ' + takeR + '，写入 X(' + i + ',' + j + ') = ' + takeL + '，选择左端 v[' + i + ']。';
+          } else {
+            st.X[i][j] = takeR;
+            st.choice[i][j] = 'R';
+            desc = '第 18～20 行：右取候选 ' + takeR + ' 更大，写入 X(' + i + ',' + j + ') = ' + takeR + '，选择右端 v[' + j + ']。';
+          }
+        } else {
+          var meL = S.data.values[i] + st.XY[i + 1][j];
+          var meR = S.data.values[j] + st.XY[i][j - 1];
+          var youL = st.XM[i + 1][j];
+          var youR = st.XM[i][j - 1];
+          var bestMe = meL >= meR ? meL : meR;
+          var bestYou = youL <= youR ? youL : youR;
+          candidates.push({ side: 'L', value: meL, expr: 'X(' + (i + 1) + ',' + j + ',你) + v[' + i + '] = ' + st.XY[i + 1][j] + ' + ' + S.data.values[i] + ' = ' + meL });
+          candidates.push({ side: 'R', value: meR, expr: 'X(' + i + ',' + (j - 1) + ',你) + v[' + j + '] = ' + st.XY[i][j - 1] + ' + ' + S.data.values[j] + ' = ' + meR });
+          st.XM[i][j] = bestMe;
+          st.XY[i][j] = bestYou;
+          st.choiceM[i][j] = meL >= meR ? 'L' : 'R';
+          st.choiceY[i][j] = youL <= youR ? 'L' : 'R';
+          desc = '第 14～16 行：先算“我”取左/右的最大值 ' + meL + '/' + meR + '，再算对手最小化“我”收益的 ' + youL + '/' + youR + '；写入 X(' + i + ',' + j + ',我) = ' + bestMe + '，X(' + i + ',' + j + ',你) = ' + bestYou + '。';
+        }
+
+        S.steps.push(makeStep({
+          line: 12, phase: S.mode === 'zero' ? 'zero' : 'turn', tag: 'write',
+          desc: desc,
+          values: S.data.values.slice(),
+          prefix: st.P.slice(),
+          interval: [i, j],
+          candidates: candidates,
+          table: clone(st.XM || st.X),
+          choice: S.mode === 'zero' ? st.choice : [st.choiceM, st.choiceY]
+        }));
+      }
+    }
+
+    var finalDesc = S.mode === 'zero'
+      ? '算法结束：原问题 X(0,' + (n - 1) + ') = ' + (st.X[0][n - 1]) + '。先手保证收益为 ' + st.X[0][n - 1] + '，对手获得剩余总和 ' + (st.sum - st.X[0][n - 1]) + '。'
+      : '算法结束：原问题 X(0,' + (n - 1) + ',我) = ' + st.XM[0][n - 1] + '，即先手最终最优收益为 ' + st.XM[0][n - 1] + '；对手局中 X(0,' + (n - 1) + ',你) = ' + st.XY[0][n - 1] + '。';
+    S.steps.push(makeStep({
+      line: 21, phase: 'final', tag: 'final',
+      desc: finalDesc,
+      values: S.data.values.slice(),
+      prefix: st.P.slice(),
+      interval: [0, n - 1],
+      candidates: [],
+      table: clone(st.XM || st.X),
+      choice: S.mode === 'zero' ? st.choice : [st.choiceM, st.choiceY],
+      path: S.mode === 'zero' ? reconstructPathZero(st) : reconstructPathTurn(st)
+    }));
+    S.cur = 0;
+    return S.steps;
+  }
+
+  function reconstructPathZero(st) {
+    var path = [];
+    var i = 0, j = st.n - 1;
+    while (i <= j) {
+      if (i === j) { path.push({ side: 'C', i: i, value: st.X[i][i] }); break; }
+      var side = st.choice[i][j] || 'L';
+      if (side === 'L') { path.push({ side: 'L', i: i, value: st.X[i][j] }); i++; }
+      else { path.push({ side: 'R', i: j, value: st.X[i][j] }); j--; }
+    }
+    return path;
+  }
+
+  function reconstructPathTurn(st) {
+    var path = [];
+    var i = 0, j = st.n - 1, player = 'M';
+    while (i <= j) {
+      if (i === j) {
+        if (player === 'M') path.push({ side: 'C', i: i, value: st.XM[i][i] });
+        break;
+      }
+      var side = player === 'M' ? st.choiceM[i][j] : st.choiceY[i][j];
+      if (side === 'L') { path.push({ side: 'L', player: player, i: i, value: player === 'M' ? st.XM[i][j] : st.XY[i][j] }); i++; }
+      else { path.push({ side: 'R', player: player, i: j, value: player === 'M' ? st.XM[i][j] : st.XY[i][j] }); j--; }
+      player = player === 'M' ? 'Y' : 'M';
+    }
+    return path;
+  }
+
+  function bruteZero(values, i, j) {
+    if (i > j) return 0;
+    if (i === j) return values[i];
+    var takeL = values[i] + (rangeSum(values, i + 1, j) - bruteZero(values, i + 1, j));
+    var takeR = values[j] + (rangeSum(values, i, j - 1) - bruteZero(values, i, j - 1));
+    return Math.max(takeL, takeR);
+  }
+
+  function bruteTurn(values, i, j, player) {
+    if (i > j) return 0;
+    if (i === j) return player === 'M' ? values[i] : 0;
+    if (player === 'M') return Math.max(values[i] + bruteTurn(values, i + 1, j, 'Y'), values[j] + bruteTurn(values, i, j - 1, 'Y'));
+    return Math.min(bruteTurn(values, i + 1, j, 'M'), bruteTurn(values, i, j - 1, 'M'));
+  }
+
+  function rangeSum(values, i, j) {
+    var sum = 0;
+    for (var k = i; k <= j; k++) sum += values[k];
+    return sum;
+  }
+
+  function verify() {
+    if (!S.data || !S.state) return { ok: false, message: '尚无输入' };
+    var values = S.data.values;
+    var expected = S.mode === 'zero' ? bruteZero(values, 0, values.length - 1) : bruteTurn(values, 0, values.length - 1, 'M');
+    var got = S.state.X ? S.state.X[0][values.length - 1] : S.state.XM[0][values.length - 1];
+    var ok = expected === got;
+    return { ok: ok, expected: expected, got: got, message: ok ? '✓ 独立 minimax 暴力与 DP 结果一致：' + got : '✗ 独立校验失败，暴力期望 ' + expected + '，DP 得到 ' + got };
+  }
+
+  function renderTable(step) {
+    var n = S.state ? S.state.n : S.data.values.length;
+    var table = step.table;
+    if (!table || !table.length) return '<div class="note">暂无表格。</div>';
+    var html = '<table><thead><tr><th class="idx">i\\j</th>';
+    for (var j = 0; j < n; j++) html += '<th class="idx">' + j + '</th>';
+    html += '</tr></thead><tbody>';
+    for (var i = 0; i < n; i++) {
+      html += '<tr><td class="idx">' + i + '</td>';
+      for (var j = 0; j < n; j++) {
+        var value = table[i][j];
+        var cls = [];
+        if (step.interval && step.interval[0] === i && step.interval[1] === j) cls.push('cur');
+        else if (value !== null && i <= j) cls.push('old');
+        html += '<td class="' + cls.join(' ') + '">' + num(value) + '</td>';
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function renderPath(step) {
+    if (!step.path || !step.path.length) return '<div class="note">末步显示最优取币路径。</div>';
+    var html = '<div class="slots">';
+    for (var i = 0; i < step.path.length; i++) {
+      var item = step.path[i];
+      var text = item.side === 'C' ? '取 ' + item.i : (item.side === 'L' ? '取左 ' + item.i : '取右 ' + item.i) + (item.player ? '（' + item.player + '）' : '');
+      html += '<div class="slot target">' + esc(text) + '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function esc(text) {
+    return String(text).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function render() {
+    var st = S.steps[S.cur];
+    if (!st) return;
+    if ($('desc')) {
+      $('desc').textContent = st.desc;
+      $('desc').className = 'desc t-' + st.tag;
+    }
+    if ($('counter')) $('counter').textContent = S.cur + ' / ' + (S.steps.length - 1);
+    if ($('scrub')) { $('scrub').max = String(Math.max(0, S.steps.length - 1)); $('scrub').value = String(S.cur); }
+    if ($('chips')) {
+      var chips = [];
+      chips.push('<span class="chip">阶段 <b>' + esc(st.phase) + '</b></span>');
+      if (st.interval) chips.push('<span class="chip ci">区间 <b>[' + st.interval[0] + ', ' + st.interval[1] + ']</b></span>');
+      if (st.line) chips.push('<span class="chip cv">伪代码行 <b>' + st.line + '</b></span>');
+      if (S.data) chips.push('<span class="chip">n <b>' + S.data.values.length + '</b></span>');
+      $('chips').innerHTML = chips.join('');
+    }
+    if ($('values')) {
+      var valHtml = '';
+      for (var i = 0; i < S.data.values.length; i++) {
+        var cls = st.interval && i >= st.interval[0] && i <= st.interval[1] ? 'slot cur' : 'slot';
+        valHtml += '<div class="' + cls + '">' + S.data.values[i] + '</div>';
+      }
+      $('values').innerHTML = valHtml;
+    }
+    if ($('prefix')) {
+      var prefHtml = '';
+      for (var p = 0; p < st.prefix.length; p++) prefHtml += '<div class="slot">' + st.prefix[p] + '</div>';
+      $('prefix').innerHTML = prefHtml;
+    }
+    if ($('candidatePanel')) {
+      if (!st.candidates || !st.candidates.length) {
+        $('candidatePanel').innerHTML = '<div class="note">当前步骤没有新候选写入。</div>';
+      } else {
+        var rows = '';
+        for (var c = 0; c < st.candidates.length; c++) {
+          var candidate = st.candidates[c];
+          rows += '<div class="panel"><div class="ptitle">取' + (candidate.side === 'L' ? '左' : '右') + '候选</div><div class="note">' + esc(candidate.expr) + '</div></div>';
+        }
+        $('candidatePanel').innerHTML = rows;
+      }
+    }
+    if ($('tableBox')) $('tableBox').innerHTML = renderTable(st);
+    if ($('pathBox')) $('pathBox').innerHTML = renderPath(st);
+    if ($('verifyBox')) {
+      var result = verify();
+      $('verifyBox').innerHTML = '<span class="' + (result.ok ? 'ok' : 'bad') + '">' + esc(result.message) + '</span><span>期望 ' + num(result.expected) + ' / 实际 ' + num(result.got) + '</span>';
+    }
+
+    var blocks = document.querySelectorAll('.blk');
+    for (var b = 0; b < blocks.length; b++) {
+      var lines = blocks[b].dataset.lines || '';
+      var active = lines.split(',').map(function (x) { return x.trim(); }).indexOf(String(st.line)) >= 0;
+      blocks[b].classList.toggle('dim', !active);
+    }
+    var lines = document.querySelectorAll('.ln');
+    for (var l = 0; l < lines.length; l++) {
+      lines[l].classList.toggle('active', String(lines[l].dataset.line) === String(st.line));
+    }
+  }
+
+  function go(idx) {
+    if (!S.steps.length) return;
+    S.cur = clamp(idx, 0, S.steps.length - 1);
+    render();
+    return S.cur;
+  }
+
+  function stepBy(delta) {
+    pause();
+    go(S.cur + delta);
+  }
+
+  function play() {
+    if (S.playing || !S.steps.length) return;
+    S.playing = true;
+    if ($('btnPlay')) $('btnPlay').textContent = '暂停';
+    go(Math.min(S.cur + 1, S.steps.length - 1));
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      if (S.cur >= S.steps.length - 1) pause();
+      else go(S.cur + 1);
+    }, parseInt(($('speedSel') ? $('speedSel').value : 220), 10));
+  }
+
+  function pause() {
+    S.playing = false;
+    if ($('btnPlay')) $('btnPlay').textContent = '播放';
+    clearInterval(S.timer);
+    S.timer = null;
+  }
+
+  function applyParsed(parsed) {
+    pause();
+    if (parsed.error) {
+      S.steps = [makeStep({ phase: 'fail', desc: parsed.error, tag: 'fail' })];
+      S.cur = 0;
+      render();
+      return;
+    }
+    S.mode = parsed.data.mode;
+    buildSteps(parsed.data);
+    if ($('modeSel')) $('modeSel').value = S.mode;
+    render();
+  }
+
+  function applyCustom() {
+    applyParsed(parseInput(($('customInput') ? $('customInput').value : '')));
+  }
+
+  function regenerate() {
+    S.mode = $('modeSel') ? $('modeSel').value : 'zero';
+    applyParsed(sampleData($('sampleSel') ? $('sampleSel').value : 'default'));
+  }
+
+  var COIN_API = {
+    buildSteps: buildSteps,
+    getSteps: function () { return S.steps; },
+    goTo: function (idx) { pause(); return go(idx); },
+    verify: verify,
+    currentIndex: function () { return S.cur; }
+  };
+  if (typeof globalThis !== 'undefined') globalThis.COIN_API = COIN_API;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if ($('sampleSel')) $('sampleSel').addEventListener('change', regenerate);
+    if ($('modeSel')) $('modeSel').addEventListener('change', regenerate);
+    if ($('btnApply')) $('btnApply').addEventListener('click', applyCustom);
+    if ($('btnRand')) $('btnRand').addEventListener('click', function () { pause(); applyParsed(randomData()); });
+    if ($('customInput')) $('customInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+    if ($('btnFirst')) $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+    if ($('btnPrev')) $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+    if ($('btnNext')) $('btnNext').addEventListener('click', function () { stepBy(1); });
+    if ($('btnLast')) $('btnLast').addEventListener('click', function () { pause(); go(S.steps.length - 1); });
+    if ($('btnPlay')) $('btnPlay').addEventListener('click', play);
+    if ($('scrub')) $('scrub').addEventListener('input', function () { pause(); go(parseInt(this.value, 10)); });
+    if ($('speedSel')) $('speedSel').addEventListener('change', function () { if (S.playing) play(); });
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+      else if (e.key === ' ') { e.preventDefault(); if (S.playing) pause(); else play(); }
+    });
+    regenerate();
+  });
+</script>
+</body>
+</html>

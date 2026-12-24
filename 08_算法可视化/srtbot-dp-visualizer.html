@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRTBOT 与保龄球 DP · 分步可视化</title>
+<style>
+:root{
+  --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+  --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8; --green:#34d399;
+  --amber:#fbbf24; --red:#fb7185; --purple:#a78bfa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+  color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 18px 46px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.head h1{margin:0 0 6px;font-size:25px;letter-spacing:.5px}
+.head h1 em{font-style:normal;color:var(--accent)}
+.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+.sub b{color:#b9ccea;font-weight:600}
+.back{white-space:nowrap;font-size:12px;color:#b8d3ee;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:rgba(14,23,39,.72)}
+.back:hover{color:#fff;border-color:#2c4267}
+.toolbar{
+  position:sticky;top:0;z-index:30;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  margin:14px 0;padding:10px 12px;
+  background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-radius:12px;
+}
+.toolbar .lbl{font-size:12px;color:var(--dim)}
+.btn{
+  appearance:none;font-family:inherit;font-size:13px;line-height:1;
+  padding:8px 12px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--line);background:#16233a;color:var(--txt);
+  transition:background .16s,border-color .16s,transform .1s;
+}
+.btn:hover{background:#1e2e4b;border-color:#2c4267}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+.btn.primary:hover{background:#17566e}
+select,.txtinput{
+  font-family:inherit;font-size:13px;color:var(--txt);
+  background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+}
+select:focus,.txtinput:focus{border-color:#2c4267}
+.txtinput{width:220px}
+.grid{display:grid;grid-template-columns:386px minmax(0,1fr);gap:14px}
+.grid>*{min-width:0}
+.card{
+  background:linear-gradient(180deg,#101a2b,#0c1424);
+  border:1px solid var(--line);border-radius:14px;padding:14px;
+  box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+}
+.code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+.blk{margin-bottom:14px;transition:opacity .22s}
+.blk.dim{opacity:.42}
+.blk .fn{
+  margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+}
+.blk .fn span{color:#5f7799;font-weight:400}
+.ln{
+  display:flex;gap:10px;align-items:baseline;
+  padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:12.5px;line-height:1.55;white-space:pre;
+  transition:background .16s,border-left-color .16s,color .16s;
+}
+.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+.ln.active .no{color:var(--accent)}
+.code-note{
+  margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+  font-size:11.5px;color:#6b82a3;line-height:1.7;
+}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:82px;text-align:right}
+.scrub{flex:1 1 150px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+.panel{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+.ptitle{font-size:11.5px;color:#7e94b4;letter-spacing:.4px;margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ptitle em{font-style:normal;color:#a9c0dd;font-family:ui-monospace,monospace;font-size:11px}
+.slots{display:flex;flex-wrap:wrap;gap:4px}
+.slot{
+  min-width:38px;height:34px;padding:0 7px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-family:ui-monospace,monospace;font-size:12px;
+  background:#16233a;border:1px solid #22324e;color:#d3e2f5;
+  transition:background .18s,border-color .18s,color .18s,transform .18s;
+}
+.slot.base{background:#14283c;border-color:#2c4267;color:#9fe0ff}
+.slot.written{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2;border-color:#2e7d5c}
+.slot.flash{box-shadow:0 0 0 2px rgba(56,189,248,.35);transform:translateY(-2px)}
+.slot.memo{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#f0a91c}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+th,td{border:1px solid #1b2942;padding:6px 8px;text-align:center;vertical-align:middle}
+th{background:#0d1a2b;color:#a9c0dd;font-weight:600;white-space:nowrap}
+td.cur{background:rgba(56,189,248,.15);color:#fff}
+td.lo{background:#101d2c;color:#a7c7e8}
+td.hi{background:#101d2c;color:#c8dcf4}
+td.pair{background:rgba(251,191,36,.14);color:#ffe7a8}
+.cands{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.cand{background:#13203a;border:1px solid #1e2e49;border-radius:9px;padding:8px 10px;font-size:12px}
+.cand b{color:#eaf3ff}
+.cand.win{background:#0f2e28;border-color:#1d5f57;color:#c8f5e8}
+.cand.bad{background:#221419;border-color:#6d2b38;color:#ffd8de}
+.desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}
+.desc.t-base{border-left-color:#a78bfa}
+.desc.t-memo{border-left-color:var(--amber)}
+.desc.t-write{border-left-color:var(--green)}
+.desc.t-final{border-left-color:var(--green);background:#0b1e19}
+.desc.t-fail{border-left-color:var(--red);background:#180c13}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+.chip b{font-weight:700;color:#eaf3ff}
+.chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+.chip.cm{border-color:#8a6620;background:#251c0d;color:#ffd987}
+.chip.cf{border-color:#1e6a86;background:#0d2231;color:#9fe0ff}
+.verdict{margin-top:10px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2941;font-size:13px;color:#c7d8f3}
+.verdict.ok{border-color:#1d5f57;background:#0b1e19;color:#a8f0d6}
+.verdict.bad{border-color:#6d2b38;background:#180c13;color:#ffb4c1}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.stack{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.7;color:#c7d8f3}
+.tree{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.75;color:#c7d8f3;white-space:pre-wrap}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:4px 0 12px;font-size:11.5px;color:#8ea6c5}
+.lg{display:inline-flex;align-items:center;gap:5px}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+@media(max-width:980px){.grid{grid-template-columns:1fr}.panels{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1>SRTBOT 与保龄球 DP <em>· 分步可视化</em></h1>
+      <p class="sub">定位：MIT 6.006 Spring 2020 <b>L15 Dynamic Programming</b>；CLRS 第 3 版第 15 章 §15.1。把重复子问题压成依赖 DAG，再用 memoization 或自底向上表格求解。</p>
+      <p class="sub">配套笔记：<a href="../07_算法专题笔记/61_SRTBOT与动态规划依赖图.md">61 · SRTBOT 与动态规划依赖图</a></p>
+    </div>
+    <a class="back" href="../index.html">← 返回课程目录</a>
+  </header>
+
+  <div class="toolbar">
+    <span class="lbl">模式</span>
+    <select id="modeSel"><option value="bottom-up">自底向上表格</option><option value="memo">自顶向下 memo</option><option value="recursive">递归树对比</option></select>
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default">默认 6 瓶</option>
+      <option value="short">两瓶</option>
+      <option value="negative">含负数</option>
+      <option value="zero">含 0</option>
+    </select>
+    <input class="txtinput" id="input" placeholder="例如：2,3,1,4,2,3">
+    <button class="btn primary" id="applyBtn">应用</button>
+    <button class="btn" id="randBtn">随机</button>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" id="blkBottom">
+        <p class="fn">BOWL(v) <span>// 自底向上表格</span></p>
+        <div class="ln" data-line="1"><span class="no">1</span><span>n = |v|</span></div>
+        <div class="ln" data-line="2"><span class="no">2</span><span>B[0..n+1] = 0</span></div>
+        <div class="ln" data-line="3"><span class="no">3</span><span>for i = n - 1 downto 0</span></div>
+        <div class="ln" data-line="4"><span class="no">4</span><span>best = B[i+1]</span></div>
+        <div class="ln" data-line="5"><span class="no">5</span><span>best = max(best, v[i] + B[i+1])</span></div>
+        <div class="ln" data-line="6"><span class="no">6</span><span>if i + 1 < n</span></div>
+        <div class="ln" data-line="7"><span class="no">7</span><span>best = max(best, v[i] * v[i+1] + B[i+2])</span></div>
+        <div class="ln" data-line="8"><span class="no">8</span><span>B[i] = best</span></div>
+        <div class="ln" data-line="9"><span class="no">9</span><span>return B[0]</span></div>
+      </div>
+      <div class="blk" id="blkMemo">
+        <p class="fn">BOWL-MEMO(i, v, memo) <span>// 自顶向下记忆化</span></p>
+        <div class="ln" data-line="1"><span class="no">1</span><span>if i >= |v|</span></div>
+        <div class="ln" data-line="2"><span class="no">2</span><span>return 0</span></div>
+        <div class="ln" data-line="3"><span class="no">3</span><span>if i in memo</span></div>
+        <div class="ln" data-line="4"><span class="no">4</span><span>return memo[i]</span></div>
+        <div class="ln" data-line="5"><span class="no">5</span><span>best = BOWL-MEMO(i + 1, v, memo)</span></div>
+        <div class="ln" data-line="6"><span class="no">6</span><span>best = max(best, v[i] + BOWL-MEMO(i + 1, v, memo))</span></div>
+        <div class="ln" data-line="7"><span class="no">7</span><span>if i + 1 < |v|</span></div>
+        <div class="ln" data-line="8"><span class="no">8</span><span>best = max(best, v[i] * v[i+1] + BOWL-MEMO(i + 2, v, memo))</span></div>
+        <div class="ln" data-line="9"><span class="no">9</span><span>memo[i] = best</span></div>
+        <div class="ln" data-line="10"><span class="no">10</span><span>return best</span></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="transport">
+        <button class="btn" id="firstBtn">首步</button>
+        <button class="btn" id="prevBtn">后退</button>
+        <button class="btn primary" id="nextBtn">单步</button>
+        <button class="btn" id="lastBtn">末步</button>
+        <button class="btn" id="playBtn">自动播放</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <select id="speedSel"><option value="700">慢</option><option value="420" selected>中</option><option value="220">快</option></select>
+        <span class="counter" id="counter">0 / 0</span>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panels">
+        <div class="panel">
+          <div class="ptitle">瓶子与后缀分数 <em>v / B</em></div>
+          <div class="table-wrap"><table><thead><tr><th>i</th><th>v[i]</th><th>B[i]</th><th>当前选择</th></tr></thead><tbody id="valueBody"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">当前状态三类候选 <em>skip / one / pair</em></div>
+          <div class="cands" id="cands"></div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">依赖与记忆 <em>stack / memo</em></div>
+          <div class="stack" id="stackBox">—</div>
+        </div>
+        <div class="panel">
+          <div class="ptitle">递归树对比 <em>naive / states</em></div>
+          <div class="tree" id="treeBox">—</div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict">—</div>
+    </section>
+  </div>
+</div>
+
+<script>
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function num(x){ return Number.isInteger(x) ? String(x) : String(Math.round(x * 10000) / 10000); }
+function clone(x){ return JSON.parse(JSON.stringify(x)); }
+function randInt(n){ return Math.floor(Math.random() * (n + 1)) - 1; }
+function randVec(n){
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(randInt(7));
+  if (out.length > 1 && out.every(function(x){ return x === 0; })) out[0] = 2;
+  return out;
+}
+var samples = {
+  default: [2,3,1,4,2,3],
+  short: [4,5],
+  negative: [-2,3,-4,2,-1],
+  zero: [0,2,0,3,1]
+};
+var STATE = { input: [], mode: 'bottom-up', steps: [], cur: 0, timer: null, playing: false };
+
+function parseInput(raw){
+  var parts = String(raw || '').split(/[\s,]+/).filter(function(x){ return x.length; });
+  if (!parts.length) throw new Error('请输入至少一个整数。');
+  var v = [];
+  for (var i = 0; i < parts.length; i++) {
+    var x = Number(parts[i]);
+    if (!Number.isFinite(x) || !Number.isInteger(x)) throw new Error('输入必须全部是整数：' + esc(parts[i]) + '。');
+    v.push(x);
+  }
+  if (v.length > 8) throw new Error('为保证单屏可读，最多支持 8 个瓶子。');
+  return v;
+}
+
+function bruteForce(v){
+  var n = v.length;
+  var best = -Infinity;
+  function dfs(i, score, taken){
+    if (i >= n){
+      if (score > best) best = score;
+      return;
+    }
+    dfs(i + 1, score, taken);
+    if (!taken[i]) dfs(i + 1, score + v[i], taken);
+    if (i + 1 < n && !taken[i] && !taken[i + 1]) {
+      taken[i] = true; taken[i + 1] = true;
+      dfs(i + 2, score + v[i] * v[i + 1], taken);
+      taken[i] = false; taken[i + 1] = false;
+    }
+  }
+  dfs(0, 0, new Array(n));
+  return best;
+}
+
+function baseState(v){
+  var n = v.length;
+  var B = [];
+  var take = [];
+  for (var i = 0; i <= n + 1; i++) B.push(0);
+  for (var j = 0; j < n; j++) take.push('NONE');
+  return { v: v.slice(), n: n, B: B, take: take, memo: {}, stack: [], cands: [], answer: 0, path: [], naiveCalls: 0, stateCount: n };
+}
+
+function candidateTriple(state, i){
+  var v = state.v, B = state.B, n = state.n;
+  var skip = B[i + 1];
+  var one = v[i] + B[i + 1];
+  var pair = i + 1 < n ? v[i] * v[i + 1] + B[i + 2] : null;
+  return [{ key:'skip', label:'跳过 i', formula:'B[i+1] = ' + num(skip), value:skip },
+          { key:'one', label:'单打 i', formula:'v[i] + B[i+1] = ' + num(v[i]) + ' + ' + num(B[i + 1]) + ' = ' + num(one), value:one },
+          { key:'pair', label:'双打 i,i+1', formula: i + 1 < n ? 'v[i]·v[i+1] + B[i+2] = ' + num(v[i]) + '·' + num(v[i + 1]) + ' + ' + num(B[i + 2]) + ' = ' + num(pair) : '不存在', value:pair }];
+}
+
+function chooseCandidate(cands){
+  var alive = cands.filter(function(c){ return c.value !== null; });
+  if (!alive.length) return null;
+  var win = alive[0];
+  for (var i = 1; i < alive.length; i++) if (alive[i].value > win.value) win = alive[i];
+  return win;
+}
+
+function finalPath(state){
+  var i = 0, path = [], total = 0;
+  while (i < state.n) {
+    var kind = state.take[i];
+    if (kind === 'ONE') { path.push({ i:i, kind:'ONE', value:state.v[i] }); total += state.v[i]; i += 1; }
+    else if (kind === 'PAIR') { path.push({ i:i, kind:'PAIR', value:state.v[i] * state.v[i + 1] }); total += state.v[i] * state.v[i + 1]; i += 2; }
+    else { path.push({ i:i, kind:'SKIP', value:0 }); i += 1; }
+  }
+  state.path = path;
+  state.answer = total;
+}
+
+function buildBottomUpSteps(v){
+  var st = baseState(v), steps = [], i, c, win;
+  steps.push({ line:2, phase:'init', tag:'base', desc:'初始化：B[n]=B[n+1]=0，两个空后缀是基例；其余后缀先记为 0，等待从右向左倒推。', snapshot:clone(st), cands:[] });
+  for (i = st.n - 1; i >= 0; i--) {
+    st.stack = [i];
+    st.cands = candidateTriple(st, i);
+    steps.push({ line:4, phase:'candidate', tag:'init', i:i, desc:'第 ' + (st.n - i) + ' 步：处理后缀 i = ' + i + '。先准备三个候选：跳过、单打、双打。', snapshot:clone(st), cands:clone(st.cands) });
+    for (var k = 0; k < st.cands.length; k++) {
+      c = st.cands[k];
+      if (c.value !== null) steps.push({ line:k === 0 ? 4 : k === 1 ? 5 : 7, phase:'candidate', tag:'init', i:i, c:c.key, desc:'候选 ' + c.label + '：' + c.formula + '。', snapshot:clone(st), cands:clone(st.cands), active:k });
+    }
+    win = chooseCandidate(st.cands);
+    if (win) st.take[i] = win.key === 'pair' ? 'PAIR' : win.key === 'one' ? 'ONE' : 'SKIP';
+    st.B[i] = win ? win.value : 0;
+    steps.push({ line:8, phase:'write', tag:'write', i:i, choice:st.take[i], desc:'写入 B[' + i + '] = ' + num(st.B[i]) + '，选择为 ' + st.take[i] + '。右侧更大下标的状态都已经算好，因此依赖方向合法。', snapshot:clone(st), cands:clone(st.cands) });
+  }
+  finalPath(st);
+  steps.push({ line:9, phase:'final', tag:'final', desc:'原问题是 B[0] = ' + num(st.answer) + '。沿 take 回溯得到实际打法，并用暴力枚举独立复核。', snapshot:clone(st), cands:[] });
+  return steps;
+}
+
+function buildMemoSteps(v){
+  var st = baseState(v), steps = [], i;
+  st.stack = [0];
+  steps.push({ line:1, phase:'call', tag:'base', desc:'从 BOWL-MEMO(0) 开始。递归调用会把同一个后缀 i 从多个父状态再次拉出来。', snapshot:clone(st), cands:[] });
+  var visits = [];
+  for (i = 0; i < Math.min(st.n, 3); i++) {
+    st.stack.push(i + 1);
+    visits.push(i + 1);
+    steps.push({ line:5, phase:'call', tag:'init', i:i, desc:'递归树向下扩展：状态 ' + i + ' 先调用状态 ' + (i + 1) + '，栈为 ' + st.stack.join(' → ') + '。', snapshot:clone(st), cands:[] });
+  }
+  for (i = st.n - 1; i >= 0; i--) {
+    st.stack = [i];
+    st.cands = candidateTriple(st, i);
+    steps.push({ line:4, phase:'candidate', tag:'init', i:i, desc:'计算后缀 i = ' + i + '：先查 memo，再展开三类候选。', snapshot:clone(st), cands:clone(st.cands) });
+    var hit = st.memo[i + 1];
+    if (i + 1 < st.n && hit !== undefined) {
+      steps.push({ line:4, phase:'memo', tag:'memo', i:i, desc:'memo 命中：memo[' + (i + 1) + '] = ' + num(hit) + '，跳过重复展开；状态 ' + (i + 1) + ' 只算一次。', snapshot:clone(st), cands:clone(st.cands), memoHit:i + 1 });
+    }
+    var win = chooseCandidate(st.cands);
+    st.B[i] = win ? win.value : 0;
+    st.take[i] = win ? (win.key === 'pair' ? 'PAIR' : win.key === 'one' ? 'ONE' : 'SKIP') : 'NONE';
+    st.memo[i] = st.B[i];
+    steps.push({ line:9, phase:'write', tag:'write', i:i, choice:st.take[i], desc:'memo[' + i + '] = B[' + i + '] = ' + num(st.B[i]) + '，选择为 ' + st.take[i] + '。', snapshot:clone(st), cands:clone(st.cands) });
+  }
+  finalPath(st);
+  steps.push({ line:10, phase:'final', tag:'final', desc:'memo 版原问题为 ' + num(st.answer) + '。与自底向上表格同值，说明共享子问题被正确压缩。', snapshot:clone(st), cands:[] });
+  return steps;
+}
+
+function buildRecursiveSteps(v){
+  var st = baseState(v), steps = [], i, c, win;
+  st.stack = [0];
+  steps.push({ line:1, phase:'call', tag:'base', desc:'朴素递归从 B(0) 开始，没有 memo，递归树会重复展开完全相同的后缀。', snapshot:clone(st), cands:[] });
+  for (i = 0; i < Math.min(st.n, 4); i++) {
+    st.stack.push(i + 1);
+    steps.push({ line:5, phase:'call', tag:'init', i:i, desc:'递归树向下展开：' + st.stack.join(' → ') + '。相同后缀会在不同路径再次出现。', snapshot:clone(st), cands:[] });
+  }
+  st.naiveCalls = Math.min(3 ** st.n, 100000);
+  steps.push({ line:2, phase:'tree', tag:'base', desc:'朴素递归的宽松调用上界约为 3^n = ' + st.naiveCalls + '，而真正需要计算的状态只有 n = ' + st.n + ' 个。', snapshot:clone(st), cands:[] });
+  for (i = st.n - 1; i >= 0; i--) {
+    st.stack = [i];
+    st.cands = candidateTriple(st, i);
+    steps.push({ line:4, phase:'candidate', tag:'init', i:i, desc:'若把递归树压成依赖 DAG，状态 i 只需处理一次。三类候选为：', snapshot:clone(st), cands:clone(st.cands) });
+    win = chooseCandidate(st.cands);
+    st.B[i] = win ? win.value : 0;
+    st.take[i] = win ? (win.key === 'pair' ? 'PAIR' : win.key === 'one' ? 'ONE' : 'SKIP') : 'NONE';
+    steps.push({ line:8, phase:'write', tag:'write', i:i, choice:st.take[i], desc:'DAG 状态 B[' + i + '] = ' + num(st.B[i]) + '，选择为 ' + st.take[i] + '。', snapshot:clone(st), cands:clone(st.cands) });
+  }
+  finalPath(st);
+  steps.push({ line:9, phase:'final', tag:'final', desc:'依赖 DAG 的答案是 B[0] = ' + num(st.answer) + '；递归树对比显示 DP 把指数级展开压成了线性状态数。', snapshot:clone(st), cands:[] });
+  return steps;
+}
+
+function buildSteps(rawInput, mode){
+  var v = parseInput(rawInput);
+  var m = mode || STATE.mode || 'bottom-up';
+  var steps;
+  if (m === 'memo') steps = buildMemoSteps(v);
+  else if (m === 'recursive') steps = buildRecursiveSteps(v);
+  else steps = buildBottomUpSteps(v);
+  STATE.input = v;
+  STATE.mode = m;
+  STATE.steps = steps;
+  STATE.cur = 0;
+  return steps;
+}
+
+function verifyResult(rawInput, mode){
+  try {
+    var v = parseInput(rawInput);
+    var steps = buildSteps(v, mode);
+    var last = steps[steps.length - 1];
+    var expected = bruteForce(v);
+    var ok = last.snapshot.answer === expected;
+    var reason = ok ? '暴力独立枚举与 DP 最终答案一致。' : ('DP 得到 ' + num(last.snapshot.answer) + '，暴力得到 ' + num(expected) + '。');
+    return { ok:ok, answer:last.snapshot.answer, expected:expected, reason:reason };
+  } catch (e) {
+    return { ok:false, answer:null, expected:null, reason:e.message };
+  }
+}
+
+function pill(cls, key, val){
+  return '<span class="chip ' + (cls || '') + '">' + esc(key) + ' <b>' + esc(val) + '</b></span>';
+}
+
+function renderStep(){
+  var st = STATE.steps[STATE.cur] || { line:1, desc:'准备开始…', snapshot:baseState(STATE.input || [0]), cands:[] };
+  var s = st.snapshot;
+  var v = $('valueBody');
+  var html = '';
+  for (var i = 0; i < s.n; i++) {
+    var cls = [];
+    if (st.i === i) cls.push('cur');
+    if (st.i === i && st.choice) cls.push('pair');
+    html += '<tr class="' + cls.join(' ') + '"><td>' + i + '</td><td>' + num(s.v[i]) + '</td><td>' + num(s.B[i]) + '</td><td>' + esc(s.take[i]) + '</td></tr>';
+  }
+  html += '<tr><td>' + s.n + '</td><td>—</td><td>' + num(s.B[s.n]) + '</td><td>BASE</td></tr>';
+  html += '<tr><td>' + (s.n + 1) + '</td><td>—</td><td>' + num(s.B[s.n + 1]) + '</td><td>BASE</td></tr>';
+  v.innerHTML = html;
+
+  var cands = st.cands || [];
+  var ch = '';
+  if (!cands.length) ch = '<div class="cand">本步不评估候选，展示当前状态或阶段。</div>';
+  for (var k = 0; k < cands.length; k++) {
+    var c = cands[k];
+    var cl = '';
+    var win = chooseCandidate(cands);
+    if (win && c.key === win.key) cl = 'win';
+    ch += '<div class="cand ' + cl + '"><b>' + esc(c.label) + '</b><br>' + esc(c.formula) + '<br>值：<b>' + (c.value === null ? '不存在' : num(c.value)) + '</b></div>';
+  }
+  $('cands').innerHTML = ch;
+
+  var chips = [pill('', '步数', STATE.cur + 1 + ' / ' + STATE.steps.length), pill('', '模式', STATE.mode === 'memo' ? 'memo' : STATE.mode === 'recursive' ? '递归树' : '自底向上')];
+  if (st.i !== undefined) chips.push(pill('ci', 'i', st.i));
+  if (st.choice) chips.push(pill('ci', '选择', st.choice));
+  chips.push(pill('', '状态数', s.stateCount));
+  if (st.phase === 'memo') chips.push(pill('cm', 'memo 命中', st.memoHit));
+  if (s.naiveCalls) chips.push(pill('cf', '朴素调用上界', s.naiveCalls));
+  chips.push(pill('', 'B[0]', num(s.B[0])));
+  $('chips').innerHTML = chips.join('');
+
+  var stack = s.stack.length ? s.stack.join(' → ') : '当前没有递归调用栈。';
+  if (Object.keys(s.memo).length) stack += '<br><br>memo：' + Object.keys(s.memo).sort(function(a,b){return a-b;}).map(function(key){ return 'memo[' + key + ']=' + num(s.memo[key]); }).join('，');
+  $('stackBox').innerHTML = esc(stack);
+
+  var tree = 'B(' + s.n + ') = B(' + (s.n - 1) + ') 依赖空后缀基例。\n';
+  for (var q = Math.min(s.n, 5) - 1; q >= 0; q--) tree += 'B(' + q + ') → B(' + (q + 1) + '), B(' + (q + 2) + ')（后者可能越界时只取单打）\n';
+  tree += '真正需要计算的状态：' + s.stateCount + ' 个；朴素递归调用上界：' + (s.naiveCalls || Math.min(3 ** s.n, 100000)) + '。';
+  $('treeBox').innerHTML = esc(tree);
+
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + (st.tag || 'init');
+  $('counter').textContent = (STATE.cur + 1) + ' / ' + STATE.steps.length;
+  $('scrub').value = String(STATE.cur);
+
+  var result;
+  try {
+    var brute = bruteForce(STATE.input);
+    result = { ok:st.snapshot.answer === brute, answer:st.snapshot.answer, expected:brute, reason:st.snapshot.answer === brute ? '暴力独立枚举与 DP 最终答案一致。' : 'DP 得到 ' + num(st.snapshot.answer) + '，暴力得到 ' + num(brute) + '。' };
+  } catch (e) {
+    result = { ok:false, answer:null, expected:null, reason:e.message };
+  }
+  var vd = $('verdict');
+  vd.className = 'verdict ' + (result.ok ? 'ok' : 'bad');
+  vd.innerHTML = (result.ok ? '✓ ' : '✗ ') + esc(result.reason) + '<br>DP 答案：<b>' + (result.answer === null ? '—' : num(result.answer)) + '</b>，暴力答案：<b>' + (result.expected === null ? '—' : num(result.expected)) + '</b>';
+
+  var lines = document.querySelectorAll('.ln');
+  lines.forEach(function(x){ x.classList.remove('active'); });
+  document.querySelectorAll('.ln[data-line="' + st.line + '"]').forEach(function(x){ x.classList.add('active'); });
+  document.getElementById('blkMemo').classList.toggle('dim', STATE.mode !== 'memo');
+  document.getElementById('blkBottom').classList.toggle('dim', STATE.mode === 'memo');
+}
+
+function pause(){
+  if (STATE.timer) { clearTimeout(STATE.timer); STATE.timer = null; }
+  STATE.playing = false;
+  var p = $('playBtn'); if (p) p.textContent = '自动播放';
+}
+function go(idx){
+  STATE.cur = Math.max(0, Math.min(STATE.steps.length - 1, idx));
+  renderStep();
+  return STATE.cur;
+}
+function stepBy(delta){
+  pause();
+  return go(STATE.cur + delta);
+}
+function play(){
+  if (!STATE.steps.length) return;
+  if (STATE.playing) { pause(); return; }
+  if (STATE.cur >= STATE.steps.length - 1) STATE.cur = 0;
+  STATE.playing = true;
+  $('playBtn').textContent = '暂停';
+  function tick(){
+    if (!STATE.playing) return;
+    var next = STATE.cur + 1;
+    if (next >= STATE.steps.length) { pause(); return; }
+    go(next);
+    STATE.timer = setTimeout(tick, Number($('speedSel').value || 420));
+  }
+  tick();
+}
+function regenerate(){
+  pause();
+  try {
+    buildSteps($('input').value || (samples[STATE.sample || 'default'] || []).join(','), STATE.mode);
+    renderStep();
+  } catch (e) {
+    STATE.steps = [];
+    STATE.cur = 0;
+    $('desc').textContent = '输入错误：' + e.message;
+    $('desc').className = 'desc t-fail';
+    $('chips').innerHTML = '';
+    $('verdict').className = 'verdict bad';
+    $('verdict').innerHTML = '✗ ' + esc(e.message);
+  }
+}
+
+var SRTBOT_API = {
+  buildSteps: buildSteps,
+  getSteps: function(){ return STATE.steps; },
+  goTo: function(idx){ pause(); return go(idx); },
+  verify: function(rawInput, mode){
+    return verifyResult(
+      rawInput === undefined ? STATE.input : rawInput,
+      mode || STATE.mode
+    );
+  }
+};
+if (typeof globalThis !== 'undefined') globalThis.SRTBOT_API = SRTBOT_API;
+
+function bind(){
+  if ($('modeSel')) $('modeSel').addEventListener('change', function(){ STATE.sample = $('sampleSel').value; STATE.mode = this.value; regenerate(); });
+  if ($('sampleSel')) $('sampleSel').addEventListener('change', function(){ STATE.sample = this.value; STATE.mode = $('modeSel').value; regenerate(); });
+  if ($('applyBtn')) $('applyBtn').addEventListener('click', regenerate);
+  if ($('randBtn')) $('randBtn').addEventListener('click', function(){ $('input').value = randVec(4 + Math.floor(Math.random() * 5)).join(','); regenerate(); });
+  if ($('input')) $('input').addEventListener('keydown', function(e){ if (e.key === 'Enter') regenerate(); });
+  if ($('firstBtn')) $('firstBtn').addEventListener('click', function(){ pause(); go(0); });
+  if ($('prevBtn')) $('prevBtn').addEventListener('click', function(){ stepBy(-1); });
+  if ($('nextBtn')) $('nextBtn').addEventListener('click', function(){ stepBy(1); });
+  if ($('lastBtn')) $('lastBtn').addEventListener('click', function(){ pause(); go(STATE.steps.length - 1); });
+  if ($('playBtn')) $('playBtn').addEventListener('click', play);
+  if ($('scrub')) $('scrub').addEventListener('input', function(){ pause(); go(parseInt(this.value, 10)); });
+  if ($('speedSel')) $('speedSel').addEventListener('change', function(){ if (STATE.playing) { var self = this; setTimeout(function(){ if (STATE.playing) { STATE.timer = setTimeout(function(){}, Number(self.value)); } }, 50); } });
+  document.addEventListener('keydown', function(e){
+    var tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  STATE.sample = 'default';
+  $('input').value = samples.default.join(',');
+  buildSteps($('input').value, STATE.mode);
+  $('scrub').max = String(Math.max(0, STATE.steps.length - 1));
+  bind();
+  renderStep();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>切钢条与子集和 · 伪多项式 DP 分步可视化</title>
+<style>
+:root{--bg:#080d17;--panel:#0e1727;--panel2:#111d31;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1260px;margin:0 auto;padding:22px 18px 44px}
+.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}
+.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.75}.sub b{color:#b9ccea}.sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px}.sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+.backlink{display:inline-block;margin-top:5px;font-size:12px;color:#5f7799;text-decoration:none;padding:3px 9px;border:1px solid var(--line);border-radius:999px}
+.toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;max-width:100%}.txtinput{width:180px}.txtinput.wide{width:260px}.txtinput::placeholder{color:#5a6f8f}
+.grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}.grid>*{min-width:0}
+.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+.code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}.blk{margin-bottom:13px}.blk.dim{opacity:.42}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+.ln{display:flex;gap:9px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+.ln .no{flex:none;width:17px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}
+.code-note{margin:2px 0 0 8px;padding-top:9px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+.banner{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.banner.t-candidate{border-left-color:var(--amber);background:#1d180a}.banner.t-best{border-left-color:var(--green);background:#0b1e19}.banner.t-init{border-left-color:#8aa3c2}.banner.t-invalid{border-left-color:var(--red);background:#180c13}
+.view-scroll{overflow-x:auto;margin-top:8px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);padding:8px}#mainView svg{display:block;margin:0 auto}
+.table-scroll{overflow-x:auto;margin-top:10px;border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:8px}.table{border-collapse:separate;border-spacing:4px;font-family:ui-monospace,monospace;font-size:11px;width:auto;min-width:100%;margin:0 auto}.table th,.table td{padding:3px 5px;text-align:center;border:1px solid #1d2c44;border-radius:7px;background:#111d31;color:#8fa6c6}.table th{color:#6b82a3;font-weight:600;background:#0d1726}.table td b{font-size:13px;color:#cfe0f5}.table td.cur{background:#332709;border-color:var(--amber);box-shadow:0 0 0 1px rgba(251,191,36,.28)}.table td.cur b{color:#ffe6a1}.table td.best{background:#0d251f;border-color:var(--green)}.table td.best b{color:#8fe3cf}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}.chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}.chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+.panels{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin-top:10px}.mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0;overflow-x:auto}.mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700}.mini table{width:100%;border-collapse:collapse;font-size:11.5px}.mini th,.mini td{padding:3px 6px;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}.mini th{color:var(--dim);font-weight:600}.mini tr.chg td,.mini td.cur{background:rgba(251,191,36,.14);color:#ffe6a1}.mini td.ok{color:#7defd6}.mini td.bad{color:#fb7185;font-weight:700}.mini td.na{color:#3f5170}
+.verify{margin-top:0;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}.verify-head{font-size:12.5px;line-height:1.75;color:#b9ccea}.verify-head b{color:#ffd76a}.verify-head .ok{color:#7defd6}.verify-head .bad{color:#fb7185}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:7px 0 0;font-size:11px;color:#8ea6c5}.lg{display:inline-flex;align-items:center;gap:5px}.dot{width:10px;height:10px;border-radius:3px;display:inline-block}.line{width:18px;height:0;border-top:2px solid #3b5b7d;display:inline-block}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.panels{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>切钢条与子集和 · <em>伪多项式 DP 分步可视化</em></h1>
+    <p class="sub">MIT 6.006 Spring 2020 · <b>L18 Dynamic Programming, Part 4：Rods, Subset Sum, Pseudopolynomial</b>；对应 CLRS 第 3 版 §15.1 切钢条与 §35.5 子集和。表格大小显式依赖数值长度 <code>L</code> 或目标和 <code>T</code>，若数值按二进制输入，<code>O(nT)</code> 是伪多项式而非位长多项式。<br>
+      <b>页面模型</b>：切钢条模式输入长度 <code>L</code> 与 <code>L+1</code> 个价格；子集和模式输入物品重量和目标 <code>T</code>。<br>
+      <b>配套笔记</b>：<a href="../07_算法专题笔记/65_切钢条子集和与伪多项式.md"><code>07_算法专题笔记/65_切钢条子集和与伪多项式.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">模式</span><select id="modeSel"><option value="rod" selected>切钢条</option><option value="subset">子集和</option></select>
+    <span class="lbl">样例</span><select id="sampleSel"><option value="default" selected>默认样例</option><option value="rod-negative">切钢条贪心反例</option><option value="subset-small">子集和最小</option><option value="subset-yes">子集和可凑</option><option value="custom">自定义</option></select>
+    <span class="lbl" id="rodLbl">长度 L</span><input class="txtinput" id="rodInput" value="7" placeholder="7">
+    <span class="lbl">价格表</span><input class="txtinput wide" id="valueInput" value="0,1,10,13,18,20,31,32" placeholder="0,1,10,...">
+    <span class="lbl" id="subAbl">物品 A</span><input class="txtinput wide" id="subInput" value="3,4,3,1" placeholder="3,4,3,1">
+    <span class="lbl">目标 T</span><input class="txtinput" id="targetInput" value="6" placeholder="6">
+    <button class="btn" id="btnApply">应用</button><button class="btn primary" id="btnRand">随机</button>
+    <span class="lbl">速度</span><select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+
+  <div class="grid">
+    <div class="card code-card">
+      <div class="blk"><div class="fn">CUT-ROD <span>// 一维最优值 DP</span></div><div class="ln"><span class="no">1</span><span>x[0] ← 0</span></div><div class="ln"><span class="no">2</span><span>choice[0] ← NIL</span></div><div class="ln"><span class="no">3</span><span>for ℓ ← 1 to L</span></div><div class="ln"><span class="no">4</span><span>x[ℓ] ← −∞</span></div><div class="ln"><span class="no">5</span><span>for p ← 1 to ℓ</span></div><div class="ln"><span class="no">6</span><span>candidate ← v[p] + x[ℓ−p]</span></div><div class="ln"><span class="no">7</span><span>if candidate &gt; x[ℓ]</span></div><div class="ln"><span class="no">8</span><span>x[ℓ] ← candidate</span></div><div class="ln"><span class="no">9</span><span>choice[ℓ] ← p</span></div><div class="ln"><span class="no">10</span><span>return x[L], RECONSTRUCT-CUTS</span></div><div class="code-note">不变量：准备算 <code>ℓ</code> 时，所有更短长度的最优值已填好。</div></div>
+      <div class="blk dim"><div class="fn">SUBSET-SUM-DP <span>// 二维可行性 DP</span></div><div class="ln"><span class="no">1</span><span>for i ← 0 to n</span></div><div class="ln"><span class="no">2</span><span>F[i][0] ← TRUE</span></div><div class="ln"><span class="no">3</span><span>for t ← 1 to T</span></div><div class="ln"><span class="no">4</span><span>F[n][t] ← FALSE</span></div><div class="ln"><span class="no">5</span><span>for i ← n−1 down to 0</span></div><div class="ln"><span class="no">6</span><span>for t ← 1 to T</span></div><div class="ln"><span class="no">7</span><span>skip ← F[i+1][t]</span></div><div class="ln"><span class="no">8</span><span>take ← FALSE</span></div><div class="ln"><span class="no">9</span><span>if t ≥ A[i]</span></div><div class="ln"><span class="no">10</span><span>take ← F[i+1][t−A[i]]</span></div><div class="ln"><span class="no">11</span><span>F[i][t] ← skip OR take</span></div><div class="ln"><span class="no">12</span><span>decision[i][t] ← TAKE/SKIP</span></div><div class="code-note">倒序填行，是因为每个状态只读取已算好的下一行。</div></div>
+    </div>
+
+    <div class="card">
+      <div class="transport">
+        <button class="btn wide" id="btnFirst">⏮ 首步</button><button class="btn" id="btnPrev">← 后退</button><button class="btn primary" id="btnPlay">▶ 播放</button><button class="btn" id="btnNext">→ 单步</button><button class="btn wide" id="btnLast">末步 ⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0"><span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="banner">等待开始</div>
+      <div class="view-scroll"><div id="mainView"></div></div>
+      <div class="legend"><span class="lg"><i class="dot" style="background:var(--accent)"></i>当前读取状态</span><span class="lg"><i class="dot" style="background:var(--amber)"></i>当前写入/候选</span><span class="lg"><i class="dot" style="background:var(--green)"></i>已定稿</span><span class="lg"><i class="line"></i>回溯拼接</span></div>
+      <div class="table-scroll"><table class="table" id="dpTable"><thead><tr><th>状态</th><th>值</th><th>决策</th><th>候选</th></tr></thead><tbody></tbody></table></div>
+      <div class="chips" id="chips"></div>
+      <div class="panels">
+        <div class="mini"><h4>当前候选 / 决策</h4><table><thead><tr><th>参数</th><th>读值</th><th>写入</th><th>结果</th></tr></thead><tbody id="candidateBody"></tbody></table></div>
+        <div class="mini"><h4>规模与结论</h4><table><tbody id="statBody"></tbody></table></div>
+      </div>
+      <div class="verify"><div class="verify-head" id="verifyHead">独立校验将在末步给出结论。</div></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+var steps=[],cur=0,CURRENT=null,SEED=42,playing=false,tick=null,speed=1;
+function $(id){return typeof document!=="undefined"&&document&&document.getElementById?document.getElementById(id):null;}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
+function parseInts(text,limit,name){
+  var parts=(text||"").split(/[\s,;]+/).filter(Boolean),errs=[],vals=[];
+  if(!parts.length)errs.push(name+"为空");
+  for(var i=0;i<parts.length;i++){var n=Number(parts[i]);if(!Number.isFinite(n)||!Number.isInteger(n)||n<0||n>limit){errs.push(name+" 中的 "+parts[i]+" 非法（须为 0–"+limit+" 整数）");}else vals.push(n);}
+  return{vals:vals,errors:errs};
+}
+function sampleData(kind){
+  if(kind==="rod-negative"){return{mode:"rod",L:"7",val:"0,1,10,13,18,20,31,32",A:"3,4,3,1",T:"6"};}
+  if(kind==="subset-small"){return{mode:"subset",L:"5",val:"0,1,2,3,4,5",A:"1,2",T:"1"};}
+  if(kind==="subset-yes"){return{mode:"subset",L:"5",val:"0,1,2,3,4,5",A:"3,4,3,1",T:"6"};}
+  return{mode:"rod",L:"7",val:"0,1,10,13,18,20,31,32",A:"3,4,3,1",T:"6"};
+}
+function lcg(seed){var s=seed>>>0;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function randomData(){SEED=Math.floor(Math.random()*2147483646)+1;var rnd=lcg(SEED),mode=rnd()<0.5?"rod":"subset";if(mode==="rod"){var L=4+Math.floor(rnd()*4),val=[0];for(var i=1;i<=L;i++)val.push(Math.floor(rnd()*25));return{mode:"rod",L:String(L),val:val.join(","),A:"1,2,3",T:"2"};}var n=2+Math.floor(rnd()*3),A=[];for(i=0;i<n;i++)A.push(1+Math.floor(rnd()*6));var T=1+Math.floor(rnd()*10);return{mode:"subset",L:"4",val:"0,1,2,3,4",A:A.join(","),T:String(T)};}
+function bruteRod(L,v){
+  var best=-Infinity,count=0;function rec(left,cost){if(left===0){if(cost>best)best=cost;count=1;return;}for(var p=1;p<=left;p++){var rem=left-p;rec(rem,cost+v[p]);}}
+  rec(L,0);return{minCost:best};
+}
+function bruteSubset(A,T){var best=false,masks=0;for(var m=0;m<(1<<A.length);m++){masks++;var s=0;for(var i=0;i<A.length;i++){if((m>>i)&1)s+=A[i];}if(s===T){best=true;break;}}return{exists:best,masks:masks};}
+function buildSteps(mode,LText,VText,AText,TText){
+  var errs=[],modeName=mode==="subset"?"子集和":"切钢条";steps=[];
+  if(mode!=="rod"&&mode!=="subset")errs.push("模式非法");
+  if(mode==="rod"){
+    var L=parseInts(LText,20,"L"),v=parseInts(VText,999,"价格");errs=errs.concat(L.errors,v.errors);
+    if(!errs.length&&(L.vals.length!==1||v.vals.length!==L.vals[0]+1))errs.push("价格表长度须等于 L+1");
+    if(errs.length){steps.push({line:1,phase:"invalid",desc:"输入无效："+errs.join("；"),state:null,candidates:[],done:{}});cur=0;return steps;}
+    var Ln=L.vals[0],vv=v.vals,x=[0],choice=[null],done={};
+    steps.push({line:1,phase:"init",desc:"初始化长度 0 的最优价格为 0，准备从 ℓ=1 递增到 "+Ln+" 填表。",state:{x:x.slice(),choice:choice.slice(),phase:"init"},candidates:[],done:{}});
+    var order=[];for(var ell=1;ell<=Ln;ell++){order.push(ell);}
+    for(var k=0;k<order.length;k++){
+      var length=order[k],cands=[],best=-Infinity,bestP=1;
+      for(var p=1;p<=length;p++){var cand=vv[p]+x[length-p];cands.push({p:p,cand:cand,part:vv[p],rest:x[length-p]});if(cand>best){best=cand;bestP=p;}}
+      var newx=x.slice(),newchoice=choice.slice();newx[length]=best;newchoice[length]=bestP;x=newx;choice=newchoice;done=length;
+      steps.push({line:5,phase:"candidate",desc:"计算长度 ℓ="+length+"：枚举第一段 p=1..ℓ，最优选择 p="+bestP+"，得到 x["+length+"]="+best+"。",state:{x:x.slice(),choice:choice.slice(),phase:"fill",length:length},candidates:cands,done:{length:length}});
+    }
+    var pieces=[],ell=Ln;while(ell>0){pieces.push(choice[ell]);ell-=choice[ell];}
+    var brute=bruteRod(Ln,vv);
+    steps.push({line:10,phase:"finish",desc:"沿 choice 回溯，最优切法为 "+pieces.join(" + ")+"，总价 x["+Ln+"]="+x[Ln]+"。",state:{x:x.slice(),choice:choice.slice(),pieces:pieces,phase:"finish"},candidates:[],done:{}});
+    CURRENT={mode:"rod",L:Ln,v:vv,x:x,choice:choice};cur=0;return steps;
+  }
+  var A=parseInts(AText,999,"物品"),T=parseInts(TText,999,"T");errs=errs.concat(A.errors,T.errors);
+  if(errs.length){steps.push({line:1,phase:"invalid",desc:"输入无效："+errs.join("；"),state:null,candidates:[],done:{}});cur=0;return steps;}
+  var AA=A.vals,Tn=T.vals[0],n=AA.length,F=[];
+  for(var i=0;i<=n;i++){F.push(new Array(Tn+1).fill(false));}
+  for(i=0;i<=n;i++)F[i][0]=true;
+  for(var t=1;t<=Tn;t++)F[n][t]=false;
+  var decision=[];for(i=0;i<n;i++){decision.push(new Array(Tn+1).fill("SKIP"));}
+  steps.push({line:2,phase:"init",desc:"初始化目标和 0：任何后缀什么都不选即可凑出 0；没有物品时所有正目标为 FALSE。",state:{F:F.map(function(r){return r.slice();}),decision:decision.map(function(r){return r.slice();}),phase:"init"},candidates:[],done:{}});
+  var order=[];
+  for(i=n-1;i>=0;i--){for(t=1;t<=Tn;t++){order.push({i:i,t:t});}}
+  for(k=0;k<order.length;k++){
+    var st=order[k],skip=F[st.i+1][st.t],take=false,cand="";
+    if(st.t>=AA[st.i]){take=F[st.i+1][st.t-AA[st.i]];cand="F["+(st.i+1)+"]["+(st.t-AA[st.i])+"]="+take;}
+    var result=skip||take,newF=F.map(function(r){return r.slice();}),newDec=decision.map(function(r){return r.slice();});
+    newF[st.i][st.t]=result;newDec[st.i][st.t]=take&&!skip?"TAKE":skip?"SKIP":"NONE";F=newF;decision=newDec;
+    steps.push({line:6,phase:"candidate",desc:"计算 F["+st.i+"]["+st.t+"]：跳过物品得 "+skip+"；若 t≥"+AA[st.i]+"，使用物品得 "+take+"，结果为 "+(result?"TRUE":"FALSE")+"。",state:{F:F.map(function(r){return r.slice();}),decision:decision.map(function(r){return r.slice();}),phase:"fill",i:st.i,t:st.t},candidates:[{skip:skip,take:take,result:result,label:cand||"t<A[i]"}],done:{i:st.i,t:st.t}});
+  }
+  var chosen=[],i0=0,t0=Tn;while(i0<n&&t0>0){if(t0>=AA[i0]&&F[i0+1][t0-AA[i0]]){chosen.push(i0);t0-=AA[i0];}i0++;}
+  var brute=bruteSubset(AA,Tn);
+  steps.push({line:12,phase:"finish",desc:brute.exists?"目标和可凑，一种见证是物品下标 "+chosen.join(",")+"。":"目标和不可凑，枚举全部子集也无见证。",state:{F:F.map(function(r){return r.slice();}),decision:decision.map(function(r){return r.slice();}),chosen:chosen,phase:"finish",brute:brute},candidates:[],done:{}});
+  CURRENT={mode:"subset",A:AA,T:Tn,F:F,decision:decision};cur=0;return steps;
+}
+function renderMain(st){
+  var el=$("mainView");if(!el||!st||!st.state||!CURRENT)return;
+  if(CURRENT.mode==="rod"){
+    var L=CURRENT.L,n=CURRENT.x.length,w=Math.max(620,L*72+90),h=230;
+    var svg='<svg viewBox="0 0 '+w+' '+h+'" width="'+Math.min(w,880)+'" height="'+h+'"><rect x="30" y="90" width="'+(L*72)+'" height="60" rx="8" fill="#111d31" stroke="#21304b"/>';
+    for(var i=0;i<=L;i++){svg+='<line x1="'+(30+i*72)+'" y1="82" x2="'+(30+i*72)+'" y2="158" stroke="#21304b"/><text x="'+(30+i*72)+'" y="176" fill="#6b82a3" font-size="11" text-anchor="middle" font-family="ui-monospace,monospace">'+i+'</text>';}
+    if(st.phase==="finish"){var x=30;for(i=0;i<st.state.pieces.length;i++){var p=st.state.pieces[i];svg+='<rect x="'+x+'" y="90" width="'+(p*72)+'" height="60" rx="6" fill="#0d251f" stroke="#34d399" stroke-width="2"/><text x="'+(x+p*36)+'" y="124" fill="#8fe3cf" font-size="12" text-anchor="middle" font-family="ui-monospace,monospace">'+p+" / "+CURRENT.v[p]+"</text>";x+=p*72;}}
+    else if(st.done&&st.done.length!==undefined){var len=st.done.length;svg+='<rect x="'+(30)+'" y="88" width="'+(len*72)+'" height="64" rx="8" fill="#332709" stroke="#fbbf24" stroke-width="2"/><text x="'+(30+len*36)+'" y="126" fill="#ffe6a1" font-size="13" text-anchor="middle" font-family="ui-monospace,monospace">ℓ="+len+"</text>';}
+    svg+='<text x="30" y="34" fill="#8ea6c5" font-size="12" font-family="ui-monospace,monospace">钢条长度 L = '+L+'</text><text x="'+(w-30)+'" y="34" fill="#8ea6c5" font-size="12" text-anchor="end" font-family="ui-monospace,monospace">x[0..L] 已填 '+st.state.x.length+' 格</text></svg>';
+    el.innerHTML=svg;return;
+  }
+  var A=CURRENT.A,T=CURRENT.T,w=Math.max(620,(A.length+1)*110),h=230;
+  var svg='<svg viewBox="0 0 '+w+' '+h+'" width="'+Math.min(w,880)+'" height="'+h+'"><rect x="20" y="80" width="'+(T*22)+'" height="54" rx="7" fill="#111d31" stroke="#21304b"/>';
+  for(var tt=0;tt<=T;tt++){svg+='<line x1="'+(20+tt*22)+'" y1="74" x2="'+(20+tt*22)+'" y2="138" stroke="#21304b"/><text x="'+(20+tt*22)+'" y="152" fill="#6b82a3" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">'+tt+'</text>';}
+  for(var a=0;a<A.length;a++){var x=20+a*110;svg+='<rect x="'+x+'" y="20" width="80" height="42" rx="8" fill="#13243c" stroke="#2b3d5c"/><text x="'+(x+40)+'" y="46" fill="#cfe0f5" font-size="12" text-anchor="middle" font-family="ui-monospace,monospace">A['+a+']='+A[a]+'</text><text x="'+(x+40)+'" y="86" fill="#6b82a3" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">下标 '+a+'</text>';}
+  if(st.phase==="finish"&&st.state.chosen){for(var c=0;c<st.state.chosen.length;c++){var ci=st.state.chosen[c];svg+='<rect x="'+(20+ci*110)+'" y="14" width="80" height="48" rx="8" fill="#0d251f" stroke="#34d399" stroke-width="2"/>';}}
+  if(st.done&&st.done.i!==undefined&&st.done.t!==undefined){svg+='<circle cx="'+(20+st.done.i*110+40)+'" cy="155" r="8" fill="#332709" stroke="#fbbf24" stroke-width="2"/><text x="'+(20+st.done.i*110+40)+'" y="176" fill="#ffe6a1" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">F['+st.done.i+']['+st.done.t+']</text>';}
+  svg+='<text x="20" y="34" fill="#8ea6c5" font-size="12" font-family="ui-monospace,monospace">目标和 T = '+T+'，物品数 n = '+A.length+'</text></svg>';
+  el.innerHTML=svg;
+}
+function renderTable(st){
+  var el=$("dpTable");if(!el||!st||!st.state||!CURRENT)return;
+  var body=el.querySelector("tbody"),rows="";
+  if(CURRENT.mode==="rod"){
+    for(var i=0;i<st.state.x.length;i++){
+      var cls=(st.done&&st.done.length===i)?"cur":"";
+      if(st.phase==="finish"&&i===CURRENT.L)cls="best";
+      rows+="<tr><td>x["+i+"]</td><td class=\""+cls+"\"><b>"+st.state.x[i]+"</b></td><td class=\""+cls+"\">"+(st.state.choice[i]==null?"—":st.state.choice[i])+"</td><td class=\""+cls+"\">—</td></tr>";
+    }
+  }else{
+    for(var row=st.state.F.length-1;row>=0;row--){
+      for(var col=st.state.F[row].length-1;col>=0;col--){
+        var cls=(st.done&&st.done.i===row&&st.done.t===col)?"cur":"";
+        if(st.phase==="finish"&&row===0&&col===CURRENT.T)cls="best";
+        if(row===CURRENT.A.length&&col===0)cls="best";
+        rows+="<tr><td>F["+row+"]["+col+"]</td><td class=\""+cls+"\"><b>"+st.state.F[row][col]+"</b></td><td class=\""+cls+"\">"+(st.state.decision[row]&&st.state.decision[row][col]?st.state.decision[row][col]:"—")+"</td><td class=\""+cls+"\">—</td></tr>";
+      }
+    }
+  }
+  if(body)body.innerHTML=rows;
+}
+function renderChips(st){
+  var el=$("chips");if(!el)return;
+  if(!st||!st.state){el.innerHTML="";return;}
+  if(st.phase==="finish"){
+    if(CURRENT.mode==="rod"){
+      el.innerHTML='<span class="chip cv">最优切法 <b>'+st.state.pieces.join(" + ")+'</b></span><span class="chip ci">x[L] <b>'+st.state.x[CURRENT.L]+'</b></span><span class="chip">候选数 <b>'+(CURRENT.L*(CURRENT.L+1)/2)+'</b></span>';
+    }else{
+      el.innerHTML='<span class="chip cv">结果 <b>'+(st.state.brute.exists?"YES":"NO")+'</b></span><span class="chip ci">见证 <b>'+(st.state.chosen.length?st.state.chosen.join(","):"无")+'</b></span><span class="chip">状态数 <b>'+((CURRENT.A.length+1)*(CURRENT.T+1))+'</b></span>';
+    }
+  }else if(st.candidates&&st.candidates.length){
+    if(CURRENT.mode==="rod"){
+      var c=st.candidates[st.candidates.length-1];
+      el.innerHTML='<span class="chip cx">p <b>'+c.p+'</b></span><span class="chip">v[p] <b>'+c.part+'</b></span><span class="chip">x[ℓ−p] <b>'+c.rest+'</b></span><span class="chip ci">候选 <b>'+c.cand+'</b></span>';
+    }else{
+      var cc=st.candidates[0];
+      el.innerHTML='<span class="chip cx">skip <b>'+cc.skip+'</b></span><span class="chip">take <b>'+cc.take+'</b></span><span class="chip ci">结果 <b>'+cc.result+'</b></span>';
+    }
+  }else{el.innerHTML="<span class='chip'>阶段 <b>"+esc(st.phase)+"</b></span>";}
+}
+function renderCandidate(st){
+  var el=$("candidateBody");if(!el)return;
+  if(!st||!st.candidates||!st.candidates.length){el.innerHTML="<tr><td colspan='4' class='na'>（此步无候选）</td></tr>";return;}
+  var rows="";
+  if(CURRENT.mode==="rod"){for(var i=0;i<st.candidates.length;i++){var c=st.candidates[i];rows+="<tr "+(i===st.candidates.length-1?"class='chg'":"")+"><td>p="+c.p+"</td><td>"+c.part+"</td><td>"+c.rest+"</td><td>"+c.cand+"</td></tr>";}}
+  else{var c=st.candidates[0];rows="<tr><td>F[i+1][t]</td><td>"+c.skip+"</td><td>F[i][t]</td><td>"+c.result+"</td></tr>";}
+  el.innerHTML=rows;
+}
+function renderStat(st){
+  var el=$("statBody");if(!el)return;
+  var rows="";
+  if(!CURRENT){rows="<tr><td colspan='2' class='na'>输入无效</td></tr>";}
+  else if(st&&st.phase==="finish"){
+    if(CURRENT.mode==="rod"){var b=bruteRod(CURRENT.L,CURRENT.v);rows="<tr><td>L</td><td>"+CURRENT.L+"</td></tr><tr><td>候选数</td><td>"+(CURRENT.L*(CURRENT.L+1)/2)+"</td></tr><tr><td>DP 最优值</td><td class='ok'>"+CURRENT.x[CURRENT.L]+"</td></tr><tr><td>暴力最优值</td><td class='"+(b.minCost===CURRENT.x[CURRENT.L]?"ok":"bad")+"'>"+b.minCost+"</td></tr>";}
+    else{var bs=bruteSubset(CURRENT.A,CURRENT.T);rows="<tr><td>n / T</td><td>"+CURRENT.A.length+" / "+CURRENT.T+"</td></tr><tr><td>状态数</td><td>"+((CURRENT.A.length+1)*(CURRENT.T+1))+"</td></tr><tr><td>DP 结果</td><td class='ok'>"+(st.state.brute.exists?"YES":"NO")+"</td></tr><tr><td>暴力结果</td><td class='"+(bs.exists===st.state.brute.exists?"ok":"bad")+"'>"+(bs.exists?"YES":"NO")+"</td></tr><tr><td>输入位长量级</td><td>O(log T)</td></tr>";}
+  }else{
+    if(CURRENT.mode==="rod")rows="<tr><td>L</td><td>"+CURRENT.L+"</td></tr><tr><td>已算长度</td><td>"+(st&&st.state&&st.state.x.length-1||0)+" / "+CURRENT.L+"</td></tr><tr><td>伪多项式口径</td><td>按长度 L 计</td></tr>";
+    else rows="<tr><td>n / T</td><td>"+CURRENT.A.length+" / "+CURRENT.T+"</td></tr><tr><td>已填状态</td><td>"+(st&&st.state&&st.state.F&&st.state.F.length?1:"0")+"</td></tr><tr><td>伪多项式口径</td><td>O(nT) 按数值 T</td></tr>";
+  }
+  el.innerHTML=rows;
+}
+function renderVerify(st){
+  var el=$("verifyHead");if(!el)return;
+  if(!st||st.phase!=="finish"||!st.state){el.innerHTML="独立校验将在末步给出结论。";return;}
+  if(CURRENT.mode==="rod"){var b=bruteRod(CURRENT.L,CURRENT.v),ok=b.minCost===CURRENT.x[CURRENT.L];el.innerHTML="<b>独立校验结论</b>（枚举全部长度分拆，不复用 DP 表）：暴力最优总价 = <b>"+b.minCost+"</b>，DP x[L] = <b>"+CURRENT.x[CURRENT.L]+"</b>，判定：<b class=\""+(ok?"ok":"bad")+"\">"+(ok?"✓ 一致":"✗ 不一致")+"</b>。切钢条候选数为 Θ(L²)。";}
+  else{var bs=bruteSubset(CURRENT.A,CURRENT.T),ok=bs.exists===st.state.brute.exists;el.innerHTML="<b>独立校验结论</b>（枚举全部 2^n 个子集，不复用布尔 DP 表）：暴力结果 = <b>"+(bs.exists?"YES":"NO")+"</b>，DP 结果 = <b>"+(st.state.brute.exists?"YES":"NO")+"</b>，判定：<b class=\""+(ok?"ok":"bad")+"\">"+(ok?"✓ 一致":"✗ 不一致")+"</b>。O(nT) 是伪多项式，输入中 T 的位长是 O(log T)。";}
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  var el=$("banner");if(el){el.textContent=st.desc;el.className="banner "+(st.phase==="invalid"?"t-invalid":st.phase==="candidate"?"t-candidate":st.phase==="finish"?"t-best":"t-init");}
+  renderMain(st);renderTable(st);renderChips(st);renderCandidate(st);renderStat(st);renderVerify(st);
+  if($("scrub")){$("scrub").value=String(cur);}
+  if($("counter"))$("counter").textContent=(cur+1)+" / "+steps.length;
+  if($("btnPrev"))$("btnPrev").disabled=(cur===0);if($("btnNext"))$("btnNext").disabled=(cur===steps.length-1);
+  if($("btnFirst"))$("btnFirst").disabled=(cur===0);if($("btnLast"))$("btnLast").disabled=(cur===steps.length-1);
+}
+function go(idx){cur=Math.max(0,Math.min(Math.max(0,steps.length-1),idx));render();return cur;}
+function pause(){playing=false;if(tick){clearTimeout(tick);tick=null;}if($("btnPlay"))$("btnPlay").textContent="▶ 播放";}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},800/speed);}
+function play(){if(playing){pause();return;}if(cur>=steps.length-1)go(0);playing=true;if($("btnPlay"))$("btnPlay").textContent="⏸ 暂停";schedule();}
+function stepBy(d){pause();go(cur+d);}
+function apply(mode,LText,VText,AText,TText,updateInputs){pause();if(updateInputs!==false){if($("modeSel"))$("modeSel").value=mode;if($("rodInput"))$("rodInput").value=LText;if($("valueInput"))$("valueInput").value=VText;if($("subInput"))$("subInput").value=AText;if($("targetInput"))$("targetInput").value=TText;var rod=$("modeSel")&&$("modeSel").value==="rod";if($("rodLbl"))$("rodLbl").style.display=rod?"":"none";if($("valueInput"))$("valueInput").style.display=rod?"":"none";if($("rodInput"))$("rodInput").style.display=rod?"":"none";if($("subAbl"))$("subAbl").style.display=rod?"none":"";if($("subInput"))$("subInput").style.display=rod?"none":"";if($("targetInput"))$("targetInput").style.display=rod?"none":"";}buildSteps(mode,LText,VText,AText,TText);if($("scrub")){$("scrub").max=String(Math.max(0,steps.length-1));$("scrub").value="0";}render();}
+var PSEUDO_API={
+  buildSteps:buildSteps,getSteps:function(){return steps;},getCur:function(){return cur;},getCurrent:function(){return CURRENT;},
+  verify:function(){if(!CURRENT||!steps.length)return{ok:false,reason:"未构建步骤"};var last=steps[steps.length-1];if(CURRENT.mode==="rod"){var b=bruteRod(CURRENT.L,CURRENT.v);return{ok:b.minCost===last.state.x[CURRENT.L],dp:last.state.x[CURRENT.L],brute:b.minCost,reason:b.minCost===last.state.x[CURRENT.L]?"暴力枚举与 DP 最优值一致":"暴力与 DP 不一致"};}var bs=bruteSubset(CURRENT.A,CURRENT.T);return{ok:bs.exists===last.state.brute.exists,dp:last.state.brute.exists,brute:bs.exists,reason:bs.exists===last.state.brute.exists?"暴力枚举与 DP 结果一致":"暴力与 DP 不一致"};},
+  goTo:function(idx){return go(idx);},render:render,parseInts:parseInts,bruteRod:bruteRod,bruteSubset:bruteSubset,sampleData:sampleData,randomData:randomData
+};
+if(typeof globalThis!=="undefined"){globalThis.PSEUDO_API=PSEUDO_API;}
+if(typeof document!=="undefined"&&document.addEventListener){
+  document.addEventListener("DOMContentLoaded",function(){
+    if($("sampleSel")){$("sampleSel").addEventListener("change",function(e){if(e.target.value!=="custom"){var d=sampleData(e.target.value);apply(d.mode,d.L,d.val,d.A,d.T,true);}});}
+    if($("modeSel")){$("modeSel").addEventListener("change",function(){var d=sampleData("default");apply($("modeSel").value,$("rodInput").value,$("valueInput").value,$("subInput").value,$("targetInput").value,false);});}
+    if($("btnApply"))$("btnApply").addEventListener("click",function(){apply($("modeSel").value,$("rodInput").value,$("valueInput").value,$("subInput").value,$("targetInput").value,false);});
+    if($("btnRand"))$("btnRand").addEventListener("click",function(){var d=randomData();apply(d.mode,d.L,d.val,d.A,d.T,false);});
+    if($("btnFirst"))$("btnFirst").addEventListener("click",function(){pause();go(0);});
+    if($("btnPrev"))$("btnPrev").addEventListener("click",function(){stepBy(-1);});
+    if($("btnNext"))$("btnNext").addEventListener("click",function(){stepBy(1);});
+    if($("btnLast"))$("btnLast").addEventListener("click",function(){pause();go(steps.length-1);});
+    if($("btnPlay"))$("btnPlay").addEventListener("click",play);
+    if($("scrub"))$("scrub").addEventListener("input",function(){pause();go(parseInt($("scrub").value,10));});
+    if($("speedSel"))$("speedSel").addEventListener("change",function(){speed=parseFloat($("speedSel").value);if(playing)schedule();});
+    document.addEventListener("keydown",function(e){var tag=e.target&&e.target.tagName?e.target.tagName.toLowerCase():"";if(tag==="input"||tag==="select"||tag==="textarea")return;if(e.key==="ArrowRight"){e.preventDefault();stepBy(1);}else if(e.key==="ArrowLeft"){e.preventDefault();stepBy(-1);}else if(e.key===" "){e.preventDefault();play();}});
+    var d=sampleData("default");apply(d.mode,d.L,d.val,d.A,d.T,true);
+  });
+}
+})();
+</script>
+</body>
+</html>
