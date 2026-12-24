@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二叉树层序遍历（BFS）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --queue:#fbbf24; --done:#34d399; --cur:#f472b6; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .treebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:440px}
+  .queuebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .qrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px}
+  .qpill{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .qpill.head{background:#3a2c08;border-color:#fbbf24;color:#fff;box-shadow:0 0 0 2px rgba(251,191,36,.3)}
+  .qempty{color:#5f7799;font-size:12px}
+  .resultbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .rlabel{font-size:11.5px;color:#6b82a3;margin-bottom:6px}
+  .rlist{display:flex;flex-wrap:wrap;gap:6px}
+  .ritem{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-q{border-left-color:var(--queue)}
+  .desc.t-pop{border-left-color:var(--cur)}
+  .desc.t-push{border-left-color:#38bdf8}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cq{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cp{border-color:#1e6a86;background:#0d2b3a;color:#8fd8ff}
+  .chip.cd{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>二叉树层序遍历（BFS）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 102 · <b>广度优先搜索</b> · 用<b>队列</b>逐层访问，同层节点按从左到右顺序输出<br>
+      配套笔记：<a href="../07_算法专题笔记/15_图的遍历.md"><code>07_算法专题笔记/15_图的遍历.md</code></a>（图的遍历）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例树</span>
+    <select id="treeSel">
+      <option value="0" selected>内置样例</option>
+      <option value="1">完全二叉树</option>
+      <option value="2">随机树</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">LEVEL-ORDER(root) <span>← 队列 BFS</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>if root == NIL: return []</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>Q = [root]     ← 队列，初始放根</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>ans = []</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>while Q 非空</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    u = Q.pop_front()   ← 取队首</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    ans.append(u.val)</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    if u.left ≠ NIL: Q.push(u.left)</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    if u.right ≠ NIL: Q.push(u.right)</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return ans</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：层序遍历就是二叉树上的<b>广度优先搜索（BFS）</b>。用一个<b>队列</b>作为「待访问」缓冲：
+        先把根入队；每轮取出队首节点，访问它，再把它的左右子节点<b>依次入队</b>。
+        队列的「先进先出」天然保证了<b>同层节点从左到右</b>被访问。
+      </div>
+      <div class="code-note">
+        <b>与 DFS 的对比</b>：DFS（前/中/后序）用<b>递归/栈</b>一路深入到底再回溯；BFS 用<b>队列</b>逐层铺开，
+        先访问离根近的节点。求「最短路径、层数、按层处理」时 BFS 更自然。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个节点入队、出队各一次，共 <span class="hl">O(n)</span> 时间；队列最多存一层节点，空间 <span class="hl2">O(w)</span>（w 为树的最大宽度）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="treebox">
+        <svg id="svg" viewBox="0 0 480 260" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="queuebox">
+        <div class="rlabel">队列 Q（队首在左）</div>
+        <div class="qrow" id="queue"></div>
+      </div>
+
+      <div class="resultbox">
+        <div class="rlabel">层序输出（按访问顺序）</div>
+        <div class="rlist" id="result"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>队列中的节点</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前出队访问的节点</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>已访问输出</span>
+        <span class="lg"><i class="dot" style="background:#42556f"></i>尚未入队的子节点</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">队列长度 · 已访问数 · 当前层</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+/* 树用数组表示：节点 i 的左子 = 2i+1，右子 = 2i+2；null 表示空 */
+var tree = [];
+var pos = {};   /* 节点下标 -> {x,y} */
+var levelOf = {};
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    queue: o.queue === undefined ? null : o.queue,     /* 队列中的节点下标列表 */
+    cur: o.cur === undefined ? null : o.cur,           /* 当前出队节点 */
+    push: o.push === undefined ? null : o.push,        /* 即将入队的子节点 */
+    visited: o.visited === undefined ? null : o.visited,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function layout(){
+  pos = {}; levelOf = {};
+  /* 按完全二叉树下标布局，逐层排布 */
+  var byLevel = {};
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var lv = Math.floor(Math.log2(i + 1));
+    levelOf[i] = lv;
+    if (!byLevel[lv]) byLevel[lv] = [];
+    byLevel[lv].push(i);
+  }
+  var maxLv = 0; for (var k in byLevel){ if (k > maxLv) maxLv = k; }
+  for (var lv2 = 0; lv2 <= maxLv; lv2++){
+    var arr = byLevel[lv2] || [];
+    var cx = 240, cy = 30 + lv2 * 55;
+    var gap = Math.min(90, 360 / Math.max(arr.length, 1));
+    var totalW = (arr.length - 1) * gap;
+    for (var j = 0; j < arr.length; j++){
+      pos[arr[j]] = { x: cx - totalW / 2 + j * gap, y: cy };
+    }
+  }
+}
+
+function levelOrder(){
+  if (!tree.length || tree[0] === null){
+    snap({queue:[], visited:[], line:'a1', tag:'done', done:true,
+      desc:'根节点为空，直接返回空列表。'});
+    return;
+  }
+  var Q = [0];
+  var visited = [];
+  snap({queue:Q.slice(), cur:null, visited:visited.slice(), line:'a2', tag:'init',
+    desc:'初始化队列 Q = [根节点]。把根节点入队，作为第一层待访问的节点。'});
+  snap({queue:Q.slice(), cur:null, visited:visited.slice(), line:'a3', tag:'init',
+    desc:'结果列表 ans 初始为空，用来按访问顺序收集节点值。'});
+
+  var round = 0;
+  while (Q.length){
+    round++;
+    snap({queue:Q.slice(), cur:null, visited:visited.slice(), line:'a4', tag:'q',
+      desc:'第 ' + round + ' 轮：队列 Q 非空（当前有 ' + Q.length + ' 个节点待访问），进入循环。'});
+    var u = Q.shift();
+    snap({queue:Q.slice(), cur:u, visited:visited.slice(), line:'a5', tag:'pop',
+      desc:'取出队首节点 <b>' + tree[u] + '</b>（出队）。这就是本轮要访问的节点。'});
+    visited.push(u);
+    snap({queue:Q.slice(), cur:u, visited:visited.slice(), line:'a6', tag:'pop',
+      desc:'访问节点 <b>' + tree[u] + '</b>，把它加入结果 ans。当前已访问 ' + visited.length + ' 个节点。'});
+
+    var left = 2 * u + 1, right = 2 * u + 2;
+    if (left < tree.length && tree[left] !== null){
+      Q.push(left);
+      snap({queue:Q.slice(), cur:u, push:left, visited:visited.slice(), line:'a7', tag:'push',
+        desc:'节点 ' + tree[u] + ' 有左子节点 <b>' + tree[left] + '</b>，把它入队（排在队尾）。'});
+    } else {
+      snap({queue:Q.slice(), cur:u, push:null, visited:visited.slice(), line:'a7', tag:'pop',
+        desc:'节点 ' + tree[u] + ' 没有左子节点，跳过。'});
+    }
+    if (right < tree.length && tree[right] !== null){
+      Q.push(right);
+      snap({queue:Q.slice(), cur:u, push:right, visited:visited.slice(), line:'a8', tag:'push',
+        desc:'节点 ' + tree[u] + ' 有右子节点 <b>' + tree[right] + '</b>，把它入队（排在队尾）。'});
+    } else {
+      snap({queue:Q.slice(), cur:u, push:null, visited:visited.slice(), line:'a8', tag:'pop',
+        desc:'节点 ' + tree[u] + ' 没有右子节点，跳过。'});
+    }
+  }
+
+  snap({queue:[], cur:null, visited:visited.slice(), line:'a9', tag:'done', done:true,
+    desc:'队列已空，层序遍历完成。共访问 <b>' + visited.length + '</b> 个节点，输出顺序即层序结果。'});
+}
+
+function buildSteps(t){
+  steps = [];
+  tree = t.slice();
+  layout();
+  levelOrder();
+}
+
+/* ---- 渲染 SVG ---- */
+function renderSVG(st){
+  var svg = $('svg');
+  var html = '';
+  /* 边 */
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var left = 2 * i + 1, right = 2 * i + 2;
+    if (left < tree.length && tree[left] !== null && pos[i] && pos[left]){
+      html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[left].x + '" y2="' + pos[left].y + '"/>';
+    }
+    if (right < tree.length && tree[right] !== null && pos[i] && pos[right]){
+      html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[right].x + '" y2="' + pos[right].y + '"/>';
+    }
+  }
+  /* 节点 */
+  for (var i2 = 0; i2 < tree.length; i2++){
+    if (tree[i2] === null || !pos[i2]) continue;
+    var p = pos[i2];
+    var inQ = st.queue && st.queue.indexOf(i2) >= 0;
+    var isCur = st.cur === i2;
+    var visited = st.visited && st.visited.indexOf(i2) >= 0;
+    var cls = 'node';
+    if (isCur) cls += ' node-cur';
+    else if (inQ) cls += ' node-q';
+    else if (visited) cls += ' node-done';
+    else cls += ' node-pending';
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + tree[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function renderQueue(st){
+  var box = $('queue');
+  var Q = st.queue || [];
+  var html = '';
+  for (var i = 0; i < Q.length; i++){
+    var cls = 'qpill' + (i === 0 ? ' head' : '');
+    html += '<span class="' + cls + '">' + tree[Q[i]] + '</span>';
+  }
+  if (!html) html = '<span class="qempty">（队列为空）</span>';
+  box.innerHTML = html;
+}
+
+function renderResult(st){
+  var box = $('result');
+  var vis = st.visited || [];
+  var html = '';
+  for (var i = 0; i < vis.length; i++){
+    html += '<span class="ritem">' + tree[vis[i]] + '</span>';
+  }
+  if (!html) html = '<span class="qempty">（暂无输出）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cq">队列长度 = <b>' + (st.queue ? st.queue.length : 0) + '</b></span>');
+  chips.push('<span class="chip cp">已访问 = <b>' + (st.visited ? st.visited.length : 0) + '</b></span>');
+  if (st.cur !== null && st.cur !== undefined) chips.push('<span class="chip cp">当前 = <b>' + tree[st.cur] + '</b></span>');
+  if (st.done) chips.push('<span class="chip cd">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '队列长度 <b>' + (st.queue ? st.queue.length : 0) + '</b>，已访问 <b>' + (st.visited ? st.visited.length : 0) + '</b> 个节点。' +
+    'BFS 用队列逐层访问，同层节点按从左到右顺序输出。复杂度 <b>O(n)</b>。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderQueue(st);
+  renderResult(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function makeTree(kind){
+  var n = 7;
+  var t = new Array(n).fill(null);
+  if (kind === 0){
+    /* 内置样例：3,9,20,null,null,15,7 */
+    var vals = [3,9,20,null,null,15,7];
+    for (var i = 0; i < vals.length; i++) t[i] = vals[i];
+  } else if (kind === 1){
+    /* 完全二叉树 */
+    for (var i2 = 0; i2 < n; i2++) t[i2] = i2 + 1;
+  } else {
+    for (var i3 = 0; i3 < n; i3++) t[i3] = 1 + Math.floor(Math.random()*20);
+  }
+  return t;
+}
+
+function regen(){
+  var kind = parseInt($('treeSel').value, 10);
+  buildSteps(makeTree(kind));
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge{stroke:#2c4267;stroke-width:1.6}\
+    .node{fill:#13203a;stroke:#42556f;stroke-width:2}\
+    .node-q{fill:#2a2008;stroke:#fbbf24}\
+    .node-cur{fill:#3a1430;stroke:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.3)}\
+    .node-done{fill:#0e2b28;stroke:#34d399}\
+    .node-pending{fill:#13203a;stroke:#42556f}\
+    .nodelabel{fill:#cfe0f7;font-size:12px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

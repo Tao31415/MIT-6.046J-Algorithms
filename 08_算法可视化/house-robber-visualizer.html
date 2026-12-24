@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打家劫舍（DP）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#fbbf24; --rob:#34d399; --skip:#fb7185; --done:#a78bfa; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .housesbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:18px 14px;margin-bottom:10px;overflow-x:auto}
+  .hrow{display:flex;gap:8px;align-items:flex-end;height:150px;padding-bottom:22px}
+  .house{position:relative;flex:1 1 0;min-width:48px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+  .hbody{width:70%;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#475569,#334155);display:flex;align-items:flex-start;justify-content:center;padding-top:4px;font-family:ui-monospace,monospace;font-size:12px;font-weight:700;color:#cbd5e1;transition:background .18s}
+  .hbody.cur{background:linear-gradient(180deg,#fbbf24,#b45309);color:#402700}
+  .hbody.rob{background:linear-gradient(180deg,#34d399,#15803d);color:#04240f}
+  .hbody.skip{background:linear-gradient(180deg,#fb7185,#be123c);color:#fff}
+  .hlabel{position:absolute;bottom:-18px;font-size:10px;color:#5f7799;font-family:ui-monospace,monospace}
+  .dpbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .dlabel{font-size:11px;color:#6b82a3;margin-bottom:8px}
+  .drow{display:flex;gap:6px;flex-wrap:wrap}
+  .dp{font-family:ui-monospace,monospace;font-size:12px;padding:5px 11px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4}
+  .dp.cur{background:#2a2008;border-color:#6b5113;color:#ffd76a;font-weight:700}
+  .dp.done{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-dp{border-left-color:var(--cur)}
+  .desc.t-rob{border-left-color:var(--rob)}
+  .desc.t-skip{border-left-color:var(--skip)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cc{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cs{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>打家劫舍（DP）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 198 · <b>动态规划</b> · 不能偷相邻的两户，dp[i] = <b>max(不偷 i, 偷 i)</b> = max(dp[i−1], dp[i−2]+金额)<br>
+      配套笔记：<a href="../07_算法专题笔记/13_动态规划.md"><code>07_算法专题笔记/13_动态规划.md</code></a>（动态规划）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="arrSel">
+      <option value="0" selected>[2,7,9,3,1]</option>
+      <option value="1">[2,1,1,2]</option>
+      <option value="2">[1,2,3,1]</option>
+      <option value="3">[5,1,2,6]</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">ROB(nums) <span>← DP</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>dp[0] = nums[0], dp[1] = max(nums[0], nums[1])</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>for i = 2 to n−1</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    不偷 i：dp[i−1]</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    偷 i：dp[i−2] + nums[i]</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    dp[i] = max(不偷, 偷)</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return dp[n−1]</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：定义 <span class="hl">dp[i]</span> = 从第 0 户到第 i 户能偷到的最大金额。
+        对第 i 户有<b>两种选择</b>：
+        <span class="hl2">不偷</span>（则金额 = dp[i−1]），或 <span class="hl3">偷</span>（则金额 = dp[i−2] + nums[i]，因为不能偷相邻的 i−1）。
+        取两者较大者。
+      </div>
+      <div class="code-note">
+        <b>边界</b>：dp[0] = nums[0]（只有一户），dp[1] = max(nums[0], nums[1])（两户取大）。
+        从 i = 2 开始递推，最后 dp[n−1] 即答案。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：填 n 个状态，时间 <span class="hl">O(n)</span>，空间可优化到 <span class="hl2">O(1)</span>（只保留最近两个值）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="housesbox">
+        <div class="hrow" id="hrow"></div>
+      </div>
+
+      <div class="dpbox">
+        <div class="dlabel">DP 表 dp[i]（到第 i 户的最大金额）</div>
+        <div class="drow" id="drow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前计算的户 i</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>选择偷</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>选择不偷</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前 i · dp[i] · 选择</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nums = [];
+var dp = [];
+var rob = {};   /* 下标 -> 是否偷 */
+var curI = -1;
+var choice = '';  /* 'rob' | 'skip' */
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    i: o.i === undefined ? null : o.i,
+    dp: o.dp === undefined ? null : o.dp,
+    rob: o.rob === undefined ? null : o.rob,
+    choice: o.choice === undefined ? null : o.choice,
+    val: o.val === undefined ? null : o.val,
+    skipVal: o.skipVal === undefined ? null : o.skipVal,
+    robVal: o.robVal === undefined ? null : o.robVal,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function robHouses(){
+  var n = nums.length;
+  dp = new Array(n);
+  rob = {};
+  curI = -1;
+  dp[0] = nums[0];
+  rob[0] = true;
+  snap({i:0, dp:dp.slice(), rob:Object.assign({}, rob), choice:'rob', val:nums[0], line:'a1', tag:'init',
+    desc:'初始化：只有第 0 户，dp[0] = nums[0] = <b>' + nums[0] + '</b>，选择偷第 0 户。'});
+  if (n > 1){
+    if (nums[0] >= nums[1]){
+      dp[1] = nums[0];
+      rob[1] = false;
+      snap({i:1, dp:dp.slice(), rob:Object.assign({}, rob), choice:'skip', val:nums[0], line:'a1', tag:'init',
+        desc:'第 1 户：dp[1] = max(nums[0], nums[1]) = max(' + nums[0] + ', ' + nums[1] + ') = <b>' + dp[1] + '</b>，选择不偷第 1 户。'});
+    } else {
+      dp[1] = nums[1];
+      rob[1] = true;
+      rob[0] = false;
+      snap({i:1, dp:dp.slice(), rob:Object.assign({}, rob), choice:'rob', val:nums[1], line:'a1', tag:'init',
+        desc:'第 1 户：dp[1] = max(nums[0], nums[1]) = max(' + nums[0] + ', ' + nums[1] + ') = <b>' + dp[1] + '</b>，选择偷第 1 户（放弃第 0 户）。'});
+    }
+  }
+
+  for (var i = 2; i < n; i++){
+    curI = i;
+    var skipVal = dp[i-1];
+    var robVal = dp[i-2] + nums[i];
+    snap({i:i, dp:dp.slice(), rob:Object.assign({}, rob), choice:null, val:null, skipVal:skipVal, robVal:robVal, line:'a2', tag:'dp',
+      desc:'计算 dp[' + i + ']：第 ' + i + ' 户（金额 ' + nums[i] + '）。<b>不偷</b>它 ⇒ dp[' + (i-1) + '] = ' + skipVal +
+        '；<b>偷</b>它 ⇒ dp[' + (i-2) + '] + nums[' + i + '] = ' + dp[i-2] + ' + ' + nums[i] + ' = ' + robVal + '。'});
+    if (skipVal >= robVal){
+      dp[i] = skipVal;
+      rob[i] = false;
+      choice = 'skip';
+      snap({i:i, dp:dp.slice(), rob:Object.assign({}, rob), choice:'skip', val:skipVal, skipVal:skipVal, robVal:robVal, line:'a5', tag:'skip',
+        desc:'不偷 ' + skipVal + ' ≥ 偷 ' + robVal + '，<b>选择不偷</b>第 ' + i + ' 户，dp[' + i + '] = ' + skipVal + '。'});
+    } else {
+      dp[i] = robVal;
+      rob[i] = true;
+      choice = 'rob';
+      snap({i:i, dp:dp.slice(), rob:Object.assign({}, rob), choice:'rob', val:robVal, skipVal:skipVal, robVal:robVal, line:'a5', tag:'rob',
+        desc:'偷 ' + robVal + ' &gt; 不偷 ' + skipVal + '，<b>选择偷</b>第 ' + i + ' 户，dp[' + i + '] = ' + robVal + '。'});
+    }
+  }
+
+  snap({i:null, dp:dp.slice(), rob:Object.assign({}, rob), choice:null, val:dp[n-1], line:'a6', tag:'done', done:true,
+    desc:'填表完成。从第 0 户到第 ' + (n-1) + ' 户能偷到的最大金额 = <b>' + dp[n-1] + '</b>。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  nums = arr.slice();
+  robHouses();
+}
+
+function renderHouses(st){
+  var row = $('hrow');
+  var html = '';
+  for (var i = 0; i < nums.length; i++){
+    var col = document.createElement('div');
+    col.className = 'house';
+    var body = document.createElement('div');
+    body.className = 'hbody';
+    if (st.i === i) body.className += ' cur';
+    else if (st.rob && st.rob[i] === true) body.className += ' rob';
+    else if (st.rob && st.rob[i] === false) body.className += ' skip';
+    body.textContent = nums[i];
+    var h = 40 + nums[i] * 8;
+    body.style.height = Math.min(h, 110) + 'px';
+    col.appendChild(body);
+    var lab = document.createElement('div');
+    lab.className = 'hlabel';
+    lab.textContent = '户 ' + i;
+    col.appendChild(lab);
+    row.appendChild(col);
+  }
+}
+
+function renderDP(st){
+  var box = $('drow');
+  var html = '';
+  for (var i = 0; i < nums.length; i++){
+    var cls = 'dp';
+    if (st.i === i) cls += ' cur';
+    else if (st.dp && st.dp[i] !== undefined) cls += ' done';
+    var v = (st.dp && st.dp[i] !== undefined) ? st.dp[i] : '—';
+    html += '<span class="' + cls + '">dp[' + i + '] = ' + v + '</span>';
+  }
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.i !== null) chips.push('<span class="chip cc">i = <b>' + st.i + '</b></span>');
+  if (st.skipVal !== null) chips.push('<span class="chip cs">不偷 = ' + st.skipVal + '</span>');
+  if (st.robVal !== null) chips.push('<span class="chip cr">偷 = ' + st.robVal + '</span>');
+  if (st.choice) chips.push(st.choice === 'rob' ? '<span class="chip cr">选择偷</span>' : '<span class="chip cs">选择不偷</span>');
+  if (st.val !== null && st.i !== null) chips.push('<span class="chip cr">dp[' + st.i + '] = <b>' + st.val + '</b></span>');
+  if (st.done) chips.push('<span class="chip cr">完成 · max = <b>' + dp[nums.length-1] + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '当前计算 dp[' + (st.i===null?'—':st.i) + ']，比较「不偷 dp[i−1]」与「偷 dp[i−2]+nums[i]」。' +
+    '填 n 个状态，时间 O(n)，空间可优化到 O(1)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderHouses(st);
+  renderDP(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [2,7,9,3,1];
+  else if ($('arrSel').value === '1') arr = [2,1,1,2];
+  else if ($('arrSel').value === '2') arr = [1,2,3,1];
+  else arr = [5,1,2,6];
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

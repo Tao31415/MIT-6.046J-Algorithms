@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合并两个有序链表 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --l1:#38bdf8; --l2:#fbbf24; --res:#34d399; --cur:#f472b6; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .listbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:12px;margin-bottom:10px;overflow-x:auto}
+  .lrow{display:flex;align-items:center;gap:4px;min-height:40px;flex-wrap:nowrap}
+  .llabel{font-size:11px;color:#6b82a3;width:64px;flex:none}
+  .node{width:40px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:14px;font-weight:700;flex:none;transition:background .18s,border-color .18s,box-shadow .18s}
+  .node.l1{background:#0d2b3a;border:1px solid #1e6a86;color:#8fd8ff}
+  .node.l2{background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .node.res{background:#0e2b28;border:1px solid #1d5f57;color:#8ef0cd}
+  .node.cur{box-shadow:0 0 0 3px rgba(244,114,182,.4);outline:2px solid var(--cur)}
+  .node.used{opacity:.4}
+  .arrow{color:#42556f;font-size:14px;flex:none}
+  .headtag{font-size:10px;color:#5f7799;margin-bottom:4px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-cmp{border-left-color:var(--cur)}
+  .desc.t-take{border-left-color:var(--res)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.c1{border-color:#1e6a86;background:#0d2b3a;color:#8fd8ff}
+  .chip.c2{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cr{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>合并两个有序链表 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 21 · <b>链表归并</b> · 每次取两个链表<b>较小</b>的头节点接入结果，保持整体有序<br>
+      配套笔记：<a href="../07_算法专题笔记/06_归并排序.md"><code>07_算法专题笔记/06_归并排序.md</code></a>（归并思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">链表 A</span>
+    <select id="aSel">
+      <option value="0" selected>1→3→5</option>
+      <option value="1">2→4→6</option>
+      <option value="2">空</option>
+    </select>
+    <span class="lbl">链表 B</span>
+    <select id="bSel">
+      <option value="0" selected>2→4→6</option>
+      <option value="1">1→3→5</option>
+      <option value="2">空</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">MERGE-TWO-LISTS(l1, l2) <span>← 迭代归并</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>dummy = NIL, tail = dummy</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while l1 ≠ NIL and l2 ≠ NIL</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    if l1.val ≤ l2.val</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>        tail.next = l1; l1 = l1.next</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    else</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        tail.next = l2; l2 = l2.next</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    tail = tail.next</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>把剩余非空链表接到尾部</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return dummy.next</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：两个链表各自已升序。维护一个<b>哑节点 dummy</b> 作为结果链表的头，用 <b>tail</b> 指向结果末尾。
+        每轮比较 l1、l2 的头节点，把<b>较小者</b>接到 tail 后面，并让该链表指针前进。重复直到某一链表为空，再把另一个剩余部分直接接上。
+      </div>
+      <div class="code-note">
+        <b>为什么正确</b>：每次取当前两个头中较小者，保证结果链表始终升序；当一链耗尽时，另一链剩余部分本身已升序且都大于已接部分，直接拼接即可。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个节点恰好被接入一次，时间 <span class="hl">O(m + n)</span>，只需 O(1) 额外空间（哑节点）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="listbox">
+        <div class="headtag">链表 A</div>
+        <div class="lrow" id="rowA"></div>
+        <div class="headtag" style="margin-top:10px">链表 B</div>
+        <div class="lrow" id="rowB"></div>
+        <div class="headtag" style="margin-top:10px">合并结果</div>
+        <div class="lrow" id="rowRes"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>链表 A</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>链表 B</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>结果链表</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>正在比较 / 接入</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前比较的头节点 · 已接入数</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var listA = [];
+var listB = [];
+var result = [];
+/* 状态：aIdx、bIdx 为当前指向的下标（-1 表示链表耗尽），resLen 为结果已接入长度 */
+var aIdx = 0, bIdx = 0, resLen = 0;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    aIdx: o.aIdx === undefined ? null : o.aIdx,
+    bIdx: o.bIdx === undefined ? null : o.bIdx,
+    res: o.res === undefined ? null : o.res,
+    compare: o.compare === undefined ? null : o.compare,  /* 'A' | 'B' */
+    take: o.take === undefined ? null : o.take,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function mergeLists(){
+  aIdx = 0; bIdx = 0; resLen = 0;
+  result = [];
+  snap({aIdx:0, bIdx:0, res:[], line:'a1', tag:'init',
+    desc:'初始化：创建哑节点 dummy 作为结果链表头，tail 指向 dummy（当前结果末尾）。'});
+
+  var guard = 0;
+  while (aIdx < listA.length && bIdx < listB.length && guard < 100){
+    guard++;
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), line:'a2', tag:'cmp',
+      desc:'两个链表都还有节点（A 剩余 ' + (listA.length - aIdx) + ' 个，B 剩余 ' + (listB.length - bIdx) + ' 个），进入循环比较头节点。'});
+    var takeA = (listA[aIdx] <= listB[bIdx]);
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), compare:takeA ? 'A' : 'B', line:'a3', tag:'cmp',
+      desc:'比较头节点：A 头 = <b>' + listA[aIdx] + '</b>，B 头 = <b>' + listB[bIdx] + '</b>。' + (takeA ? 'A ≤ B，取 A。' : 'B 更小，取 B。')});
+    var val = takeA ? listA[aIdx] : listB[bIdx];
+    result.push(val);
+    resLen++;
+    if (takeA){ aIdx++; } else { bIdx++; }
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), take:val, line:takeA ? 'a4' : 'a6', tag:'take',
+      desc:'把节点 <b>' + val + '</b> 接入结果链表尾部，tail 前进到它。' + (takeA ? '同时 A 指针前进到下一个节点。' : '同时 B 指针前进到下一个节点。')});
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), take:val, line:'a7', tag:'take',
+      desc:'tail 更新为刚接入的节点，结果链表保持升序，继续下一轮比较。'});
+  }
+
+  /* 接剩余部分 */
+  if (aIdx < listA.length){
+    for (var i = aIdx; i < listA.length; i++){ result.push(listA[i]); }
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), take:listA[aIdx], line:'a8', tag:'take',
+      desc:'A 链表还有剩余节点，它们本身已升序且都大于已接部分，直接把剩余部分接到结果尾部。'});
+  } else if (bIdx < listB.length){
+    for (var j = bIdx; j < listB.length; j++){ result.push(listB[j]); }
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), take:listB[bIdx], line:'a8', tag:'take',
+      desc:'B 链表还有剩余节点，直接把剩余部分接到结果尾部。'});
+  } else {
+    snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), line:'a8', tag:'take',
+      desc:'两个链表都已耗尽，无需拼接剩余部分。'});
+  }
+
+  snap({aIdx:aIdx, bIdx:bIdx, res:result.slice(), line:'a9', tag:'done', done:true,
+    desc:'合并完成，返回 dummy.next 即结果链表：' + (result.length ? result.join(' → ') : '（空）') + '。'});
+}
+
+function buildSteps(a, b){
+  steps = [];
+  listA = a.slice();
+  listB = b.slice();
+  mergeLists();
+}
+
+function renderList(boxId, list, st, cls, idxVar){
+  var box = $(boxId);
+  var html = '';
+  var idx = (idxVar === 'aIdx') ? st.aIdx : (idxVar === 'bIdx' ? st.bIdx : -1);
+  for (var i = 0; i < list.length; i++){
+    if (i > 0) html += '<span class="arrow">→</span>';
+    var nodeCls = 'node ' + cls;
+    var isCur = (idxVar !== 'res' && idx === i);
+    var isUsed = (idxVar !== 'res' && idx > i);
+    if (isCur) nodeCls += ' cur';
+    if (isUsed) nodeCls += ' used';
+    html += '<span class="' + nodeCls + '">' + list[i] + '</span>';
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（空链表）</span>';
+  box.innerHTML = html;
+}
+
+function renderResult(st){
+  var box = $('rowRes');
+  var res = st.res || [];
+  var html = '';
+  for (var i = 0; i < res.length; i++){
+    if (i > 0) html += '<span class="arrow">→</span>';
+    var nodeCls = 'node res';
+    if (i === res.length - 1 && !st.done) nodeCls += ' cur';
+    html += '<span class="' + nodeCls + '">' + res[i] + '</span>';
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（暂无结果）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip c1">A 指针 = ' + (st.aIdx >= 0 && st.aIdx < listA.length ? listA[st.aIdx] : '空') + '</span>');
+  chips.push('<span class="chip c2">B 指针 = ' + (st.bIdx >= 0 && st.bIdx < listB.length ? listB[st.bIdx] : '空') + '</span>');
+  chips.push('<span class="chip cr">结果长度 = <b>' + (st.res ? st.res.length : 0) + '</b></span>');
+  if (st.done) chips.push('<span class="chip cr">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = 'A 剩余 ' + Math.max(0, listA.length - (st.aIdx||0)) + ' 个，B 剩余 ' + Math.max(0, listB.length - (st.bIdx||0)) + ' 个，结果已接入 <b>' + (st.res ? st.res.length : 0) + '</b> 个节点。每次取较小头节点，保证结果升序。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderList('rowA', listA, st, 'l1', 'aIdx');
+  renderList('rowB', listB, st, 'l2', 'bIdx');
+  renderResult(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function getList(sel){
+  if (sel === '0') return [1,3,5];
+  if (sel === '1') return [2,4,6];
+  return [];
+}
+
+function regen(){
+  var a = getList($('aSel').value);
+  var b = getList($('bSel').value);
+  buildSteps(a, b);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('aSel').onchange = regen;
+$('bSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
