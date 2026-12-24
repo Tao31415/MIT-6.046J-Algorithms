@@ -250,6 +250,11 @@ const expectations = [
     ['非法序列', [{ pushed: [1, 2, 3, 4, 5], popped: [4, 3, 5, 1, 2] }]],
     ['空序列', [{ pushed: [], popped: [] }]],
   ] },
+  { file: '08_算法可视化/queue-reconstruction-by-height-visualizer.html', api: 'QUEUE406_API', cases: [
+    ['默认样例', [[[7, 0], [4, 4], [7, 1], [5, 0], [6, 1], [5, 2]]]],
+    ['同身高', [[[5, 0], [5, 1], [4, 0]]]],
+    ['单人', [[[6, 0]]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
