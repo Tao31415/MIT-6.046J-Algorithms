@@ -265,6 +265,11 @@ const expectations = [
     ['无法重构', ['aaab']],
     ['单字符', ['a']],
   ] },
+  { file: '08_算法可视化/next-permutation-visualizer.html', api: 'NEXTPERM_API', cases: [
+    ['默认样例', [[1, 2, 3]]],
+    ['末位下降', [[1, 3, 2]]],
+    ['已最大', [[3, 2, 1]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
