@@ -285,6 +285,11 @@ const expectations = [
     ['全相同', ['aaaa']],
     ['无重叠', ['abc']],
   ] },
+  { file: '08_算法可视化/jump-game-ii-visualizer.html', api: 'JUMP_API', cases: [
+    ['默认样例', [[2, 3, 1, 1, 4]]],
+    ['需多次跳', [[2, 3, 0, 1, 4]]],
+    ['单步到达', [[1, 1, 1, 1]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
