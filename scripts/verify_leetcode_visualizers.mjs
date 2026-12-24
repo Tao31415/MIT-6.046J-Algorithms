@@ -1,0 +1,239 @@
+import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const files = process.argv.slice(2);
+if (files.length === 0) {
+  throw new Error('请指定一个或多个待验证的可视化器 HTML 文件');
+}
+
+const voidTags = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+  'link', 'meta', 'param', 'source', 'track', 'wbr',
+]);
+
+function extractScript(html, file) {
+  const matches = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
+  if (matches.length !== 1) throw new Error(`${file}：应恰有一个脚本块，实际 ${matches.length} 个`);
+  return matches[0].replace(/^<script\b[^>]*>/i, '').replace(/<\/script>$/i, '');
+}
+
+function checkTags(html, file) {
+  const stack = [];
+  const markup = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+  const tags = markup.match(/<\/?[a-zA-Z][a-zA-Z0-9]*(?:\s[^>]*)?\/?>/g) || [];
+  for (const raw of tags) {
+    if (raw.endsWith('/>')) continue;
+    if (raw.startsWith('</')) {
+      const name = raw.slice(2, raw.indexOf('>')).trim().toLowerCase();
+      const top = stack.pop();
+      if (!top || top !== name) throw new Error(`${file} 标签不匹配：期望 </${top}>，得到 ${raw}`);
+      continue;
+    }
+    const close = raw.search(/[\s>]/);
+    const name = raw.slice(1, close === -1 ? undefined : close).toLowerCase();
+    if (!voidTags.has(name)) stack.push(name);
+  }
+  if (stack.length) throw new Error(`${file} 存在未闭合标签：${stack.join(', ')}`);
+}
+
+function makeElement(id) {
+  const element = {
+    id,
+    innerHTML: '',
+    value: '',
+    textContent: '',
+    className: '',
+    disabled: false,
+    style: {},
+    max: '0',
+    classList: {
+      add() {},
+      remove() {},
+      toggle() {},
+      contains() { return false; },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector() { return makeElement(`${id}-child`); },
+    querySelectorAll() { return []; },
+  };
+  return element;
+}
+
+function makeDocument() {
+  const cache = new Map();
+  return {
+    getElementById(id) {
+      if (!cache.has(id)) cache.set(id, makeElement(id));
+      return cache.get(id);
+    },
+    querySelector() { return makeElement('document-query'); },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    removeEventListener() {},
+    createElement(tag) { return makeElement(`${tag}-created`); },
+  };
+}
+
+function checkLinks(html, file) {
+  const base = path.dirname(path.join(root, file));
+  const links = html.match(/(?:href|src)\s*=\s*"([^"]+)"/gi) || [];
+  for (const attr of links) {
+    const url = attr.match(/"([^"]+)"/i)[1];
+    if (/^(?:https?:|mailto:|tel:|data:|javascript:)/i.test(url)) continue;
+    try {
+      statSync(path.resolve(base, url));
+    } catch {
+      throw new Error(`${file} 存在死链：${url}`);
+    }
+  }
+}
+
+function loadPage(file, apiName) {
+  const html = readFileSync(path.join(root, file), 'utf8');
+  checkTags(html, file);
+  checkLinks(html, file);
+  const script = extractScript(html, file);
+  if (!script.includes(apiName)) throw new Error(`${file} 未暴露 ${apiName}`);
+  const context = vm.createContext({
+    document: makeDocument(),
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  });
+  vm.runInContext(script, context, { filename: file });
+  const api = context[apiName];
+  if (!api || typeof api.buildSteps !== 'function' || typeof api.getSteps !== 'function' ||
+      typeof api.goTo !== 'function' || typeof api.verify !== 'function') {
+    throw new Error(`${file} 的 ${apiName} 方法不完整`);
+  }
+  return { html, context, api };
+}
+
+function runCase(file, apiName, api, name, args) {
+  const steps = api.buildSteps(...args);
+  if (!Array.isArray(steps) || steps.length < 2) throw new Error(`${file}/${name}：步骤数异常`);
+  const stored = api.getSteps();
+  if (stored.length !== steps.length) throw new Error(`${file}/${name}：getSteps 与 buildSteps 不一致`);
+  for (let i = 0; i < steps.length; i += 1) {
+    const current = api.goTo(i);
+    if (current !== i) throw new Error(`${file}/${name}：goTo(${i}) 返回 ${current}`);
+    if (!steps[i]) throw new Error(`${file}/${name}：第 ${i} 步快照缺失`);
+  }
+  api.goTo(steps.length - 1);
+  const result = api.verify();
+  if (!result || result.ok !== true) {
+    throw new Error(`${file}/${name}：独立校验未通过：${JSON.stringify(result)}`);
+  }
+}
+
+const expectations = [
+  { file: '08_算法可视化/lru-cache-visualizer.html', api: 'LRU_API', cases: [
+    ['默认样例', [2, 0]],
+    ['重复更新', [2, 1]],
+    ['容量一', [1, 2]],
+  ] },
+  { file: '08_算法可视化/lfu-cache-visualizer.html', api: 'LFU_API', cases: [
+    ['默认样例', [2, 'capacity=2', 'get 1', 'put 1 1', 'put 2 2', 'get 1', 'put 3 3', 'get 2', 'get 3']],
+    ['升频后淘汰', [2, 'capacity=2', 'put 1 1', 'put 2 2', 'get 1', 'get 1', 'put 3 3', 'get 1', 'get 3']],
+    ['容量一', [1, 'capacity=1', 'put 1 1', 'get 1', 'put 2 2', 'get 2']],
+  ] },
+  { file: '08_算法可视化/find-median-from-data-stream-visualizer.html', api: 'MEDIAN_API', cases: [
+    ['默认样例', ['default']],
+    ['倒序插入', ['desc']],
+    ['偶奇混合', ['mixed']],
+    ['重复值', ['dup']],
+  ] },
+  { file: '08_算法可视化/min-stack-visualizer.html', api: 'MINSTACK_API', cases: [
+    ['默认样例', ['default']],
+    ['更小值', ['lower']],
+    ['单调插入', ['asc']],
+    ['空栈', ['empty']],
+  ] },
+  { file: '08_算法可视化/n-queens-visualizer.html', api: 'NQUEENS_API', cases: [
+    ['4 皇后', [4]],
+    ['5 皇后', [5]],
+    ['8 皇后', [8]],
+  ] },
+  { file: '08_算法可视化/word-search-ii-visualizer.html', api: 'WORDSEARCH2_API', cases: [
+    ['默认棋盘', ['default']],
+    ['无命中', ['miss']],
+    ['多命中', ['multi']],
+  ] },
+  { file: '08_算法可视化/median-of-two-sorted-arrays-visualizer.html', api: 'MEDIAN2_API', cases: [
+    ['奇数总数', [{ a: [1, 3], b: [2] }]],
+    ['偶数总数', [{ a: [1, 2], b: [3, 4] }]],
+    ['A 为空', [{ a: [], b: [1, 2, 3] }]],
+    ['长 B 短 A', [{ a: [2], b: [1, 3, 4, 5] }]],
+  ] },
+  { file: '08_算法可视化/merge-k-sorted-lists-visualizer.html', api: 'MERGEK_API', cases: [
+    ['三个等长链表', [{ lists: [[1, 4, 5], [1, 3, 4], [2, 6]] }]],
+    ['空链表', [{ lists: [[], [1, 2], [1]] }]],
+    ['全部为空', [{ lists: [[], [], []] }]],
+    ['负值', [{ lists: [[-3, -1], [-2], [0, 4]] }]],
+  ] },
+  { file: '08_算法可视化/construct-binary-tree-from-preorder-and-inorder-visualizer.html', api: 'BTREE_API', cases: [
+    ['默认树', [{ pre: [3, 9, 20, 15, 7], in: [9, 3, 15, 20, 7] }]],
+    ['单节点', [{ pre: [1], in: [1] }]],
+    ['左深树', [{ pre: [3, 2, 1], in: [1, 2, 3] }]],
+    ['右深树', [{ pre: [1, 2, 3], in: [1, 2, 3] }]],
+  ] },
+  { file: '08_算法可视化/binary-tree-maximum-path-sum-visualizer.html', api: 'BTMAX_API', cases: [
+    ['默认树', [{ nodes: [1, 2, 3] }]],
+    ['负根', [{ nodes: [-10, 9, 20, 15, 7] }]],
+    ['单负节点', [{ nodes: [-3] }]],
+    ['左负右正', [{ nodes: [2, -1, 4] }]],
+  ] },
+  { file: '08_算法可视化/decode-string-visualizer.html', api: 'DECODE_API', cases: [
+    ['默认嵌套', ['3[a]2[bc]']],
+    ['多层括号', ['3[a2[c]]']],
+    ['简单展开', ['2[abc]3[cd]ef']],
+    ['无括号', ['abc']],
+  ] },
+  { file: '08_算法可视化/merge-intervals-visualizer.html', api: 'MERGE_API', cases: [
+    ['重叠合并', [[[1, 3], [2, 6], [8, 10], [15, 18]]]],
+    ['嵌套合并', [[[1, 4], [4, 5]]]],
+    ['不重叠', [[[1, 2], [3, 4], [5, 6]]]],
+    ['单区间', [[[1, 2]]]],
+  ] },
+  { file: '08_算法可视化/sort-colors-visualizer.html', api: 'SORTCOLORS_API', cases: [
+    ['默认混合', [[2, 0, 2, 1, 1, 0]]],
+    ['已排好', [[0, 1, 2]]],
+    ['全同色', [[1, 1, 1]]],
+    ['含重复', [[2, 2, 0, 0, 1]]],
+  ] },
+  { file: '08_算法可视化/maximum-product-subarray-visualizer.html', api: 'PRODUCT_API', cases: [
+    ['默认样例', [[2, 3, -2, 4]]],
+    ['全负奇数', [[-2, -3, -4]]],
+    ['含零', [[-2, 0, -1]]],
+    ['单元素', [[7]]],
+  ] },
+  { file: '08_算法可视化/koko-eating-bananas-visualizer.html', api: 'KOKO_API', cases: [
+    ['默认样例', [[3, 6, 7, 11], 8]],
+    ['二分边界', [[1, 2, 3, 4, 5], 6]],
+    ['大数组', [[1, 2, 3, 4, 5], 7]],
+    ['单堆', [[7], 1]],
+  ] },
+];
+
+const selected = process.argv.slice(2);
+const expectationsToRun = expectations
+  .filter((expectation) => !selected.length || selected.includes(expectation.file));
+
+for (const expectation of expectationsToRun) {
+  const { api } = loadPage(expectation.file, expectation.api);
+  for (const [name, args] of expectation.cases) {
+    runCase(expectation.file, expectation.api, api, name, args);
+  }
+  console.log(`✓ ${expectation.file}：${expectation.cases.length} 组输入全部通过`);
+}
+
+if (expectationsToRun.length === 0) throw new Error('没有匹配的验证对象');
+console.log(`LeetCode 可视化器自动化回归全部通过：${expectationsToRun.length} 个页面。`);
