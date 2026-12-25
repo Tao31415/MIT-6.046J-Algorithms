@@ -299,6 +299,13 @@ const expectations = [
     ['相邻交换', [[1, 3, 2]]],
     ['非相邻交换', [[3, 2, 1]]],
   ] },
+  { file: '08_算法可视化/task-scheduler-visualizer.html', api: 'TASK_SCHED_API', cases: [
+    ['三高任务 + 填充', ['AAABBCD', 2]],
+    ['成对任务与冷却', ['AAABBB', 2]],
+    ['四类交错', ['ABACABCD', 2]],
+    ['无冷却', ['AAABBB', 0]],
+    ['单任务重复', ['AAAA', 2]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);

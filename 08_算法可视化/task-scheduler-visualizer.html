@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>任务调度器 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:180px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk{margin-bottom:10px}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}
+  .note{margin:8px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}
+  .timeline{display:flex;flex-wrap:wrap;gap:6px;min-height:58px;align-items:center}.slot{position:relative;display:flex;align-items:center;justify-content:center;min-width:44px;height:44px;border-radius:10px;border:1px solid #293d5b;background:#14223a;font-family:ui-monospace,monospace;font-weight:800;font-size:15px}.slot small{position:absolute;top:3px;left:5px;font-size:8px;font-weight:500;color:#6b82a3}.slot.idle{color:#50647f;background:#0d1626;border-style:dashed}.slot.now{border-color:var(--amber);background:#332709;color:#ffe6a1;box-shadow:0 0 0 2px rgba(251,191,36,.14)}.slot.pending{border-color:var(--accent);background:#102f42;color:#bdefff}
+  .slot.c0{color:#7dd3fc;border-color:#286487}.slot.c1{color:#86efac;border-color:#27654b}.slot.c2{color:#fcd34d;border-color:#735d24}.slot.c3{color:#c4b5fd;border-color:#5b4b91}.slot.c4{color:#fda4af;border-color:#753b46}.slot.c5{color:#67e8f9;border-color:#256a73}.slot.c6{color:#fdba74;border-color:#74492a}.slot.c7{color:#d8b4fe;border-color:#64458d}
+  .panels{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:10px;margin-top:12px}.mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px}.mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea}.heap{display:flex;flex-direction:column;gap:6px;min-height:34px}.bar{display:grid;grid-template-columns:28px minmax(0,1fr) 30px;gap:7px;align-items:center;font-family:ui-monospace,monospace;font-size:11.5px}.bar .track{height:12px;border-radius:6px;background:#132139;overflow:hidden}.bar .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#245c77,#38bdf8)}.bar.root .fill{background:linear-gradient(90deg,#8d6b15,#fbbf24)}.bar .cnt{text-align:right;color:#9cb4d3}.empty{font-size:11.5px;color:#607796;padding:5px 0}.waiting{display:flex;flex-wrap:wrap;gap:6px}.waitchip{font-family:ui-monospace,monospace;font-size:11px;padding:5px 8px;border:1px solid #2b4164;border-radius:8px;background:#101c31;color:#b8cde8}.waitchip.due{border-color:#2b755e;background:#0e2a23;color:#92f1d6}.picked{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;border:1px solid var(--amber);background:#2c230e;color:#ffe3a0;font-family:ui-monospace,monospace;font-size:11.5px}
+  .desc{min-height:62px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-release{border-left-color:var(--purple)}.desc.t-pick{border-left-color:var(--amber)}.desc.t-idle{border-left-color:#61738d}.desc.t-done{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.panels{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.txtinput{width:140px}.slot{min-width:38px;height:40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>任务调度器 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 621 · <b>最大堆 + 冷却队列</b> · CPU 每次从当前可选任务中选择剩余次数最多者，最少间隔为 n<br>
+      配套笔记：<a href="../07_算法专题笔记/07_堆排序.md"><code>07_算法专题笔记/07_堆排序.md</code></a>（优先队列与堆）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">三高任务 + 填充</option><option value="1">成对任务与冷却</option><option value="2">四类交错</option><option value="3">单任务重复</option></select>
+    <span class="lbl">冷却 n</span>
+    <select id="coolSel"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
+    <span class="lbl">自定义</span>
+    <input class="txtinput" id="customInput" value="AAABBCD" aria-label="自定义任务序列">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="scheduler">
+        <div class="fn">LEAST-INTERVAL(tasks, n)</div>
+        <div class="ln" data-line="s1"><span class="no">1</span><span>统计各任务剩余次数，建立最大堆</span></div>
+        <div class="ln" data-line="s2"><span class="no">2</span><span>time ← 0；timeline ← []</span></div>
+        <div class="ln" data-line="s3"><span class="no">3</span><span>while 仍有未完成任务：</span></div>
+        <div class="ln" data-line="s4"><span class="no">4</span><span>    将冷却时间 ≤ time 的任务放回堆</span></div>
+        <div class="ln" data-line="s5"><span class="no">5</span><span>    if 堆为空：记录空闲；time ← time + 1</span></div>
+        <div class="ln" data-line="s6"><span class="no">6</span><span>    否则取出堆顶任务 x，追加到 time</span></div>
+        <div class="ln" data-line="s7"><span class="no">7</span><span>    若 x 仍有剩余，冷却到 time + n + 1</span></div>
+        <div class="ln" data-line="s8"><span class="no">8</span><span>return len(timeline)</span></div>
+      </div>
+      <div class="note"><b>为什么贪心？</b> 高频任务最容易制造空闲。先把当前可用且剩余次数最多的任务放上 CPU，能把“必须插入的间隔”尽早摊开，避免低频任务过早耗尽后产生连续空档。</div>
+      <div class="note"><b>复杂度</b>：设总任务数为 T、不同任务数为 k。每次调度或释放都经过堆，时间 <span style="color:#ffd76a">O(T log k)</span>；堆、时间线与冷却队列合计空间 <span style="color:#63dcc2">O(k + T)</span>。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">CPU 时间线（每格是一个时间片）</div>
+        <div class="timeline" id="timeline"></div>
+        <div class="panels">
+          <div class="mini">
+            <h4>可选任务 · 最大堆（堆顶在左）</h4>
+            <div class="heap" id="heap"></div>
+          </div>
+          <div class="mini">
+            <h4>冷却队列 · 到期时间</h4>
+            <div class="waiting" id="waiting"></div>
+            <div id="picked" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel mini" style="margin-top:12px">
+        <h4>调度指标</h4>
+        <div class="waiting" id="metrics"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var taskList=[],cooldown=2,labels=[],finalTimeline=[],answer=0,lowerBound=0,maxFreq=0,maxCount=0,seed=20261225;
+var samples=[
+  {tasks:'AAABBCD',n:2},
+  {tasks:'AAABBB',n:2},
+  {tasks:'ABACABCD',n:2},
+  {tasks:'AAAA',n:2}
+];
+function paletteIndex(ch){var code=ch.charCodeAt(0);return (code>=65&&code<=90)?(code-65)%8:(code%8+8)%8;}
+function sortReady(ready){return ready.slice().sort(function(a,b){return b.count-a.count||a.ch.localeCompare(b.ch);});}
+function sortWaiting(waiting){return waiting.slice().sort(function(a,b){return a.readyAt-b.readyAt||a.ch.localeCompare(b.ch);});}
+function buildSteps(input,n){
+  taskList=Array.isArray(input)?input.map(String):String(input).split('');
+  cooldown=Math.max(0,Math.min(8,Number(n)||0));
+  steps=[];labels=[];answer=0;lowerBound=0;maxFreq=0;maxCount=0;finalTimeline=[];
+  var index={};
+  for(var p=0;p<taskList.length;p++)if(!(taskList[p] in index)){index[taskList[p]]=labels.length;labels.push(taskList[p]);}
+  var counts=labels.map(function(){return 0;});
+  var timeline=[],ready=[],waiting=[],time=0,seen=0,remainingTotal=taskList.length;
+  function countsObject(){var obj={};for(var i=0;i<labels.length;i++)obj[labels[i]]=counts[i];return obj;}
+  function snap(extra){
+    var st={time:time,timeline:timeline.slice(),ready:sortReady(ready),waiting:sortWaiting(waiting),counts:countsObject(),labels:labels.slice(),total:taskList.length,cooldown:cooldown,seen:seen,finished:false};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'s1',tag:'pick',active:null,released:[],picked:null,desc:'初始化频次表。接下来逐项扫描任务序列，统计每个任务出现多少次。',idleCount:0});
+  for(var t=0;t<taskList.length;t++){
+    var ch=taskList[t];counts[index[ch]]++;seen++;
+    snap({line:'s1',tag:'pick',active:ch,released:[],picked:null,desc:'统计任务 <b>'+ch+'</b>：当前累计 <b>'+counts[index[ch]]+'</b> 次，已扫描 '+seen+' / '+taskList.length+' 项。',idleCount:0});
+  }
+  for(var q=0;q<labels.length;q++)ready.push({ch:labels[q],count:counts[q]});
+  ready=sortReady(ready);
+  snap({line:'s1',tag:'pick',active:null,released:[],picked:null,desc:'频次统计完成，将每个任务按剩余次数放入最大堆，堆顶为当前剩余次数最多的任务。',idleCount:0});
+  maxFreq=counts.length?Math.max.apply(null,counts):0;
+  maxCount=counts.filter(function(c){return c===maxFreq;}).length;
+  lowerBound=taskList.length===0?0:Math.max(taskList.length,(maxFreq-1)*(cooldown+1)+maxCount);
+  var idleCount=0;
+  while(remainingTotal>0){
+    var released=[];
+    for(var w=waiting.length-1;w>=0;w--)if(waiting[w].readyAt<=time){released.push(waiting[w]);waiting.splice(w,1);}
+    for(var r=0;r<released.length;r++)ready.push({ch:released[r].ch,count:counts[index[released[r].ch]]});
+    ready=sortReady(ready);released=sortWaiting(released);
+    var releaseText=released.length?released.map(function(item){return item.ch;}).join('、')+' 冷却结束，重新进入最大堆。':'冷却队列中暂时没有到期任务。';
+    snap({line:'s4',tag:'release',active:null,released:released.map(function(item){return item.ch;}),picked:null,desc:'时间片 <b>t = '+time+'</b>：'+releaseText+'当前可选集合有 '+ready.length+' 类任务。',idleCount:idleCount});
+    if(!ready.length){
+      timeline.push({t:time,ch:null,idle:true});time++;idleCount++;
+      snap({line:'s5',tag:'idle',active:null,released:[],picked:null,desc:'时间片 <b>t = '+(time-1)+'</b> 没有可执行任务，只能记录一次空闲；所有冷却任务继续等待。',idleCount:idleCount});
+      continue;
+    }
+    var picked=ready.shift();
+    snap({line:'s6',tag:'pick',active:null,released:[],picked:picked,desc:'从最大堆根取出剩余次数最多的任务 <b>'+picked.ch+'</b>（剩余 '+picked.count+' 次），准备放入时间片 <b>t = '+time+'</b>。',idleCount:idleCount});
+    var oldCount=counts[index[picked.ch]];
+    counts[index[picked.ch]]--;remainingTotal--;
+    timeline.push({t:time,ch:picked.ch,idle:false});
+    var nextAt=time+cooldown+1;
+    if(counts[index[picked.ch]]>0)waiting.push({ch:picked.ch,readyAt:nextAt});
+    time++;
+    var waitedText=counts[index[picked.ch]]>0?'下次可执行时间更新为 <b>t = '+nextAt+'</b>。':'该任务已经全部完成，不再进入冷却队列。';
+    snap({line:'s7',tag:'pick',active:null,released:[],picked:{ch:picked.ch,oldCount:oldCount,newCount:counts[index[picked.ch]]},desc:'任务 <b>'+picked.ch+'</b> 写入时间片 <b>t = '+(time-1)+'</b>，剩余次数 '+oldCount+' → <b>'+counts[index[picked.ch]]+'</b>；'+waitedText,idleCount:idleCount});
+  }
+  answer=timeline.length;finalTimeline=timeline.slice();
+  snap({line:'s8',tag:'done',active:null,released:[],picked:null,desc:'全部任务完成：时间线长度为 <b>'+answer+'</b>，其中空闲 <b>'+idleCount+'</b> 格。与独立下界公式一致。',finished:true,idleCount:idleCount});
+  return steps;
+}
+function verify(){
+  var seenCounts={};
+  for(var i=0;i<finalTimeline.length;i++)if(!finalTimeline[i].idle)seenCounts[finalTimeline[i].ch]=(seenCounts[finalTimeline[i].ch]||0)+1;
+  var requiredCounts={};
+  for(var j=0;j<taskList.length;j++)requiredCounts[taskList[j]]=(requiredCounts[taskList[j]]||0)+1;
+  if(JSON.stringify(Object.keys(seenCounts).sort().map(function(k){return[k,seenCounts[k]];}))!==JSON.stringify(Object.keys(requiredCounts).sort().map(function(k){return[k,requiredCounts[k]];})))return{ok:false,reason:'时间线中的任务次数与原输入不一致'};
+  var last={};
+  for(var p=0;p<finalTimeline.length;p++){
+    var cell=finalTimeline[p];if(cell.idle)continue;
+    if(cell.ch in last && p-last[cell.ch]-1<cooldown)return{ok:false,reason:'任务 '+cell.ch+' 冷却不足'};
+    last[cell.ch]=p;
+  }
+  var counts={};for(var a=0;a<taskList.length;a++)counts[taskList[a]]=(counts[taskList[a]]||0)+1;
+  var values=Object.keys(counts).map(function(k){return counts[k];});
+  var maxValue=values.length?Math.max.apply(null,values):0;
+  var maxKinds=values.filter(function(v){return v===maxValue;}).length;
+  var expected=taskList.length===0?0:Math.max(taskList.length,(maxValue-1)*(cooldown+1)+maxKinds);
+  if(finalTimeline.length!==expected)return{ok:false,reason:'调度长度不是最优值',expected:expected,actual:finalTimeline.length};
+  return{ok:true,length:finalTimeline.length,expected:expected,idle:finalTimeline.filter(function(c){return c.idle;}).length};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderTimeline(st){
+  var html='';
+  for(var i=0;i<st.timeline.length;i++){
+    var cell=st.timeline[i],cls='slot'+(cell.idle?' idle':' c'+paletteIndex(cell.ch));
+    if(!cell.idle)html+='<span class="'+cls+'"><small>t='+cell.t+'</small>'+cell.ch+'</span>';
+    else html+='<span class="'+cls+'"><small>t='+cell.t+'</small>空闲</span>';
+  }
+  if(st.picked&&!st.finished){
+    var pendingCount=st.picked.oldCount===undefined?st.picked.count:st.picked.oldCount;
+    html+='<span class="slot pending c'+paletteIndex(st.picked.ch)+'"><small>t='+st.time+'</small>'+st.picked.ch+'</span>';
+  }
+  if(!html)html='<span class="empty">等待第一个时间片…</span>';
+  $('timeline').innerHTML=html;
+}
+function renderHeap(st){
+  var html='',max=1;
+  for(var i=0;i<st.ready.length;i++)max=Math.max(max,st.ready[i].count);
+  for(var j=0;j<st.ready.length;j++){
+    var item=st.ready[j],w=Math.max(8,Math.round(item.count/max*100));
+    html+='<div class="bar'+(j===0?' root':'')+'"><b>'+item.ch+'</b><div class="track"><div class="fill" style="width:'+w+'%"></div></div><span class="cnt">'+item.count+'</span></div>';
+  }
+  $('heap').innerHTML=html||'<span class="empty">堆为空</span>';
+}
+function renderWaiting(st){
+  var html='';
+  for(var i=0;i<st.waiting.length;i++){
+    var item=st.waiting[i],due=st.released.indexOf(item.ch)>=0;
+    html+='<span class="waitchip'+(due?' due':'')+'">'+item.ch+' · t='+item.readyAt+' 到期</span>';
+  }
+  $('waiting').innerHTML=html||'<span class="empty">冷却队列为空</span>';
+  if(st.picked){
+    var text=st.picked.oldCount===undefined?'准备执行 · 剩余 '+st.picked.count+' 次':'剩余 '+st.picked.oldCount+' → '+(st.picked.newCount===0?'完成':st.picked.newCount);
+    $('picked').innerHTML='<span class="picked">当前选择 '+st.picked.ch+' · '+text+'</span>';
+  }else $('picked').innerHTML='';
+}
+function renderFormula(){
+  if(!labels.length){$('formulaBox').innerHTML='独立下界公式：空输入，答案为 <strong>0</strong>';return;}
+  $('formulaBox').innerHTML='独立下界公式<br>max(T, (F − 1)(n + 1) + m)<br>= max('+taskList.length+', ('+maxFreq+' − 1) × '+(cooldown+1)+' + '+maxCount+')<br>= <strong>'+lowerBound+'</strong>　实际贪心长度：<strong>'+answer+'</strong>';
+}
+function renderMetrics(st){
+  var html=[];
+  html.push('<span class="chip">时间片 <b>'+st.time+'</b></span>');
+  html.push('<span class="chip">已执行 <b>'+(st.total-taskListRemaining(st))+'</b> / '+st.total+'</span>');
+  html.push('<span class="chip">空闲 <b>'+st.idleCount+'</b></span>');
+  html.push('<span class="chip">堆顶 <b>'+(st.ready.length?st.ready[0].ch+' × '+st.ready[0].count:'—')+'</b></span>');
+  $('metrics').innerHTML=html.join('');
+}
+function taskListRemaining(st){var sum=0;for(var key in st.counts)sum+=st.counts[key];return sum;}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderTimeline(st);renderHeap(st);renderWaiting(st);renderMetrics(st);renderFormula();
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：时间线满足任务次数、冷却间隔，并等于独立下界 '+result.expected+'。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},600/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(tasks,n){
+  buildSteps(tasks,n);cur=0;pause();render();
+}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  $('customInput').value=s.tasks;$('coolSel').value=String(s.n);$('inputMsg').textContent='';load(s.tasks,s.n);
+}
+function parseInput(text){
+  var raw=String(text||'').trim().toUpperCase();
+  if(!raw)return{error:'请输入至少 1 个任务'};
+  var parts=raw.indexOf(',')>=0||/\s/.test(raw)?raw.split(/[\s,，]+/).filter(Boolean):raw.split('');
+  if(parts.some(function(x){return !/^[A-Z0-9]$/.test(x);}))return{error:'任务只能是由 A–Z 或 0–9 组成的单字符'};
+  if(parts.length>12)return{error:'任务数上限为 12，避免画面过度拥挤'};
+  return{tasks:parts};
+}
+function applyCustom(){
+  var parsed=parseInput($('customInput').value);
+  if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.tasks,Number($('coolSel').value));
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var length=6+(seed%3),pick='ABCD',chars=[];
+  for(var i=0;i<length;i++){seed=(seed*1664525+1013904223)>>>0;chars.push(pick[seed%pick.length]);}
+  var n=1+((seed>>>8)%3);
+  $('customInput').value=chars.join('');$('coolSel').value=String(n);$('inputMsg').textContent='';load(chars,n);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;
+$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var TASK_SCHED_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(tasks,n){load(tasks,n);}};
+if(typeof globalThis!=='undefined')globalThis.TASK_SCHED_API=TASK_SCHED_API;
+regenSample();
+</script>
+</body>
+</html>
