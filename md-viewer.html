@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Markdown 阅读视图 · MIT 算法资料库</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#16181d;--muted:#626874;--line:#e4e1da;--red:#a31f34;--code:#f3f1eb;--link:#145c58}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;-webkit-font-smoothing:antialiased}
+.topbar{position:sticky;top:0;z-index:10;background:rgba(244,243,239,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar .wrap{max-width:1280px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar a{color:var(--ink);text-decoration:none;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px}
+.topbar a:hover{border-color:#b9b3a6}
+.topbar .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52vw}
+.layout{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
+.toc{position:sticky;top:64px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;max-height:calc(100vh - 88px);overflow:auto}
+.toc h2{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:var(--red)}
+.toc a{display:block;font-size:12.5px;color:var(--muted);text-decoration:none;padding:4px 6px;border-radius:6px;border-left:2px solid transparent;line-height:1.45}
+.toc a:hover{background:var(--code);color:var(--ink)}
+.toc a.lv2{padding-left:14px;font-size:12px}
+.toc a.lv3{padding-left:24px;font-size:11.5px}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 40px;min-width:0}
+article h1,article h2,article h3,article h4{line-height:1.35;letter-spacing:-.01em;scroll-margin-top:72px}
+article h1{font-size:28px;margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+article h2{font-size:21px;margin:32px 0 12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+article h3{font-size:17px;margin:24px 0 10px}
+article h4{font-size:15px;margin:18px 0 8px}
+article p{margin:10px 0}
+article a{color:var(--link);text-decoration:none;border-bottom:1px dotted #9ac7c3}
+article a:hover{border-bottom-style:solid}
+article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--red);background:#fbf2f4;border-radius:0 8px 8px 0;color:#3f444d}
+article blockquote p{margin:6px 0}
+article pre{background:#16181d;color:#e3ecfa;border-radius:10px;padding:16px 18px;overflow:auto;font-size:13px;line-height:1.6}
+article pre code{background:none;color:inherit;padding:0}
+article code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+article .math,article .math-block{font-family:"STIX Two Math",Cambria Math,"Times New Roman",Georgia,serif;color:#1a2233}
+article .math{white-space:nowrap;background:#f7f6f2;padding:0 2px;border-radius:3px}
+article .math-block{background:#f7f6f2;border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:14px 0;overflow:auto;text-align:center;font-size:1.08em}
+article .mfrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em;font-size:.85em;line-height:1.25}
+article .mfrac>.num{border-bottom:1px solid currentColor;padding:0 .2em}
+article .mfrac>.den{padding:0 .2em}
+article .mfrac.mbinom{padding:0 .15em;border-left:1px solid currentColor;border-right:1px solid currentColor;border-radius:8px}
+article .mfrac.mbinom>.num{border:0}
+article .msqrt{display:inline-flex;align-items:stretch;border-top:1px solid currentColor;margin-left:.1em;padding:.08em .1em 0}
+article .msqrt::before{content:"√";margin-right:.05em}
+article .msup{display:inline-block;vertical-align:middle}
+article .msup sup,article .msup sub{font-size:.7em;line-height:0;position:relative}
+article .msup sup{top:-.55em}
+article .msup sub{bottom:-.45em}
+article .mup{font-style:normal;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+article .mbig{font-size:1.45em;line-height:1}
+article .mspace{display:inline-block}
+article .mbrace{font-size:1.6em;vertical-align:middle}
+article .mcases{display:inline-flex;align-items:center;gap:.25em;text-align:left}
+article .mcases .rows{display:inline-block;border-left:1px solid currentColor;padding-left:.45em;line-height:1.6}
+article .mermaid-block{background:#f7f6f2;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;overflow:auto;text-align:center}
+article .mermaid-block pre{margin:0;background:none;color:var(--ink);padding:0}
+article .mermaid-note{font-size:11.5px;color:var(--muted);margin-top:6px}
+article table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px;display:block;overflow:auto}
+article th,article td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+article th{background:#f7f5ef;font-weight:600}
+article tr:nth-child(even) td{background:#fcfbf9}
+article ul,article ol{padding-left:26px;margin:10px 0}
+article li{margin:4px 0}
+article hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+article img{max-width:100%}
+.picker{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 32px}
+.picker h1{font-size:22px;margin:0 0 8px}
+.picker p{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+.picker .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.picker .group{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.picker .group h3{margin:0 0 8px;font-size:13px;color:var(--red)}
+.picker .group a{display:block;font-size:12.5px;padding:3px 0;color:var(--link);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picker .group a:hover{text-decoration:underline}
+@media(max-width:860px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static;max-height:none}article{padding:20px 18px}.topbar .path{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="wrap">
+    <a href="index.html">← 返回课程目录</a>
+    <a id="raw" href="#">查看原始 MD</a>
+    <a id="copy" href="#">复制本页链接</a>
+    <a id="katex-btn" href="#">公式增强（KaTeX）</a>
+    <span class="path" id="path"></span>
+  </div>
+</div>
+<div class="layout">
+  <nav class="toc" id="toc" aria-label="本页目录"><h2>本页目录</h2><div id="toc-list"></div></nav>
+  <main>
+    <article id="article"></article>
+    <section class="picker" id="picker" hidden></section>
+  </main>
+</div>
+<script src="md-content.js"></script>
+<script>
+(function(){
+  const bundle = window.MD_BUNDLE || {};
+  const article = document.getElementById('article');
+  const picker = document.getElementById('picker');
+  const toc = document.getElementById('toc');
+  const tocList = document.getElementById('toc-list');
+  const raw = document.getElementById('raw');
+  const copy = document.getElementById('copy');
+  const pathEl = document.getElementById('path');
+  const katexBtn = document.getElementById('katex-btn');
+
+  // 内置离线 LaTeX 渲染：覆盖本资料库笔记中实际使用的常用宏与结构
+  const SYM = {
+    Theta:'Θ',Omega:'Ω',Sigma:'Σ',Phi:'Φ',Delta:'Δ',Gamma:'Γ',Lambda:'Λ',Pi:'Π',Psi:'Ψ',Xi:'Ξ',Upsilon:'Υ',
+    alpha:'α',beta:'β',gamma:'γ',delta:'δ',varepsilon:'ε',epsilon:'ε',varphi:'φ',phi:'φ',theta:'θ',lambda:'λ',
+    mu:'μ',nu:'ν',pi:'π',rho:'ρ',sigma:'σ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',omega:'ω',eta:'η',zeta:'ζ',iota:'ι',kappa:'κ',
+    le:'≤',leq:'≤',ge:'≥',geq:'≥',ne:'≠',neq:'≠',approx:'≈',sim:'∼',simeq:'≃',equiv:'≡',propto:'∝',
+    times:'×',cdot:'·',div:'÷',pm:'±',mp:'∓',oplus:'⊕',ominus:'⊖',otimes:'⊗',ast:'∗',circ:'∘',star:'⋆',
+    infty:'∞',sum:'∑',prod:'∏',int:'∫',bigcup:'⋃',bigcap:'⋂',bigvee:'⋁',bigwedge:'⋀',
+    in:'∈',notin:'∉',ni:'∋',subseteq:'⊆',subseteqq:'⊆',supseteq:'⊇',subset:'⊂',supset:'⊃',cup:'∪',cap:'∩',setminus:'∖',
+    to:'→',rightarrow:'→',Rightarrow:'⇒',longrightarrow:'⟶',Longrightarrow:'⟹',leftrightarrow:'↔',Leftrightarrow:'⇔',
+    leftarrow:'←',Leftarrow:'⇐',leadsto:'⇝',mapsto:'↦',uparrow:'↑',downarrow:'↓',iff:'⇔',
+    land:'∧',lor:'∨',neg:'¬',forall:'∀',exists:'∃',varnothing:'∅',emptyset:'∅',mid:'∣',nmid:'∤',parallel:'∥',
+    lfloor:'⌊',rfloor:'⌋',lceil:'⌈',rceil:'⌉',langle:'⟨',rangle:'⟩',lvert:'|',rvert:'|',Vert:'‖',
+    ldots:'…',dots:'…',cdots:'⋯',vdots:'⋮',ddots:'⋱',deg:'°',angle:'∠',triangle:'△',square:'□',
+    partial:'∂',nabla:'∇',infty:'∞',hbar:'ℏ',ell:'ℓ',wp:'℘',aleph:'ℵ',bmod:'mod',bmod:'mod',
+    gg:'≫',ll:'≪',triangleleft:'◁',triangleright:'▷',bullet:'•',dagger:'†',top:'⊤',bot:'⊥',models:'⊨',vdash:'⊢',
+    BB_R:'ℝ',BB_N:'ℕ',BB_Z:'ℤ',BB_Q:'ℚ',BB_C:'ℂ',
+  };
+  const UPRIGHT = new Set(['lg','log','ln','exp','min','max','arg','deg','det','dim','gcd','lcm','mod','Pr','sin','cos','tan','lim','sup','inf','operatorname','text','mathrm','texttt','mathbf','mathbb','mathit']);
+  const SPACE = { ',':'thin', ':':'thin', ';':'med', '!':'neg', 'quad':'quad', 'qquad':'qquad', ' ':'thin' };
+  const BB = {R:'ℝ',N:'ℕ',Z:'ℤ',Q:'ℚ',C:'ℂ',E:'𝔼',P:'ℙ'};
+
+  function tex2html(tex){
+    let i = 0;
+    function peekCmd(){
+      const m = tex.slice(i).match(/^\\([A-Za-z]+|[\s\S])/);
+      return m ? m[0] : '';
+    }
+    function skipSpace(){ while(i < tex.length && /\s/.test(tex[i])) i++; }
+    function group(){
+      skipSpace();
+      if(tex[i] === '{'){
+        i++;
+        let out = '';
+        while(i < tex.length && tex[i] !== '}') out += item();
+        if(tex[i] === '}') i++;
+        return out;
+      }
+      if(tex[i] === '\\'){
+        const c = peekCmd(); i += c.length;
+        if(c === '\\') return '<br>';
+        return atom(c);
+      }
+      return tex[i++] || '';
+    }
+    function atom(cmd){
+      const name = cmd.replace(/^\\/, '');
+      if(name === 'frac' || name === 'dfrac' || name === 'tfrac'){
+        return '<span class="mfrac"><span class="num">' + group() + '</span><span class="den">' + group() + '</span></span>';
+      }
+      if(name === 'binom'){
+        return '<span class="mfrac mbinom"><span class="num">' + group() + '</span><span class="den">' + group() + '</span></span>';
+      }
+      if(name === 'sqrt'){
+        return '<span class="msqrt">' + group() + '</span>';
+      }
+      if(name === 'text' || name === 'mathrm' || name === 'texttt' || name === 'mathbf' || name === 'mathbb' || name === 'operatorname' || name === 'mathit'){
+        const inner = group();
+        if(name === 'mathbb'){
+          let out = '';
+          for(const ch of inner) out += BB[ch] || ch;
+          return '<span class="mup">' + out + '</span>';
+        }
+        if(name === 'mathbf') return '<b>' + inner + '</b>';
+        return '<span class="mup">' + inner + '</span>';
+      }
+      if(name === 'overline' || name === 'bar' || name === 'hat' || name === 'vec'){
+        const mark = {overline:'‾',bar:'¯',hat:'̂',vec:'⃗'}[name];
+        return '<span>' + group() + '<span class="mup">' + mark + '</span></span>';
+      }
+      if(name === 'underbrace' || name === 'overbrace'){
+        const body = group();
+        let label = '';
+        if(tex[i] === '_' || tex[i] === '^'){ i++; label = group(); }
+        return '<span>' + body + '<sub class="mup">' + label + '</sub></span>';
+      }
+      if(name === 'boxed') return '<span style="border:1px solid currentColor;padding:0 .25em;border-radius:3px">' + group() + '</span>';
+      if(name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'Bigl' || name === 'Bigr' || name === 'big' || name === 'Big'){
+        return tex[i] ? tex[i++] : '';
+      }
+      if(name === 'begin'){
+        const env = group();
+        let body = '';
+        const end = '\\end{' + env + '}';
+        while(i < tex.length && tex.slice(i, i + end.length) !== end){
+          if(tex[i] === '\\' && tex.slice(i).startsWith('\\\\')){ body += '<br>'; i += 2; }
+          else body += item();
+        }
+        i = Math.min(tex.length, i + end.length);
+        return env === 'cases' ? '<span class="mcases"><span class="mbrace">{</span><span class="rows">' + body + '</span></span>' : body;
+      }
+      if(name === 'end'){ return ''; }
+      if(name === '$' || name === '%' || name === '_' || name === '{' || name === '}') return esc(name);
+      if(name === '\n') return ' ';
+      if(SPACE[name]){
+        const w = {thin:'.18em',med:'.35em',neg:'-.1em',quad:'.9em',qquad:'1.8em'}[SPACE[name]];
+        return '<span class="mspace" style="width:' + w + '"></span>';
+      }
+      if(SYM[name]) return SYM[name];
+      if(UPRIGHT.has(name)) return '<span class="mup">' + name + '</span>';
+      if(name === 'sum' || name === 'prod' || name === 'int') return '<span class="mbig">' + (SYM[name] || name) + '</span>';
+      return '<span class="mup">' + (name || esc(cmd)) + '</span>';
+    }
+    function item(){
+      let base = '';
+      if(tex[i] === '\\'){ const c = peekCmd(); i += c.length; base = atom(c); }
+      else if(tex[i] === '{'){ i++; base = ''; while(i < tex.length && tex[i] !== '}') base += item(); if(tex[i] === '}') i++; }
+      else base = esc(tex[i++]);
+      let sup = '', sub = '';
+      while(i < tex.length && (tex[i] === '^' || tex[i] === '_')){
+        const k = tex[i++], a = group();
+        if(k === '^') sup = a; else sub = a;
+      }
+      if(sup || sub) return '<span class="msup">' + base + (sup ? '<sup>' + sup + '</sup>' : '') + (sub ? '<sub>' + sub + '</sub>' : '') + '</span>';
+      return base;
+    }
+    let out = '';
+    while(i < tex.length) out += item();
+    return out;
+  }
+  function mathHtml(tex, display){
+    const tag = display ? 'div' : 'span';
+    return '<' + tag + ' class="' + (display ? 'math-block' : 'math') + '" data-tex="' + esc(tex) + '">' + tex2html(tex) + '</' + tag + '>';
+  }
+
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const viewerHref = p => 'md-viewer.html#' + encodeURIComponent(p);
+
+  function linkHref(href, baseDir){
+    if(/^(https?:|mailto:|#)/i.test(href)) return {href, external:/^https?:/i.test(href)};
+    const clean = href.split('#')[0];
+    const parts = (clean.startsWith('/') ? clean.slice(1) : baseDir ? baseDir + '/' + clean : clean).split('/');
+    const out = [];
+    for(const p of parts){ if(!p || p==='.') continue; if(p==='..') out.pop(); else out.push(p); }
+    const resolved = out.join('/');
+    return {href: resolved.endsWith('.md') ? viewerHref(resolved) : resolved, external:false};
+  }
+
+  function inline(text, baseDir){
+    const held = [];
+    const hold = html => { held.push(html); return '\u0000' + (held.length - 1) + '\u0000'; };
+    let s = text;
+    s = s.replace(/`([^`]+)`/g, (_, c) => hold('<code>' + esc(c) + '</code>'));
+    s = s.replace(/\$\$([^$]+)\$\$/g, (_, m) => hold(mathHtml(m, true)));
+    s = s.replace(/\$([^$\n]+)\$/g, (_, m) => hold(mathHtml(m, false)));
+    s = esc(s);
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      const r = linkHref(url, baseDir);
+      return hold('<img alt="' + alt + '" src="' + esc(r.href) + '">');
+    });
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+      const r = linkHref(url, baseDir);
+      const ext = r.external ? ' target="_blank" rel="noopener"' : '';
+      return hold('<a href="' + esc(r.href) + '"' + ext + '>' + label + '</a>');
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+         .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+         .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+         .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+         .replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+    for(let k = 0; k < 10 && /\u0000\d+\u0000/.test(s); k++){
+      s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => held[+i]);
+    }
+    return s;
+  }
+
+  const tocItems = [];
+  function parseBlocks(lines, baseDir){
+    let out = '', i = 0;
+    while(i < lines.length){
+      const line = lines[i];
+      if(!line.trim()){ i++; continue; }
+      let m;
+      if((m = line.match(/^```(\w*)\s*$/))){
+        const lang = m[1].toLowerCase(), code = []; i++;
+        while(i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
+        i++;
+        const src = code.join('\n');
+        if(lang === 'mermaid'){
+          out += '<div class="mermaid-block" data-code="' + esc(src) + '"><pre><code>' + esc(src)
+               + '</code></pre><div class="mermaid-note">Mermaid 图需要联网加载渲染库；离线时显示源码。</div></div>';
+        } else {
+          out += '<pre><code>' + esc(src) + '</code></pre>';
+        }
+        continue;
+      }
+      if(/^\$\$\s*$/.test(line)){
+        const math = []; i++;
+        while(i < lines.length && !/^\$\$\s*$/.test(lines[i])) math.push(lines[i++]);
+        i++;
+        out += mathHtml(math.join('\n'), true);
+        continue;
+      }
+      if((m = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/))){
+        const lv = m[1].length, id = 'sec-' + (tocItems.length + 1);
+        const title = inline(m[2], baseDir);
+        if(lv <= 3) tocItems.push({lv, id, text:m[2].replace(/[`*_$]/g,'')});
+        out += '<h' + lv + ' id="' + id + '">' + title + '</h' + lv + '>';
+        i++; continue;
+      }
+      if(/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){ out += '<hr>'; i++; continue; }
+      if(line.trim().startsWith('|') && i + 1 < lines.length && /^\s*\|[\s:|\-]+\|\s*$/.test(lines[i+1])){
+        const cells = row => row.trim().replace(/^\||\|$/g,'').split('|').map(c => c.trim());
+        const head = cells(line); i += 2;
+        let body = '';
+        while(i < lines.length && lines[i].trim().startsWith('|')){
+          body += '<tr>' + cells(lines[i++]).map(c => '<td>' + inline(c, baseDir) + '</td>').join('') + '</tr>';
+        }
+        out += '<table><thead><tr>' + head.map(c => '<th>' + inline(c, baseDir) + '</th>').join('') + '</tr></thead>'
+             + (body ? '<tbody>' + body + '</tbody>' : '') + '</table>';
+        continue;
+      }
+      if(line.trim().startsWith('|')){
+        const c = line.trim().replace(/^\||\|$/g,'').split('|').map(x => inline(x.trim(), baseDir));
+        out += '<table><tbody><tr>' + c.map(x => '<td>' + x + '</td>').join('') + '</tr></tbody></table>';
+        i++; continue;
+      }
+      if(line.trim().startsWith('>')){
+        const q = [];
+        while(i < lines.length && lines[i].trim().startsWith('>')) q.push(lines[i++].trim().replace(/^>\s?/, ''));
+        out += '<blockquote>' + parseBlocks(q, baseDir) + '</blockquote>';
+        continue;
+      }
+      if((m = line.match(/^\s*([-*+]|\d+\.)\s+(.+)$/))){
+        const ordered = /\d+\./.test(m[1]), items = [];
+        while(i < lines.length && (m = lines[i].match(/^\s*([-*+]|\d+\.)\s+(.+)$/))){
+          items.push(m[2]); i++;
+        }
+        const tag = ordered ? 'ol' : 'ul';
+        out += '<' + tag + '>' + items.map(x => '<li>' + inline(x, baseDir) + '</li>').join('') + '</' + tag + '>';
+        continue;
+      }
+      const para = [];
+      while(i < lines.length && lines[i].trim()
+            && !/^(#{1,6}\s|```|\$\$\s*$|>{1}|\s*([-*+]|\d+\.)\s+|(-{3,}|\*{3,}|_{3,})\s*$|\|)/.test(lines[i])){
+        para.push(lines[i++]);
+      }
+      if(para.length) out += '<p>' + inline(para.join('\n'), baseDir).replace(/\n/g, '<br>') + '</p>';
+      else i++;
+    }
+    return out;
+  }
+
+  function showPicker(){
+    article.hidden = true; toc.hidden = true; picker.hidden = false;
+    document.title = 'Markdown 阅读视图 · MIT 算法资料库';
+    const groups = {};
+    Object.keys(bundle).sort().forEach(p => {
+      const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '(根目录)';
+      (groups[dir] ||= []).push(p);
+    });
+    picker.innerHTML = '<h1>Markdown 阅读视图</h1>'
+      + '<p>共 ' + Object.keys(bundle).length + ' 篇文档。点击任意文档以渲染视图打开；内置离线公式渲染，联网时可启用 KaTeX / Mermaid 增强，无需 HTTP 服务。</p>'
+      + '<div class="groups">' + Object.entries(groups).map(([dir, files]) =>
+          '<div class="group"><h3>' + esc(dir) + '</h3>'
+          + files.map(p => '<a href="' + esc(viewerHref(p)) + '">' + esc(p.split('/').pop()) + '</a>').join('')
+          + '</div>').join('') + '</div>';
+  }
+
+  function render(){
+    const key = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if(key.startsWith('sec-')) return;
+    if(!bundle[key]){ showPicker(); return; }
+    picker.hidden = true; article.hidden = false; toc.hidden = false;
+    const baseDir = key.includes('/') ? key.slice(0, key.lastIndexOf('/')) : '';
+    tocItems.length = 0;
+    article.innerHTML = parseBlocks(bundle[key].split(/\r?\n/), baseDir);
+    tocList.innerHTML = tocItems.map(t => '<a class="lv' + t.lv + '" href="#' + t.id + '">' + esc(t.text) + '</a>').join('');
+    raw.href = key;
+    pathEl.textContent = key;
+    document.title = (tocItems[0] ? tocItems[0].text + ' · ' : '') + key;
+    if(katexReady) applyKatex();
+    maybeMermaid();
+  }
+
+  // 可选联网增强：KaTeX 精确公式 / Mermaid 图；离线时内置渲染与源码对照仍然可用
+  let katexReady = false;
+  function loadAsset(tag, url){
+    return new Promise((resolve, reject) => {
+      const el = document.createElement(tag);
+      if(tag === 'link'){ el.rel = 'stylesheet'; el.href = url; }
+      else el.src = url;
+      el.onload = resolve; el.onerror = reject;
+      document.head.appendChild(el);
+    });
+  }
+  function applyKatex(){
+    article.querySelectorAll('[data-tex]').forEach(el => {
+      try{ window.katex.render(el.dataset.tex, el, {displayMode: el.classList.contains('math-block'), throwOnError:false}); }
+      catch(e){}
+    });
+  }
+  katexBtn.addEventListener('click', e => {
+    e.preventDefault();
+    if(katexReady) return applyKatex();
+    Promise.all([
+      loadAsset('link', 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css'),
+      loadAsset('script', 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js'),
+    ]).then(() => { katexReady = true; applyKatex(); katexBtn.textContent = 'KaTeX 已启用 ✓'; })
+      .catch(() => { katexBtn.textContent = '离线：使用内置公式'; });
+  });
+  function maybeMermaid(){
+    const blocks = Array.from(article.querySelectorAll('.mermaid-block'));
+    if(!blocks.length) return;
+    const draw = () => blocks.forEach(b => {
+      Promise.resolve(window.mermaid.render('mmd-' + Math.random().toString(36).slice(2), b.dataset.code))
+        .then(svg => { b.innerHTML = svg; }).catch(() => {});
+    });
+    if(window.mermaid) return draw();
+    loadAsset('script', 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js')
+      .then(draw).catch(() => {});
+  }
+
+  copy.addEventListener('click', e => {
+    e.preventDefault();
+    if(navigator.clipboard) navigator.clipboard.writeText(location.href).then(() => {
+      copy.textContent = '已复制 ✓'; setTimeout(() => copy.textContent = '复制本页链接', 1500);
+    });
+  });
+  tocList.addEventListener('click', e => {
+    const a = e.target.closest('a');
+    if(!a) return;
+    e.preventDefault();
+    const el = document.getElementById(a.getAttribute('href').slice(1));
+    if(el) el.scrollIntoView({behavior:'smooth'});
+  });
+  window.addEventListener('hashchange', render);
+  render();
+})();
+</script>
+</body>
+</html>
