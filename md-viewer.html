@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Bl
 .topbar a:hover{border-color:#3b5a76;color:#7dd3fc}
 .topbar .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52vw}
 .layout{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
+.layout.picker-mode{grid-template-columns:minmax(0,1fr)}
 .toc{position:sticky;top:64px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;max-height:calc(100vh - 88px);overflow:auto}
 .toc h2{margin:0 0 10px;font-size:13px;letter-spacing:.08em;color:var(--red)}
 .toc a{display:block;font-size:12.5px;color:var(--muted);text-decoration:none;padding:4px 6px;border-radius:6px;border-left:2px solid transparent;line-height:1.45}
@@ -65,7 +66,7 @@ article ul,article ol{padding-left:26px;margin:10px 0}
 article li{margin:4px 0}
 article hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 article img{max-width:100%}
-.picker{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 32px}
+.picker{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 32px;scroll-margin-top:72px}
 .picker h1{font-size:22px;margin:0 0 8px}
 .picker p{color:var(--muted);font-size:13.5px;margin:0 0 18px}
 .picker .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
@@ -88,7 +89,7 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
     <span class="path" id="path"></span>
   </div>
 </div>
-<div class="layout">
+<div class="layout" id="layout">
   <nav class="toc" id="toc" aria-label="本页目录"><h2>本页目录</h2><div id="toc-list"></div></nav>
   <main>
     <article id="article"></article>
@@ -99,6 +100,7 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 <script>
 (function(){
   const bundle = window.MD_BUNDLE || {};
+  const layout = document.getElementById('layout');
   const article = document.getElementById('article');
   const picker = document.getElementById('picker');
   const toc = document.getElementById('toc');
@@ -378,7 +380,9 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
   }
 
   function showPicker(){
+    layout.classList.add('picker-mode');
     article.hidden = true; toc.hidden = true; picker.hidden = false;
+    raw.hidden = copy.hidden = katexBtn.hidden = true;
     document.title = 'Markdown 阅读视图 · MIT 算法资料库';
     const groups = {};
     Object.keys(bundle).sort().forEach(p => {
@@ -399,7 +403,9 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
     if(key.startsWith('sec-')) return;
     if(!key) key = 'README.md';   // 直接打开时默认渲染课程导读
     if(!bundle[key]){ showPicker(); return; }
+    layout.classList.remove('picker-mode');
     picker.hidden = true; article.hidden = false; toc.hidden = false;
+    raw.hidden = copy.hidden = katexBtn.hidden = false;
     const baseDir = key.includes('/') ? key.slice(0, key.lastIndexOf('/')) : '';
     tocItems.length = 0;
     article.innerHTML = parseBlocks(bundle[key].split(/\r?\n/), baseDir);

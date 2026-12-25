@@ -51,9 +51,10 @@ const viewer = fs.readFileSync(path.join(ROOT, 'md-viewer.html'), 'utf8');
 const script = viewer.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 if (!script) throw new Error('md-viewer.html 中未找到渲染脚本');
 const els = {};
-for (const id of ['article', 'picker', 'toc', 'toc-list', 'raw', 'copy', 'path', 'katex-btn']) {
+for (const id of ['layout', 'article', 'picker', 'toc', 'toc-list', 'raw', 'copy', 'path', 'katex-btn']) {
   els[id] = { id, hidden: false, innerHTML: '', textContent: '', href: '',
               addEventListener() {}, getAttribute() {}, dataset: {},
+              classList: { add() {}, remove() {}, toggle() {} },
               querySelectorAll: () => [] };
 }
 const handlers = {};
