@@ -387,6 +387,14 @@ const expectations = [
     ['重复值', [[1, 2, 2, 3, null, null, 4]]],
     ['空树', [[]]],
   ] },
+  { file: '08_算法可视化/maximum-binary-tree-visualizer.html', api: 'MAXTREE_API', cases: [
+    ['默认混合', [[3, 2, 1, 6, 0, 5]]],
+    ['严格递增', [[1, 2, 3, 4]]],
+    ['严格递减', [[4, 3, 2, 1]]],
+    ['单元素', [[7]]],
+    ['双峰结构', [[5, 1, 2, 9, 8, 10]]],
+    ['空数组', [[]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
