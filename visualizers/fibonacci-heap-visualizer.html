@@ -1,0 +1,1716 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>斐波那契堆 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#8fccec}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:210px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px;align-items:start}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;
+    position:sticky;top:60px;max-height:calc(100vh - 76px);overflow-y:auto;overflow-x:auto;max-width:100%}
+  .code-card::-webkit-scrollbar{width:8px}
+  .code-card::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:14px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .ln .cm{color:#5f7799}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.75;
+  }
+  .code-note b{color:#b9ccea}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-insert{border-left-color:var(--leftc)}
+  .desc.t-extract{border-left-color:var(--pivot)}
+  .desc.t-consolidate{border-left-color:#a78bfa}
+  .desc.t-cut{border-left-color:var(--rightc)}
+  .desc.t-cascade{border-left-color:#f472b6}
+  .desc.t-decrease{border-left-color:#c084fc}
+  .desc.t-merge{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 森林（二项树） ---------- */
+  .forest{
+    position:relative;width:100%;height:326px;overflow-x:auto;overflow-y:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 240px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .forest::-webkit-scrollbar{height:8px}
+  .forest::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .fcanvas{position:relative}
+  .fedge{position:absolute;height:2px;background:#24354f;border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1}
+  .fedge.e-hot{background:rgba(56,189,248,.85);box-shadow:0 0 9px rgba(56,189,248,.55)}
+  .fedge.e-cut{background:rgba(251,113,133,.9);box-shadow:0 0 9px rgba(251,113,133,.5)}
+  .fedge.e-merge{background:rgba(251,191,36,.9);box-shadow:0 0 9px rgba(251,191,36,.5)}
+  .fnode{
+    position:absolute;width:38px;height:42px;border-radius:10px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    transform:translate(-50%,-50%);z-index:2;
+    background:linear-gradient(180deg,#2b3a52,#1d2839);color:#cfe0f5;border:1px solid #3d5273;
+    transition:left .28s cubic-bezier(.4,0,.2,1),top .28s cubic-bezier(.4,0,.2,1),background .2s,box-shadow .2s,border-color .2s;
+  }
+  .fnode .nv{font-size:13px;font-weight:700;line-height:1}
+  .fnode .nd{font-size:8.5px;opacity:.76;line-height:1;letter-spacing:.2px}
+  .fnode.f-root{background:linear-gradient(180deg,#3b4d69,#25344b);border-color:#5a7391}
+  .fnode.f-min{border-color:#7dd3fc;box-shadow:0 0 0 2px rgba(56,189,248,.55),0 0 16px rgba(56,189,248,.35)}
+  .fnode.f-parent{border-color:#7defd6;box-shadow:0 0 0 2px rgba(45,212,191,.8),0 0 14px rgba(45,212,191,.4)}
+  .fnode.f-merge{border-color:#c4b5fd;box-shadow:0 0 0 2px rgba(167,139,250,.85),0 0 16px rgba(167,139,250,.4)}
+  .fnode.f-focus{border-color:#ffe08f;box-shadow:0 0 0 2px rgba(251,191,36,.9),0 0 18px rgba(251,191,36,.45)}
+  .fnode.f-cut{border-color:#ff97a8;box-shadow:0 0 0 2px rgba(251,113,133,.9),0 0 18px rgba(251,113,133,.45)}
+  .fnode.f-new{background:linear-gradient(180deg,#4fc3f7,#2b8fc9);color:#04202e;border-color:#7dd3fc}
+  .fnode .badge{
+    position:absolute;top:-7px;right:-7px;min-width:15px;height:15px;padding:0 3px;
+    border-radius:8px;background:#7c3aed;border:1px solid #a78bfa;color:#f2ecff;
+    font-size:8.5px;font-weight:800;line-height:13px;text-align:center;
+    font-family:ui-monospace,monospace;z-index:4;
+  }
+  .tlabel{
+    position:absolute;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:#7fd0f0;
+    background:#0b1626;padding:1px 6px;border-radius:5px;border:1px solid rgba(56,189,248,.32);
+    white-space:nowrap;z-index:3;
+  }
+  .fempty{
+    position:absolute;left:0;right:0;top:46%;text-align:center;
+    font-size:12.5px;color:#5f7699;
+  }
+
+  /* ---------- 根链表 ---------- */
+  .rlist{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;
+    padding:9px 10px;border:1px solid #17243c;border-radius:11px;background:#0b1524;
+    font-size:11.5px;color:#8ea6c5;
+  }
+  .rlist .rl-h{color:#b9ccea;font-weight:700;font-size:12px;margin-right:2px}
+  .rnode{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .rnode .rd{opacity:.72;font-size:9.5px;margin-left:4px}
+  .rnode.rmin{border-color:var(--accent);background:#0b2231;color:#b7ecff;box-shadow:0 0 0 2px rgba(56,189,248,.18)}
+  .rnode.rfocus{border-color:var(--pivot);background:#2a2008;color:#ffd76a}
+  .rarrow{color:#43587a}
+  .rloop{color:#5f7799;font-size:12px;letter-spacing:1px}
+  .opline{
+    margin-top:8px;font-family:ui-monospace,monospace;font-size:10.5px;color:#6b82a3;
+    line-height:1.7;word-break:break-all;
+  }
+  .opline b{color:#8fccec;font-weight:700}
+
+  /* ---------- 对照面板 ---------- */
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .panel{border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 11px;min-width:0}
+  .panel h3{margin:0 0 8px;font-size:12.5px;font-weight:700;color:#b9ccea;display:flex;align-items:baseline;gap:6px}
+  .panel h3 .pk{margin-left:auto;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:400;color:var(--dim)}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.mk1{color:#c4b5fd;font-weight:700}
+  .mini td.mn{color:#7dd3fc;font-weight:700}
+  .mini td.dim{color:#5f7799}
+  .mini tr.sum td{border-top:1px solid #24354f;font-weight:700;color:#b9ccea;background:#0e1727}
+  .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .stat{border:1px solid #18253c;border-radius:8px;background:#0e1727;padding:6px 8px}
+  .stat .sk{font-size:10px;color:#5f7799}
+  .stat .sv{font-family:ui-monospace,monospace;font-size:14px;font-weight:700;color:#e3ecfa;line-height:1.4}
+  .stat.warn .sv{color:#ffd76a}
+  .stat.good .sv{color:#7defd6}
+  .hist{margin-top:8px}
+  .hrow{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-family:ui-monospace,monospace;font-size:10.5px;color:#8ea6c5}
+  .hrow .hk{width:54px;text-align:right;color:#5f7799}
+  .hrow .hb{flex:1;height:10px;border-radius:5px;background:#16233a;overflow:hidden}
+  .hrow .hb i{display:block;height:100%;background:linear-gradient(90deg,#2dd4bf,#38bdf8)}
+  .hrow .hn{width:20px;text-align:right;color:#b9ccea}
+  .pnote{margin-top:8px;font-size:11px;line-height:1.7;color:#6b82a3}
+  .pnote b{color:#b9ccea}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panels{grid-template-columns:1fr}
+    .forest{height:280px}
+    .code-card{position:static;max-height:none;max-width:100%}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>斐波那契堆 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 3 版 <b>§19 Fibonacci Heaps</b> · <b>二项树森林 + 延迟合并（lazy consolidation）</b> · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/59_摊还分析与缓存竞争分析.md"><code>notes/59_摊还分析与缓存竞争分析.md</code></a>（CLRS 第 3 版 §19 · Fibonacci 堆势能摊还分析）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">预设</span>
+    <select id="presetSel">
+      <option value="insert">纯插入</option>
+      <option value="extract" selected>插入 + 取最小</option>
+      <option value="cascade">插入 + 减键制造级联切</option>
+      <option value="mixed">混合</option>
+    </select>
+    <span class="lbl">节点数</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8">8</option>
+      <option value="10">10</option>
+      <option value="12" selected>12</option>
+      <option value="16">16</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">手动</span>
+    <input class="txtinput" id="cmdInput" placeholder="insert 7 &nbsp;/&nbsp; extract &nbsp;/&nbsp; decrease 7 3">
+    <button class="btn" id="btnCmd">执行</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="ins">
+        <div class="fn">INSERT(H, x)</div>
+        <div class="ln" data-line="ins1"><span class="no">1</span><span>x.degree = 0</span></div>
+        <div class="ln" data-line="ins2"><span class="no">2</span><span>x.mark = false</span></div>
+        <div class="ln" data-line="ins3"><span class="no">3</span><span>x.p = NIL</span></div>
+        <div class="ln" data-line="ins4"><span class="no">4</span><span>x.child = NIL</span></div>
+        <div class="ln" data-line="ins5"><span class="no">5</span><span>x.left = x.right = x</span></div>
+        <div class="ln" data-line="ins6"><span class="no">6</span><span>x.key = x.key</span></div>
+        <div class="ln" data-line="ins7"><span class="no">7</span><span>if H.min == NIL</span></div>
+        <div class="ln" data-line="ins8"><span class="no">8</span><span>    H.min = x</span></div>
+        <div class="ln" data-line="ins9"><span class="no">9</span><span>    H.root = x</span></div>
+        <div class="ln" data-line="ins10"><span class="no">10</span><span>else</span></div>
+        <div class="ln" data-line="ins11"><span class="no">11</span><span>    x.left = H.root.left</span></div>
+        <div class="ln" data-line="ins12"><span class="no">12</span><span>    x.right = H.root</span></div>
+        <div class="ln" data-line="ins13"><span class="no">13</span><span>    x.right.left = x.left</span></div>
+        <div class="ln" data-line="ins14"><span class="no">14</span><span>    x.left.right = x.right</span></div>
+        <div class="ln" data-line="ins15"><span class="no">15</span><span>    if x.key &lt; H.min.key</span></div>
+        <div class="ln" data-line="ins16"><span class="no">16</span><span>        H.min = x</span></div>
+        <div class="ln" data-line="ins17"><span class="no">17</span><span>    H.root = x.right</span></div>
+      </div>
+
+      <div class="blk" data-blk="em">
+        <div class="fn">EXTRACT-MIN(H)</div>
+        <div class="ln" data-line="em1"><span class="no">1</span><span>z = H.min</span></div>
+        <div class="ln" data-line="em2"><span class="no">2</span><span>if z != NIL</span></div>
+        <div class="ln" data-line="em3"><span class="no">3</span><span>    for each child x of z</span></div>
+        <div class="ln" data-line="em4"><span class="no">4</span><span>        add x to root list of H</span></div>
+        <div class="ln" data-line="em5"><span class="no">5</span><span>        x.p = NIL</span></div>
+        <div class="ln" data-line="em6"><span class="no">6</span><span>    remove z from root list of H</span></div>
+        <div class="ln" data-line="em7"><span class="no">7</span><span>    if z == z.right</span></div>
+        <div class="ln" data-line="em8"><span class="no">8</span><span>        H.root = NIL</span></div>
+        <div class="ln" data-line="em9"><span class="no">9</span><span>    H.min = NIL</span></div>
+        <div class="ln" data-line="em10"><span class="no">10</span><span>    else</span></div>
+        <div class="ln" data-line="em11"><span class="no">11</span><span>    H.root = z.right.right</span></div>
+        <div class="ln" data-line="em12"><span class="no">12</span><span>    H.min = z.right.right</span></div>
+        <div class="ln" data-line="em13"><span class="no">13</span><span>    z.right.left = H.root</span></div>
+        <div class="ln" data-line="em14"><span class="no">14</span><span>    z.right.right = H.root</span></div>
+        <div class="ln" data-line="em15"><span class="no">15</span><span>CONSOLIDATE(H)</span></div>
+        <div class="ln" data-line="em16"><span class="no">16</span><span>H.min = NIL</span></div>
+        <div class="ln" data-line="em17"><span class="no">17</span><span>for each node x in root list of H</span></div>
+        <div class="ln" data-line="em18"><span class="no">18</span><span>    if H.min == NIL or x.key &lt; H.min.key</span></div>
+        <div class="ln" data-line="em19"><span class="no">19</span><span>        H.min = x</span></div>
+        <div class="ln" data-line="em20"><span class="no">20</span><span>return z</span></div>
+      </div>
+
+      <div class="blk" data-blk="con">
+        <div class="fn">CONSOLIDATE(H) <span>← 延迟合并的真正发生地</span></div>
+        <div class="ln" data-line="con1"><span class="no">1</span><span>A[0 .. D(n)] = NIL</span></div>
+        <div class="ln" data-line="con2"><span class="no">2</span><span>for each node w in the root list of H</span></div>
+        <div class="ln" data-line="con3"><span class="no">3</span><span>    x = w</span></div>
+        <div class="ln" data-line="con4"><span class="no">4</span><span>    d = x.degree</span></div>
+        <div class="ln" data-line="con5"><span class="no">5</span><span>    while A[d] != NIL</span></div>
+        <div class="ln" data-line="con6"><span class="no">6</span><span>        y = A[d]</span></div>
+        <div class="ln" data-line="con7"><span class="no">7</span><span>        if x.key &gt; y.key</span></div>
+        <div class="ln" data-line="con8"><span class="no">8</span><span>            exchange x with y</span></div>
+        <div class="ln" data-line="con9"><span class="no">9</span><span>        A[d] = NIL</span></div>
+        <div class="ln" data-line="con10"><span class="no">10</span><span>        LINK(y, x)</span></div>
+        <div class="ln" data-line="con11"><span class="no">11</span><span>        d = x.degree</span></div>
+        <div class="ln" data-line="con12"><span class="no">12</span><span>    A[d] = x</span></div>
+        <div class="ln" data-line="con13"><span class="no">13</span><span>for i = 0 to D(n)</span></div>
+        <div class="ln" data-line="con14"><span class="no">14</span><span>    if A[i] != NIL</span></div>
+        <div class="ln" data-line="con15"><span class="no">15</span><span>        insert A[i] into the root list of H</span></div>
+        <div class="ln" data-line="con16"><span class="no">16</span><span>    if A[i] != NIL and A[i].key &lt; H.min.key</span></div>
+        <div class="ln" data-line="con17"><span class="no">17</span><span>        H.min = A[i]</span></div>
+      </div>
+
+      <div class="blk" data-blk="dk">
+        <div class="fn">DECREASE-KEY(H, x, k)</div>
+        <div class="ln" data-line="dk1"><span class="no">1</span><span>if k &gt; x.key</span></div>
+        <div class="ln" data-line="dk2"><span class="no">2</span><span>    error "k larger than x.key"</span></div>
+        <div class="ln" data-line="dk3"><span class="no">3</span><span>x.key = k</span></div>
+        <div class="ln" data-line="dk4"><span class="no">4</span><span>y = x.p</span></div>
+        <div class="ln" data-line="dk5"><span class="no">5</span><span>if y != NIL and x.key &lt; y.key</span></div>
+        <div class="ln" data-line="dk6"><span class="no">6</span><span>    CUT(H, x, y)</span></div>
+        <div class="ln" data-line="dk7"><span class="no">7</span><span>    CASCADING-CUT(H, y)</span></div>
+        <div class="ln" data-line="dk8"><span class="no">8</span><span>return x</span></div>
+      </div>
+
+      <div class="blk" data-blk="cut">
+        <div class="fn">CUT(H, x, y) <span>← 把 x 从 y 下面切下来</span></div>
+        <div class="ln" data-line="cut1"><span class="no">1</span><span>remove x from child list of y</span></div>
+        <div class="ln" data-line="cut2"><span class="no">2</span><span>y.degree = y.degree - 1</span></div>
+        <div class="ln" data-line="cut3"><span class="no">3</span><span>add x to root list of H</span></div>
+        <div class="ln" data-line="cut4"><span class="no">4</span><span>x.p = NIL</span></div>
+        <div class="ln" data-line="cut5"><span class="no">5</span><span>x.mark = false</span></div>
+      </div>
+
+      <div class="blk" data-blk="cc">
+        <div class="fn">CASCADING-CUT(H, y) <span>← 沿父链向上传播</span></div>
+        <div class="ln" data-line="cc1"><span class="no">1</span><span>z = y.p</span></div>
+        <div class="ln" data-line="cc2"><span class="no">2</span><span>if z != NIL</span></div>
+        <div class="ln" data-line="cc3"><span class="no">3</span><span>    if y is not root</span></div>
+        <div class="ln" data-line="cc4"><span class="no">4</span><span>        if y.mark == false</span></div>
+        <div class="ln" data-line="cc5"><span class="no">5</span><span>            y.mark = true</span></div>
+        <div class="ln" data-line="cc6"><span class="no">6</span><span>        else</span></div>
+        <div class="ln" data-line="cc7"><span class="no">7</span><span>            CUT(H, y, z)</span></div>
+        <div class="ln" data-line="cc8"><span class="no">8</span><span>            CASCADING-CUT(H, z)</span></div>
+      </div>
+
+      <div class="blk" data-blk="link">
+        <div class="fn">LINK(y, x) <span>← 合并两棵同度二项树</span></div>
+        <div class="ln" data-line="lnk1"><span class="no">1</span><span>x.degree = x.degree + 1</span></div>
+        <div class="ln" data-line="lnk2"><span class="no">2</span><span>y.p = x</span></div>
+        <div class="ln" data-line="lnk3"><span class="no">3</span><span>x.child = y <span class="cm">▷ 把 y 插入 x 的孩子链表（按度降序）</span></span></div>
+      </div>
+
+        <div class="code-note">
+        <b>二项树 B_k</b>：度 = k、节点数 = 2^k。把两棵度相同的树合并（LINK）就得到 B_{k+1}。<br>
+        <b>延迟合并</b>：INSERT 只把新节点挂到根链表（O(1)），合并推迟到 EXTRACT-MIN 的 CONSOLIDATE。<br>
+        <b>mark 位</b>：节点因为孩子被切走而被标记一次；再被切一次就连自己也被切走。⇒ <b>每个节点至多被切一次，总切边次数 O(n)</b>，这就是 DECREASE-KEY 摊还 O(1) 的来源（讲义 L13）。<br>
+        <b>度数下界</b>：任意结点的度 ≥ ⌊lg n⌋ − O(1)（子树大小 ≥ F<sub>degree+2</sub>），这是 EXTRACT-MIN 摊还 O(lg n) 的来源。<br>
+        <b>实现注</b>：CONSOLIDATE 只在 A 数组里做合并，不清空根原有的孩子链表；LINK 把 y 插入 x 的孩子循环链表（按度降序），度为 k 的根恰好有 k 个孩子。<br>
+        <b>印刷说明</b>：CLRS 3 版 INSERT 第 13–14 行写作 x.right.left = x.left / x.left.right = x.right，意图是把 x 挂进 <i>循环</i>根链表（H.root 的前一个位置）；本可视化器按此意图实现，x 真正链进了循环链表。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="forest" id="forest"><div class="fcanvas" id="fcanvas"></div></div>
+
+      <div class="rlist" id="rootlist"></div>
+      <div class="opline" id="opline"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#7dd3fc"></i>min（H.min 指向的根）</span>
+        <span class="lg"><i class="dot" style="background:#ffe08f"></i>本步操作焦点</span>
+        <span class="lg"><i class="dot" style="background:#ff97a8"></i>刚被切下（CUT）</span>
+        <span class="lg"><i class="dot" style="background:#c4b5fd"></i>参与合并的树</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>mark = true（已被切过一次）</span>
+        <span class="lg"><i class="dot" style="background:#5a7391"></i>二项树的根</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 右侧对照面板 ===== -->
+    <section class="card">
+      <div class="panels">
+
+        <div class="panel">
+          <h3>节点对照表 <span class="pk" id="nodePk"></span></h3>
+          <div class="mini">
+            <table>
+              <thead><tr><th>key</th><th>degree</th><th>parent</th><th>mark</th><th>所在树的度</th></tr></thead>
+              <tbody id="nodeBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>根链表（按顺序） <span class="pk" id="rootPk"></span></h3>
+          <div id="rootPanel" class="rlist" style="margin-top:0"></div>
+          <h3 style="margin-top:12px">统计</h3>
+          <div class="statgrid" id="statGrid"></div>
+          <div class="hist" id="histBox"></div>
+        </div>
+
+        <div class="panel" style="grid-column:1 / -1">
+          <h3>摊还代价对照表 <span class="pk">势能 Φ = t(H) = 根链表长度</span></h3>
+          <div class="mini">
+            <table>
+              <thead><tr><th>操作</th><th>实际代价（本例）</th><th>摊还代价</th><th>说明</th></tr></thead>
+              <tbody id="amortBody"></tbody>
+            </table>
+          </div>
+          <div class="pnote" id="amortNote"></div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var currentOps = [];     /* 当前操作序列（预设或手动拼出来的） */
+
+/* ===== 堆的工作状态（生成步骤时使用） ===== */
+var nodeMap = {};        /* id -> 节点 */
+var nextId = 1;
+var Hmin = null;         /* H.min 指向的节点 id */
+var Hroot = null;        /* 根链表的表头节点 id */
+var cutCount = 0;        /* 累计切边次数 */
+var insertCount = 0;
+var extractCount = 0;
+var decreaseCount = 0;
+
+/* 本次操作的一次性统计 */
+var opCuts = 0, opMerges = 0, opPromoted = 0, opMarks = 0;
+var opRootsBefore = 0;
+var opName = '', opKind = '', opIndex = -1;
+
+/* CONSOLIDATE 期间用来显示“目前仍是根”的名单（平时为 null，用真实的根链表） */
+var rootDisplay = null;
+
+/* 树的排版常量（纯 CSS 定位，不用 canvas） */
+var NODE_W = 38, NODE_H = 42, LEVEL_H = 62, PAD_X = 26, PAD_Y = 30;
+var UNIT_MAX = 48, UNIT_MIN = 34, TREE_GAP = 26;
+
+/* ===== 基础工具：节点与循环双向链表 ===== */
+
+/* 新建一个节点（自环的循环链表） */
+function makeNode(key) {
+  var id = nextId++;
+  var n = {
+    id: id, key: key, degree: 0,
+    parent: null, child: null,
+    left: id, right: id,
+    mark: false
+  };
+  nodeMap[id] = n;
+  return n;
+}
+
+/* 取出某个节点的孩子数组（按度数降序，child 指针指向度数最大的那个） */
+function childList(n) {
+  var out = [];
+  if (!n || n.child === null) { return out; }
+  var c = n.child;
+  var guard = 0;
+  do {
+    out.push(c);
+    c = nodeMap[c].right;
+    guard++;
+  } while (c !== n.child && guard < 100000);
+  return out;
+}
+
+/* 根链表顺序：从 H.root 沿 right 指针走一圈 */
+function rootOrder() {
+  var out = [];
+  if (Hroot === null) { return out; }
+  var c = Hroot, guard = 0;
+  do {
+    out.push(c);
+    c = nodeMap[c].right;
+    guard++;
+  } while (c !== Hroot && guard < 100000);
+  return out;
+}
+
+/* 把 x 插入根链表（紧挨 H.root 之前，H.root 本身不变） */
+function rootSplice(x) {
+  if (Hroot === null) {
+    Hroot = x;
+    nodeMap[x].left = x;
+    nodeMap[x].right = x;
+    return;
+  }
+  var r = Hroot;
+  var a = nodeMap[r].left;
+  nodeMap[x].left = a;
+  nodeMap[x].right = r;
+  nodeMap[a].right = x;
+  nodeMap[r].left = x;
+}
+
+/* 把 x 从根链表里摘掉 */
+function rootRemove(x) {
+  var l = nodeMap[x].left, r = nodeMap[x].right;
+  if (l === x) {
+    Hroot = null;
+  } else {
+    nodeMap[l].right = r;
+    nodeMap[r].left = l;
+    if (Hroot === x) { Hroot = r; }
+  }
+  nodeMap[x].left = x;
+  nodeMap[x].right = x;
+}
+
+/* 把 child 从 parent 的孩子循环链表里摘掉 */
+function removeChild(parent, child) {
+  var l = nodeMap[child].left, r = nodeMap[child].right;
+  if (l === child) {
+    nodeMap[parent].child = null;
+  } else {
+    nodeMap[l].right = r;
+    nodeMap[r].left = l;
+    if (nodeMap[parent].child === child) { nodeMap[parent].child = r; }
+  }
+  nodeMap[parent].degree = nodeMap[parent].degree - 1;
+  nodeMap[child].left = child;
+  nodeMap[child].right = child;
+}
+
+/* LINK(y, x)：把 y 挂到 x 下面（y 的度数更大，成为 x 的第一个孩子） */
+function link(y, x) {
+  var xn = nodeMap[x], yn = nodeMap[y];
+  xn.degree = xn.degree + 1;
+  yn.parent = x;
+  if (xn.child === null) {
+    xn.child = y;
+    yn.left = y;
+    yn.right = y;
+  } else {
+    var c = xn.child;                       /* 度数最大的老孩子 */
+    var p = nodeMap[c].left;                /* 环上 c 的前驱 */
+    yn.left = p;
+    yn.right = c;
+    nodeMap[p].right = y;
+    nodeMap[c].left = y;
+    xn.child = y;
+  }
+}
+
+/* 按 key 找节点 */
+function findByKey(key) {
+  for (var id in nodeMap) {
+    if (nodeMap[id].key === key) { return nodeMap[id]; }
+  }
+  return null;
+}
+
+/* ===== 步骤快照 ===== */
+function hlMap(pairs) {
+  var m = {};
+  for (var i = 0; i < pairs.length; i++) { m[pairs[i][0]] = pairs[i][1]; }
+  return m;
+}
+
+function snap(o) {
+  o = o || {};
+  var nodes = {};
+  for (var id in nodeMap) {
+    var n = nodeMap[id];
+    nodes[id] = {
+      key: n.key,
+      degree: n.degree,
+      parent: (n.parent === null ? null : n.parent),
+      mark: n.mark,
+      kids: childList(n).slice()
+    };
+  }
+  steps.push({
+    nodes: nodes,
+    rootOrder: (rootDisplay !== null) ? rootDisplay.slice() : rootOrder(),
+    minId: Hmin,
+    cutCount: cutCount,
+    insertCount: insertCount,
+    extractCount: extractCount,
+    decreaseCount: decreaseCount,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    hl: o.hl || {},
+    hlEdge: o.hlEdge || null,
+    mergePair: o.mergePair || null,
+    opName: o.opName !== undefined ? o.opName : opName,
+    opKind: o.opKind !== undefined ? o.opKind : opKind,
+    opIndex: o.opIndex !== undefined ? o.opIndex : opIndex,
+    opCuts: opCuts,
+    opMerges: opMerges,
+    opPromoted: opPromoted,
+    opMarks: opMarks,
+    opRootsBefore: opRootsBefore,
+    opDone: !!o.opDone,
+    stable: o.stable !== undefined ? o.stable : true
+  });
+}
+
+/* ===== 带仪器的算法 ===== */
+
+/* INSERT(H, x) */
+function doInsert(key, idx) {
+  opKind = 'insert';
+  opName = 'INSERT(' + key + ')';
+  opIndex = idx;
+  opRootsBefore = rootOrder().length;
+  opCuts = 0; opMerges = 0; opPromoted = 0; opMarks = 0;
+  insertCount++;
+
+  var x = makeNode(key);
+  if (Hmin === null) {
+    Hmin = x.id;
+    Hroot = x.id;
+    snap({
+      line: 'ins1', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+      desc: 'INSERT(H, ' + key + ')：新建节点 x，x.degree = 0、x.mark = false、x.p = NIL、x.child = NIL —— ' +
+        'x 此刻是一棵独立的二项树 B_0（1 个节点）。'
+    });
+    snap({
+      line: 'ins5', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+      desc: 'x.left = x.right = x：先把 x 做成一个自环的循环双向链表（单节点的根链表）。'
+    });
+    snap({
+      line: 'ins8', tag: 'insert', hl: hlMap([[x.id, 'min']]),
+      desc: 'H.min == NIL，堆是空的：直接令 H.min = x、H.root = x，插入结束。'
+    });
+    return;
+  }
+
+  var oldMin = Hmin;
+  var oldMinKey = nodeMap[oldMin].key;
+  /* x 立即挂进循环根链表：整个 INSERT 是一个原子操作，中途不会出现不一致的堆状态 */
+  rootSplice(x.id);
+  var minMoved = (nodeMap[x.id].key < oldMinKey);
+  if (minMoved) { Hmin = x.id; }
+  snap({
+    line: 'ins1', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+    desc: 'INSERT(H, ' + key + ')：新建节点 x，x.degree = 0、x.mark = false、x.p = NIL、x.child = NIL —— ' +
+      'x 是一棵独立的二项树 B_0（1 个节点），正被挂到根链表尾部。'
+  });
+  snap({
+    line: 'ins5', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+    desc: 'x.left = x.right = x：先把 x 做成一个自环的循环双向链表（单节点的根链表）。'
+  });
+  snap({
+    line: 'ins11', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+    desc: '堆非空，准备把 x 挂到根链表尾部：x.left = H.root.left、x.right = H.root，接着把 x 插进 H.root 前面。' +
+      '整个过程只改常数个指针 —— INSERT 的实际代价是 O(1)。'
+  });
+  snap({
+    line: 'ins14', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+    desc: 'x 已经插进根链表（x 与左右邻居互相指向）。注意：此时根链表里可能有多棵同度的 B_0，' +
+      '堆序暂时被破坏 —— 没关系，合并被推迟到 EXTRACT-MIN 的 CONSOLIDATE 才做，这就是「延迟合并」。'
+  });
+  if (minMoved) {
+    snap({
+      line: 'ins16', tag: 'insert', hl: hlMap([[x.id, 'min']]),
+      desc: 'x.key = ' + key + ' &lt; H.min.key = ' + oldMinKey + '：H.min = x，min 指针移到新节点上。'
+    });
+  } else {
+    snap({
+      line: 'ins15', tag: 'insert', hl: hlMap([[x.id, 'focus']]),
+      desc: 'x.key = ' + key + ' ≥ H.min.key = ' + oldMinKey + '：min 指针不动，x 只是根链表里多了一个根。'
+    });
+  }
+}
+
+/* EXTRACT-MIN(H) */
+function doExtractMin(idx) {
+  opKind = 'extract';
+  opName = 'EXTRACT-MIN()';
+  opIndex = idx;
+  opRootsBefore = rootOrder().length;
+  opCuts = 0; opMerges = 0; opPromoted = 0; opMarks = 0;
+  extractCount++;
+
+  var z = Hmin;
+  var zKey = nodeMap[z].key;
+  snap({
+    line: 'em1', tag: 'extract', hl: hlMap([[z, 'focus']]),
+    desc: 'EXTRACT-MIN(H)：z = H.min = ' + zKey + '（当前最小键）。'
+  });
+
+  /* 3~5：把 z 的孩子逐个提到根链表 */
+  var kids = childList(nodeMap[z]);
+  var onlyOne = (nodeMap[z].left === z);   /* z == z.right：z 是根链表上唯一的结点 */
+  snap({
+    line: 'em3', tag: 'extract', hl: hlMap([[z, 'focus']]),
+    desc: 'z 有 ' + kids.length + ' 个孩子，逐个把它们提到根链表（每个孩子连同自己的子树一起搬家）。'
+  });
+  nodeMap[z].child = null;
+  nodeMap[z].degree = 0;
+  for (var i = 0; i < kids.length; i++) {
+    var kid = kids[i];
+    nodeMap[kid].left = kid;
+    nodeMap[kid].right = kid;
+    nodeMap[kid].parent = null;
+    rootSplice(kid);
+    opPromoted++;
+    snap({
+      line: 'em4', tag: 'extract', hl: hlMap([[z, 'parent'], [kid, 'cut']]),
+      desc: '孩子 ' + nodeMap[kid].key + ' 提到根链表：x.p = NIL。它（连同自己的子树）现在是一棵独立的二项树。'
+    });
+  }
+
+  /* 6：把 z 从根链表摘掉 */
+  snap({
+    line: 'em6', tag: 'extract', hl: hlMap([[z, 'focus']]),
+    desc: onlyOne
+      ? '把 z 从根链表里摘掉 —— z 是唯一的根，摘掉之后根链表空了。'
+      : '把 z 从根链表里摘掉（循环双向链表的标准删除：让 z 的左右邻居互相指向）。z 作为返回值交出去。'
+  });
+  rootRemove(z);
+  delete nodeMap[z];
+  Hmin = null;                 /* z 已经被删掉，H.min 先置空，等 CONSOLIDATE 重算 */
+
+  if (Hroot === null) {
+    /* 根链表空了：z 是唯一的根，而且它没有孩子 */
+    snap({
+      line: 'em8', tag: 'extract',
+      desc: 'z == z.right（z 是链上唯一的结点）：H.root = NIL、H.min = NIL，堆空了。'
+    });
+  } else {
+    snap({
+      line: 'em11', tag: 'extract',
+      desc: '把根链表首尾接上：H.root = z.right.right、z.right.left = z.right.right = H.root，' +
+        '循环链表重新闭合，H.min 暂时置为 NIL。'
+    });
+    snap({
+      line: 'em15', tag: 'consolidate',
+      desc: '接下来执行 CONSOLIDATE(H)：把根链表里度（degree）相同的二项树两两合并 —— 这是「延迟合并」真正发生的地方。'
+    });
+    doConsolidate(idx);
+    snap({
+      line: 'em17', tag: 'extract',
+      desc: '重新扫描根链表求 min：H.min = NIL，然后取根链表里 key 最小的那个。'
+    });
+    var roots = rootOrder();
+    for (var r = 0; r < roots.length; r++) {
+      if (Hmin === null || nodeMap[roots[r]].key < nodeMap[Hmin].key) { Hmin = roots[r]; }
+    }
+    snap({
+      line: 'em19', tag: 'extract', hl: hlMap([[Hmin, 'min']]),
+      desc: 'EXTRACT-MIN 返回 z = ' + zKey + '（该节点已从堆里删除）；新的 H.min = ' +
+        (Hmin === null ? 'NIL' : nodeMap[Hmin].key) + '。'
+    });
+  }
+}
+
+/* CONSOLIDATE(H)：把度相同的二项树两两合并 */
+function doConsolidate(idx) {
+  var roots = rootOrder();
+  var A = [];                    /* A[d] = 度为 d 的树根 id */
+  var pending = roots.slice();   /* 目前仍然是根的树（显示用） */
+  var i, d, x, y;
+
+  /* 把根链表拆开：每个根自成一个环，left/right 留给 LINK 复用来串孩子。
+     （否则 LINK 会把 left/right 改成孩子链表的指针，把根链表搞乱） */
+  Hroot = null;
+  for (i = 0; i < roots.length; i++) {
+    nodeMap[roots[i]].left = roots[i];
+    nodeMap[roots[i]].right = roots[i];
+  }
+  rootDisplay = pending;
+
+  for (i = 0; i < roots.length; i++) {
+    x = roots[i];
+    if (nodeMap[x].parent !== null) { continue; }   /* 已经在合并中被吃掉了 */
+    d = nodeMap[x].degree;
+    snap({
+      line: 'con3', tag: 'consolidate', hl: hlMap([[x, 'focus']]), stable: false,
+      desc: 'CONSOLIDATE：取到根链表上的一个根 w，x = w，d = x.degree = ' + d + '。' +
+        '找 A[' + d + '] 槽位里有没有度相同的另一棵树。'
+    });
+    while (A[d] !== undefined && A[d] !== null) {
+      y = A[d];
+      snap({
+        line: 'con6', tag: 'consolidate', hl: hlMap([[x, 'focus'], [y, 'merge']]),
+        mergePair: [x, y], stable: false,
+        desc: 'A[' + d + '] 不为空：A[' + d + '] = ' + nodeMap[y].key + '（度 ' + d + '），' +
+          '和 x = ' + nodeMap[x].key + ' 度相同 ⇒ 两者必须合并成一棵 B_' + (d + 1) + '。'
+      });
+      if (nodeMap[x].key > nodeMap[y].key) {
+        var tmp = x; x = y; y = tmp;
+      }
+      snap({
+        line: 'con8', tag: 'consolidate', hl: hlMap([[x, 'focus'], [y, 'merge']]),
+        mergePair: [x, y], stable: false,
+        desc: '若 x.key &gt; y.key 就交换两者，保证 key 小的那个当根（堆序性质）。' +
+          '现在 x = ' + nodeMap[x].key + '（当根）、y = ' + nodeMap[y].key + '（将成为 x 的孩子）。'
+      });
+      A[d] = null;
+      /* y 从此不再是根：从“仍是根”的名单里摘掉 */
+      var pi = pending.indexOf(y);
+      if (pi >= 0) { pending.splice(pi, 1); }
+      link(y, x);
+      opMerges++;
+      snap({
+        line: 'con10', tag: 'merge', hl: hlMap([[x, 'merge'], [y, 'merge']]),
+        mergePair: [x, y], stable: false,
+        desc: 'LINK(y, x)：y 挂到 x 下面，x.degree 从 ' + d + ' 变成 ' + nodeMap[x].degree +
+          '。两棵 B_' + d + ' 合成了 B_' + nodeMap[x].degree + '（节点数 ' + (1 << nodeMap[x].degree) + '）。'
+      });
+      d = nodeMap[x].degree;   /* 度数变了，A 槽位也要跟着走到新的一格 */
+    }
+    A[d] = x;                  /* 这一格空着，x 就是度为 d 的那棵树的根 */
+    snap({
+      line: 'con12', tag: 'consolidate', hl: hlMap([[x, 'focus']]), stable: false,
+      desc: 'A[' + d + '] = x：x 这棵树的度数是 ' + d + '，暂时安放在 A[' + d + '] 槽位里。'
+    });
+  }
+
+  /* 按度升序重建根链表（循环双向链表） */
+  var newRoots = [];
+  for (i = 0; i < A.length; i++) { if (A[i] !== undefined && A[i] !== null) { newRoots.push(A[i]); } }
+  Hroot = null;
+  for (i = 0; i < newRoots.length; i++) {
+    var rr = newRoots[i];
+    nodeMap[rr].left = rr;
+    nodeMap[rr].right = rr;
+    rootSplice(rr);
+  }
+  /* 重建时顺便算新的 min（CLRS 第 16–17 行） */
+  Hmin = null;
+  for (i = 0; i < newRoots.length; i++) {
+    if (Hmin === null || nodeMap[newRoots[i]].key < nodeMap[Hmin].key) { Hmin = newRoots[i]; }
+  }
+  rootDisplay = null;
+  snap({
+    line: 'con15', tag: 'consolidate', stable: true,
+    desc: '合并结束：按度数升序重建根链表 —— 现在根的度数两两不同（B_0, B_1, B_2, ...），' +
+      '这正是二项堆的不变式。根链表长度 = ' + rootOrder().length + '，H.min = ' +
+      (Hmin === null ? 'NIL' : nodeMap[Hmin].key) + '。'
+  });
+}
+
+/* DECREASE-KEY(H, x, k) */
+function doDecreaseKey(key, newKey, idx) {
+  opKind = 'decrease';
+  opName = 'DECREASE-KEY(' + key + ' → ' + newKey + ')';
+  opIndex = idx;
+  opRootsBefore = rootOrder().length;
+  opCuts = 0; opMerges = 0; opPromoted = 0; opMarks = 0;
+
+  var x = findByKey(key);
+  if (x === null) {
+    snap({
+      line: 'dk1', tag: 'decrease',
+      desc: 'DECREASE-KEY(H, ' + key + ', ' + newKey + ')：堆里没有 key = ' + key + ' 的节点，本次操作被忽略。'
+    });
+    return;
+  }
+  var xid = x.id;
+
+  snap({
+    line: 'dk1', tag: 'decrease', hl: hlMap([[xid, 'focus']]),
+    desc: 'DECREASE-KEY(H, x, k)：先检查 k ≤ x.key（k = ' + newKey + '，x.key = ' + x.key + '），否则报错。'
+  });
+  if (newKey > x.key) {
+    snap({
+      line: 'dk2', tag: 'decrease', hl: hlMap([[xid, 'focus']]),
+      desc: '错误：k = ' + newKey + ' 大于 x.key = ' + x.key + '，DECREASE-KEY 只能把 key 变小。'
+    });
+    return;
+  }
+
+  nodeMap[xid].key = newKey;
+  decreaseCount++;
+  snap({
+    line: 'dk3', tag: 'decrease', hl: hlMap([[xid, 'focus']]),
+    desc: 'x.key = k = ' + newKey + '。key 变小不会破坏「父 ≤ 子」，只可能破坏「父 ≤ 孩子」这一侧的堆序。'
+  });
+
+  /* key 变小 ⇒ x 可能成为新的最小值，必须把 H.min 指过去。
+     （CLRS 的 FIB-HEAP-DECREASE-KEY 伪代码没有显式写这一句，
+       但 H.min 必须始终指向全局最小键，否则下一次 EXTRACT-MIN 会取错元素。） */
+  var minWas = Hmin;
+  if (Hmin === null || nodeMap[xid].key < nodeMap[Hmin].key) {
+    Hmin = xid;
+    snap({
+      line: 'dk3', tag: 'decrease', hl: hlMap([[xid, 'min']]),
+      desc: 'x.key = ' + nodeMap[xid].key + ' 比原来的 H.min = ' +
+        (minWas === null ? 'NIL' : nodeMap[minWas].key) + ' 还小 ⇒ H.min 改为指向 x。'
+    });
+  }
+
+  var y = nodeMap[xid].parent;
+  if (y !== null && nodeMap[xid].key < nodeMap[y].key) {
+    snap({
+      line: 'dk5', tag: 'decrease', hl: hlMap([[xid, 'focus'], [y, 'parent']]),
+      desc: 'x.key = ' + nodeMap[xid].key + ' &lt; y.key = ' + nodeMap[y].key + '（y = x.p）：违反堆序，执行 CUT(H, x, y)。'
+    });
+    doCut(xid, y, idx);
+    doCascadingCut(y, idx);
+  } else {
+    snap({
+      line: 'dk5', tag: 'decrease', hl: hlMap([[xid, 'focus']]),
+      desc: (y === null)
+        ? 'x 是根（x.p = NIL），没有父节点需要比较，堆序依然成立，不用切。'
+        : 'x.key = ' + nodeMap[xid].key + ' ≥ y.key = ' + nodeMap[y].key + '，堆序没有被破坏，不需要 CUT。'
+    });
+  }
+  snap({
+    line: 'dk8', tag: 'decrease', hl: hlMap([[xid, 'focus']]),
+    desc: 'DECREASE-KEY 完成：本次切边 ' + opCuts + ' 次、标记 ' + opMarks + ' 次。' +
+      '切边累计 ' + cutCount + ' 次 —— 每个节点至多被切一次，所以总切边次数是 O(n)。'
+  });
+}
+
+/* CUT(H, x, y) */
+function doCut(xid, yid, idx) {
+  var x = nodeMap[xid], y = nodeMap[yid];
+  snap({
+    line: 'cut1', tag: 'cut', hl: hlMap([[xid, 'cut'], [yid, 'parent']]),
+    desc: 'CUT(H, ' + x.key + ', ' + y.key + ')：把 ' + x.key + ' 从 ' + y.key + ' 的孩子链表里摘掉。'
+  });
+  removeChild(yid, xid);
+  snap({
+    line: 'cut2', tag: 'cut', hl: hlMap([[xid, 'cut'], [yid, 'parent']]),
+    desc: 'y.degree = y.degree - 1：' + y.key + ' 的孩子数从 ' + (y.degree + 1) + ' 变成 ' + y.degree + '。'
+  });
+  nodeMap[xid].left = xid;
+  nodeMap[xid].right = xid;
+  nodeMap[xid].parent = null;
+  rootSplice(xid);
+  cutCount++;
+  opCuts++;
+  snap({
+    line: 'cut3', tag: 'cut', hl: hlMap([[xid, 'cut']]),
+    desc: 'add x to root list of H：' + x.key + '（连同自己的子树）变成一棵独立的二项树，被挂到根链表上。'
+  });
+  nodeMap[xid].mark = false;
+  snap({
+    line: 'cut5', tag: 'cut', hl: hlMap([[xid, 'cut']]),
+    desc: 'x.p = NIL、x.mark = false：刚被切下来的节点成了根，并把标记清零（它又有机会重新被切一次）。'
+  });
+}
+
+/* CASCADING-CUT(H, y) —— 递归函数：所有循环下标都写在自己的局部作用域里 */
+function doCascadingCut(yid, idx) {
+  var z = nodeMap[yid].parent;
+  snap({
+    line: 'cc1', tag: 'cascade', hl: hlMap([[yid, 'focus']]),
+    desc: 'CASCADING-CUT(H, y = ' + nodeMap[yid].key + ')：z = y.p = ' +
+      (z === null ? 'NIL' : nodeMap[z].key) + '，开始沿父链向上检查。'
+  });
+  if (z === null) { return; }
+  snap({
+    line: 'cc2', tag: 'cascade', hl: hlMap([[yid, 'focus'], [z, 'parent']]),
+    desc: 'z != NIL：y 不是根，还要继续往上查一层（y 以前被切过孩子吗？）。'
+  });
+  if (nodeMap[yid].mark === false) {
+    nodeMap[yid].mark = true;
+    opMarks++;
+    snap({
+      line: 'cc5', tag: 'cascade', hl: hlMap([[yid, 'focus'], [z, 'parent']]),
+      desc: 'y.mark == false ⇒ y.mark = true：' + nodeMap[yid].key +
+        ' 已经因为「失去一个孩子」被标记过一次。标记就是摊还分析的记账本 —— 它保证每个节点最多被切两次。'
+    });
+  } else {
+    snap({
+      line: 'cc6', tag: 'cascade', hl: hlMap([[yid, 'cut'], [z, 'parent']]),
+      desc: 'y.mark 已经是 true：说明 ' + nodeMap[yid].key +
+        ' 在这之前已经被切过一次孩子，现在又失去一个 ⇒ 把它自己也切下来！'
+    });
+    doCut(yid, z, idx);
+    doCascadingCut(z, idx);
+  }
+}
+
+/* ===== 生成全部步骤 ===== */
+function resetHeap() {
+  nodeMap = {};
+  nextId = 1;
+  Hmin = null;
+  Hroot = null;
+  cutCount = 0;
+  insertCount = 0;
+  extractCount = 0;
+  decreaseCount = 0;
+  opCuts = 0; opMerges = 0; opPromoted = 0; opMarks = 0;
+  opRootsBefore = 0;
+  opName = ''; opKind = ''; opIndex = -1;
+  rootDisplay = null;
+}
+
+function buildSteps(ops) {
+  steps = [];
+  resetHeap();
+  var list = ops || [];
+  snap({
+    line: null, tag: 'init',
+    desc: '初始状态：堆为空（H.min = NIL、根链表为空）。' +
+      '斐波那契堆 = 若干棵二项树组成的森林；INSERT 是 O(1)，合并被推迟到 EXTRACT-MIN 时才做。'
+  });
+  for (var i = 0; i < list.length; i++) {
+    var op = list[i];
+    if (!op) { continue; }
+    if (op.type === 'insert') {
+      doInsert(op.key, i);
+    } else if (op.type === 'extractMin') {
+      if (Hmin === null) {
+        snap({ line: 'em1', tag: 'extract', desc: 'EXTRACT-MIN：堆已经是空的（H.min = NIL），无事可做。' });
+        continue;
+      }
+      doExtractMin(i);
+    } else if (op.type === 'decreaseKey') {
+      doDecreaseKey(op.key, op.newKey, i);
+    }
+    snap({ line: null, tag: 'init', opDone: true, desc: '—— 第 ' + (i + 1) + ' 步 ' + opName + ' 完成 ——' });
+  }
+  snap({
+    line: null, tag: 'finish',
+    desc: '全部操作执行完毕：节点数 ' + Object.keys(nodeMap).length +
+      '，根链表长度 ' + rootOrder().length +
+      '，累计切边 ' + cutCount + ' 次，mark=true 的节点 ' + countMarks(nodeMap) + ' 个。' +
+      '共 ' + steps.length + ' 个快照。'
+  });
+}
+
+function countMarks(map) {
+  var c = 0;
+  for (var id in map) { if (map[id].mark) { c++; } }
+  return c;
+}
+
+/* ===== 树的排版（固定规则：叶子槽位 + 父节点居中，不用力导向） ===== */
+function layoutTree(rootId, st) {
+  var pos = {};
+  var slot = 0;
+  var maxDepth = 0;
+
+  function visit(id, depth) {           /* 递归：槽位是累加器，循环下标是本函数的局部变量 */
+    var kids = st.nodes[id].kids;
+    var res;
+    if (kids.length === 0) {
+      res = { f: slot, l: slot };
+      slot += 1;
+    } else {
+      res = null;
+      for (var i = 0; i < kids.length; i++) {
+        var r = visit(kids[i], depth + 1);
+        if (res === null) { res = r; } else { res.l = r.l; }
+      }
+    }
+    pos[id] = { sx: (res.f + res.l) / 2, sy: depth };
+    if (depth > maxDepth) { maxDepth = depth; }
+    return res;
+  }
+
+  visit(rootId, 0);
+  var minSlot = Infinity, maxSlot = -Infinity;
+  for (var id2 in pos) {
+    if (pos[id2].sx < minSlot) { minSlot = pos[id2].sx; }
+    if (pos[id2].sx > maxSlot) { maxSlot = pos[id2].sx; }
+  }
+  if (!isFinite(minSlot)) { minSlot = 0; maxSlot = 0; }
+  return { pos: pos, minSlot: minSlot, maxSlot: maxSlot, maxDepth: maxDepth };
+}
+
+/* ===== 渲染：森林 ===== */
+function renderForest(st) {
+  var box = $('forest');
+  var canvas = $('fcanvas');
+  canvas.innerHTML = '';
+  var roots = st.rootOrder;
+
+  if (roots.length === 0) {
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    var em = document.createElement('div');
+    em.className = 'fempty';
+    em.textContent = '（空堆：根链表为空，没有任何二项树）';
+    canvas.appendChild(em);
+    return;
+  }
+
+  /* 先在「槽位」坐标下排好每棵树 */
+  var trees = [];
+  var totalSlots = 0;
+  for (var i = 0; i < roots.length; i++) {
+    var lay = layoutTree(roots[i], st);
+    lay.root = roots[i];
+    trees.push(lay);
+    totalSlots += (lay.maxSlot - lay.minSlot + 1);
+  }
+
+  /* 根据可用宽度决定槽位像素宽 */
+  var avail = box.clientWidth || 760;
+  var unit = UNIT_MAX;
+  var need = totalSlots * unit + (trees.length - 1) * TREE_GAP + 2 * PAD_X;
+  if (need > avail && totalSlots > 0) {
+    unit = Math.floor((avail - (trees.length - 1) * TREE_GAP - 2 * PAD_X) / totalSlots);
+    if (unit < UNIT_MIN) { unit = UNIT_MIN; }
+  }
+
+  /* 逐棵树摆放 */
+  var offsetX = PAD_X;
+  var maxY = 0;
+  var allPos = {};
+  for (var t = 0; t < trees.length; t++) {
+    var tr = trees[t];
+    var treeW = (tr.maxSlot - tr.minSlot) * unit;
+    for (var id in tr.pos) {
+      var p = tr.pos[id];
+      var px = offsetX + (p.sx - tr.minSlot) * unit + NODE_W / 2;
+      var py = PAD_Y + p.sy * LEVEL_H;
+      allPos[id] = { x: px, y: py };
+      if (py > maxY) { maxY = py; }
+    }
+    tr.x0 = offsetX;
+    tr.x1 = offsetX + treeW;
+    offsetX += treeW + NODE_W + TREE_GAP;
+  }
+  var totalW = offsetX - TREE_GAP + PAD_X;
+  var totalH = maxY + NODE_H / 2 + PAD_Y;
+  canvas.style.width = Math.max(totalW, avail) + 'px';
+  canvas.style.height = Math.max(totalH, 160) + 'px';
+
+  /* 连线 */
+  for (var id2 in allPos) {
+    var nd = st.nodes[id2];
+    if (nd.parent === null) { continue; }
+    var pp = allPos[nd.parent];
+    var cc = allPos[id2];
+    if (!pp || !cc) { continue; }
+    var dx = cc.x - pp.x, dy = cc.y - pp.y;
+    var e = document.createElement('div');
+    var cls = 'fedge';
+    if (st.hlEdge && st.hlEdge[0] === nd.parent && st.hlEdge[1] === id2) {
+      cls += ' e-cut';
+    } else if (st.mergePair && (st.mergePair.indexOf(nd.parent) >= 0 || st.mergePair.indexOf(id2) >= 0)) {
+      cls += ' e-merge';
+    } else if (st.hl[id2] === 'focus' || st.hl[id2] === 'cut' || st.hl[id2] === 'parent') {
+      cls += ' e-hot';
+    }
+    e.className = cls;
+    e.style.left = pp.x + 'px';
+    e.style.top = (pp.y - 1) + 'px';
+    e.style.width = Math.sqrt(dx * dx + dy * dy) + 'px';
+    e.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)';
+    canvas.appendChild(e);
+  }
+
+  /* 树标签：B_k · 节点数 */
+  for (var t2 = 0; t2 < trees.length; t2++) {
+    var tr2 = trees[t2];
+    var rootNode = st.nodes[tr2.root];
+    var cnt = 0;
+    (function countIt(id) {
+      cnt++;
+      var ks = st.nodes[id].kids;
+      for (var q = 0; q < ks.length; q++) { countIt(ks[q]); }
+    })(tr2.root);
+    var lb = document.createElement('div');
+    lb.className = 'tlabel';
+    lb.textContent = 'B_' + rootNode.degree + ' · ' + cnt + ' 节点' + (cnt === (1 << rootNode.degree) ? '' : '（已被切过）');
+    lb.style.left = tr2.x0 + 'px';
+    lb.style.top = '6px';
+    canvas.appendChild(lb);
+  }
+
+  /* 节点 */
+  for (var id3 in allPos) {
+    var node = st.nodes[id3];
+    var pos = allPos[id3];
+    var el = document.createElement('div');
+    var cls2 = 'fnode';
+    if (node.parent === null) { cls2 += ' f-root'; }
+    var role = st.hl[id3];
+    if (role) { cls2 += ' f-' + role; }
+    if (st.minId === id3) { cls2 += ' f-min'; }
+    el.className = cls2;
+    var kv = document.createElement('span');
+    kv.className = 'nv';
+    kv.textContent = String(node.key);
+    var kd = document.createElement('span');
+    kd.className = 'nd';
+    kd.textContent = 'deg=' + node.degree;
+    el.appendChild(kv);
+    el.appendChild(kd);
+    if (node.mark) {
+      var bg = document.createElement('span');
+      bg.className = 'badge';
+      bg.textContent = 'M';
+      el.appendChild(bg);
+    }
+    el.style.left = pos.x + 'px';
+    el.style.top = pos.y + 'px';
+    canvas.appendChild(el);
+  }
+}
+
+/* ===== 渲染：根链表 ===== */
+function renderRootList(st) {
+  var el = $('rootlist');
+  var roots = st.rootOrder;
+  var html = '<span class="rl-h">根链表（循环双向）</span>';
+  if (roots.length === 0) {
+    html += '<span class="rarrow">（空）</span>';
+  }
+  for (var i = 0; i < roots.length; i++) {
+    var id = roots[i];
+    var n = st.nodes[id];
+    var cls = 'rnode';
+    if (st.minId === id) { cls += ' rmin'; }
+    if (st.hl[id] === 'focus' || st.hl[id] === 'cut') { cls += ' rfocus'; }
+    html += '<span class="' + cls + '">' + n.key + '<span class="rd">d=' + n.degree + '</span></span>';
+    html += '<span class="rarrow">→</span>';
+  }
+  if (roots.length > 0) {
+    html += '<span class="rloop">↺ 末尾回到开头</span>';
+    html += '<span class="rarrow" style="margin-left:6px">H.min = ' +
+      (st.minId === null ? 'NIL' : st.nodes[st.minId].key) + '</span>';
+  }
+  el.innerHTML = html;
+
+  /* 面板里的根链表（按顺序列出） */
+  var phtml = '';
+  for (var j = 0; j < roots.length; j++) {
+    var pn = st.nodes[roots[j]];
+    var pcls = 'rnode';
+    if (st.minId === roots[j]) { pcls += ' rmin'; }
+    phtml += '<span class="' + pcls + '">' + pn.key + '<span class="rd">d=' + pn.degree + '</span></span>';
+    if (j < roots.length - 1) { phtml += '<span class="rarrow">→</span>'; }
+  }
+  if (roots.length === 0) { phtml = '<span class="rarrow">（空）</span>'; }
+  $('rootPanel').innerHTML = phtml;
+  $('rootPk').textContent = roots.length + ' 个根';
+}
+
+/* ===== 渲染：伪代码 ===== */
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+/* ===== 渲染：状态条与 chips ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var marks = countMarks(st.nodes);
+  var chips = [];
+  chips.push(pill('', '节点总数 |H|', Object.keys(st.nodes).length));
+  chips.push(pill('ci', '根链表长度', st.rootOrder.length));
+  chips.push(pill('cx', 'min 的 key', st.minId === null ? '—' : st.nodes[st.minId].key));
+  chips.push(pill('cj', '累计切边次数', st.cutCount));
+  chips.push(pill('ci', 'mark=true 数量', marks));
+  chips.push(pill('', '累计 extract-min 次数', st.extractCount));
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 渲染：右侧对照面板 ===== */
+function renderPanels(st) {
+  var ids = Object.keys(st.nodes);
+  ids.sort(function (a, b) { return st.nodes[a].key - st.nodes[b].key; });
+
+  /* 每个节点属于哪棵树（取该树根的度数） */
+  var treeDeg = {};
+  for (var i = 0; i < st.rootOrder.length; i++) {
+    var rid = st.rootOrder[i];
+    var deg = st.nodes[rid].degree;
+    var stack = [rid];
+    while (stack.length > 0) {
+      var curId = stack.pop();
+      treeDeg[curId] = deg;
+      var ks = st.nodes[curId].kids;
+      for (var j = 0; j < ks.length; j++) { stack.push(ks[j]); }
+    }
+  }
+
+  /* 节点表 */
+  var html = '';
+  for (var k = 0; k < ids.length; k++) {
+    var n = st.nodes[ids[k]];
+    var p = (n.parent === null) ? 'NIL' : String(st.nodes[n.parent].key);
+    html += '<tr><td' + (st.minId === ids[k] ? ' class="mn"' : '') + '>' + n.key + '</td>' +
+      '<td>' + n.degree + '</td>' +
+      '<td class="' + (n.parent === null ? 'dim' : '') + '">' + p + '</td>' +
+      '<td class="' + (n.mark ? 'mk1' : 'dim') + '">' + (n.mark ? 'true' : 'false') + '</td>' +
+      '<td>' + (treeDeg[ids[k]] === undefined ? '—' : treeDeg[ids[k]]) + '</td></tr>';
+  }
+  $('nodeBody').innerHTML = html;
+  $('nodePk').textContent = ids.length + ' 个节点';
+
+  /* 统计 */
+  var marks = countMarks(st.nodes);
+  var rootCount = st.rootOrder.length;
+  var hist = {};
+  var maxDeg = 0;
+  for (var h = 0; h < st.rootOrder.length; h++) {
+    var dg = st.nodes[st.rootOrder[h]].degree;
+    hist[dg] = (hist[dg] || 0) + 1;
+    if (dg > maxDeg) { maxDeg = dg; }
+  }
+  $('statGrid').innerHTML =
+    '<div class="stat"><div class="sk">节点总数 |H|</div><div class="sv">' + ids.length + '</div></div>' +
+    '<div class="stat"><div class="sk">根的个数 t(H)</div><div class="sv">' + rootCount + '</div></div>' +
+    '<div class="stat' + (st.cutCount > 0 ? ' warn' : '') + '"><div class="sk">累计切边次数</div><div class="sv">' + st.cutCount + '</div></div>' +
+    '<div class="stat"><div class="sk">mark=true 节点数</div><div class="sv">' + marks + '</div></div>';
+
+  var hh = '';
+  for (var d2 = 0; d2 <= Math.max(maxDeg, 0); d2++) {
+    var cnt = hist[d2] || 0;
+    var pct = rootCount > 0 ? Math.round(cnt * 100 / rootCount) : 0;
+    hh += '<div class="hrow"><span class="hk">B_' + d2 + '</span>' +
+      '<span class="hb"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="hn">' + cnt + '</span></div>';
+  }
+  $('histBox').innerHTML = '<div class="hrow" style="color:#5f7799;margin-bottom:5px">' +
+    '<span class="hk">树的度数</span><span class="hb" style="background:none"></span><span class="hn">棵</span></div>' + hh;
+
+  /* 摊还代价对照表 */
+  var rows = '';
+  rows += '<tr><td>INSERT</td><td>O(1)（本次 1 次挂接）</td><td class="ok">O(1)</td>' +
+    '<td class="dim">只挂根链表，势能 Φ = t(H) 恰好 +1</td></tr>';
+  rows += '<tr><td>EXTRACT-MIN</td><td>提 ' + st.opPromoted + ' 个孩子 + ' + st.opMerges + ' 次合并 → O(log n)</td>' +
+    '<td class="ok">O(log n)</td><td class="dim">提孩子把 Φ 抬高，合并把 Φ 压回去</td></tr>';
+  rows += '<tr><td>DECREASE-KEY</td><td>本次切 ' + st.opCuts + ' 条边 → O(1)</td>' +
+    '<td class="ok">O(1)</td><td class="dim">每个节点至多被切一次 ⇒ 总切边 O(n)</td></tr>';
+  rows += '<tr class="sum"><td>本例累计</td><td>切边 ' + st.cutCount + ' 次</td>' +
+    '<td>Φ = ' + st.rootOrder.length + '</td><td class="dim">n = ' + ids.length +
+    '，抽 ' + st.extractCount + ' 次 min</td></tr>';
+  $('amortBody').innerHTML = rows;
+  $('amortNote').innerHTML =
+    '讲义 <b>L13 Amortized Analysis</b>：摊还代价 = 实际代价 + 势能变化 Φ。' +
+    '斐波那契堆取 Φ = t(H)（根链表的棵数）。' +
+    '<b>INSERT</b> 只 +1 棵根，实际 O(1) ⇒ 摊还 O(1)；' +
+    '<b>EXTRACT-MIN</b> 提孩子抬 Φ、合并压 Φ ⇒ 摊还 O(log n)；' +
+    '<b>DECREASE-KEY</b> 的切边被「每个节点至多被切一次」摊还掉 ⇒ 摊还 O(1)。' +
+    '本例已累计切边 <b>' + st.cutCount + '</b> 次。';
+}
+
+/* ===== 渲染：操作序列 ===== */
+function renderOps() {
+  var parts = [];
+  for (var i = 0; i < currentOps.length; i++) {
+    var op = currentOps[i];
+    if (op.type === 'insert') { parts.push('insert ' + op.key); }
+    else if (op.type === 'extractMin') { parts.push('extract'); }
+    else if (op.type === 'decreaseKey') { parts.push('decrease ' + op.key + ' ' + op.newKey); }
+  }
+  $('opline').innerHTML = parts.length
+    ? ('当前操作序列（共 ' + parts.length + ' 步）：<b>' + parts.join('</b> · <b>') + '</b>')
+    : '当前操作序列为空。';
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderForest(st);
+  renderRootList(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderPanels(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 预设操作序列 ===== */
+var PRESET_KEYS = [23, 8, 41, 15, 6, 33, 12, 27, 2, 19, 37, 9, 44, 30, 17, 5];
+
+function presetKeys(n) {
+  return PRESET_KEYS.slice(0, Math.min(n, PRESET_KEYS.length));
+}
+
+function buildPreset(kind, n) {
+  var keys = presetKeys(n);
+  var ops = [];
+  var i;
+  if (kind === 'insert') {
+    for (i = 0; i < keys.length; i++) { ops.push({ type: 'insert', key: keys[i] }); }
+    return ops;
+  }
+  if (kind === 'extract') {
+    for (i = 0; i < keys.length; i++) { ops.push({ type: 'insert', key: keys[i] }); }
+    ops.push({ type: 'extractMin' });
+    ops.push({ type: 'extractMin' });
+    return ops;
+  }
+  if (kind === 'cascade') {
+    for (i = 0; i < keys.length; i++) { ops.push({ type: 'insert', key: keys[i] }); }
+    ops.push({ type: 'extractMin' });
+    ops.push({ type: 'extractMin' });
+    var extra = planCascade();
+    for (i = 0; i < extra.length; i++) { ops.push(extra[i]); }
+    return ops;
+  }
+  /* mixed */
+  for (i = 0; i < keys.length; i++) { ops.push({ type: 'insert', key: keys[i] }); }
+  ops.push({ type: 'extractMin' });
+  ops.push({ type: 'decreaseKey', key: keys[1] !== undefined ? keys[1] : 8, newKey: 1 });
+  ops.push({ type: 'insert', key: 100 });
+  ops.push({ type: 'insert', key: 101 });
+  ops.push({ type: 'extractMin' });
+  ops.push({ type: 'decreaseKey', key: keys[2] !== undefined ? keys[2] : 41, newKey: 0 });
+  return ops;
+}
+
+/* 在当前堆结构里找一个能制造「级联切」的减键方案 */
+function planCascade() {
+  /* 第一选择：某个非根节点 p 有 ≥2 个孩子，其中一个孩子还有孩子
+     ⇒ 先切掉那个孩子（p 被标记），再切掉另一个孩子（p 被切走，级联到 p 的父亲） */
+  for (var id in nodeMap) {
+    var p = nodeMap[id];
+    if (p.parent === null) { continue; }
+    var kids = childList(p);
+    if (kids.length < 2) { continue; }
+    var deep = null, other = null;
+    for (var i = 0; i < kids.length; i++) {
+      if (deep === null && childList(nodeMap[kids[i]]).length > 0) { deep = kids[i]; }
+    }
+    for (var j = 0; j < kids.length; j++) {
+      if (kids[j] !== deep && other === null) { other = kids[j]; }
+    }
+    if (deep === null || other === null) { continue; }
+    return [
+      { type: 'decreaseKey', key: nodeMap[deep].key, newKey: -1 },
+      { type: 'decreaseKey', key: nodeMap[other].key, newKey: -2 }
+    ];
+  }
+  /* 退而求其次：找一个有孩子的非根节点，切它的孩子（1 级切 + 标记） */
+  for (var id2 in nodeMap) {
+    var q = nodeMap[id2];
+    if (q.parent === null) { continue; }
+    var ks = childList(q);
+    if (ks.length === 0) { continue; }
+    return [{ type: 'decreaseKey', key: nodeMap[ks[0]].key, newKey: -1 }];
+  }
+  return [];
+}
+
+/* ===== 应用数据集 ===== */
+function applyOps(ops) {
+  pause();
+  currentOps = ops.slice();
+  buildSteps(currentOps);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  renderOps();
+  render();
+}
+
+/* ===== 手动命令 ===== */
+function parseCommand(txt) {
+  var parts = txt.trim().split(/[\s,]+/).filter(function (s) { return s.length > 0; });
+  if (parts.length === 0) { return null; }
+  var cmd = parts[0].toLowerCase();
+  if (cmd === 'insert' || cmd === 'i') {
+    if (parts.length < 2) { return null; }
+    return { type: 'insert', key: parseInt(parts[1], 10) };
+  }
+  if (cmd === 'extract' || cmd === 'extractmin' || cmd === 'e') {
+    return { type: 'extractMin' };
+  }
+  if (cmd === 'decrease' || cmd === 'decreasekey' || cmd === 'd') {
+    if (parts.length < 3) { return null; }
+    return { type: 'decreaseKey', key: parseInt(parts[1], 10), newKey: parseInt(parts[2], 10) };
+  }
+  return null;
+}
+
+function runCommand() {
+  var raw = $('cmdInput').value || '';
+  var op = parseCommand(raw);
+  if (!op) {
+    $('desc').textContent = '命令格式：insert <key> / extract / decrease <key> <新key>（例如 insert 7、extract、decrease 7 3）';
+    $('desc').className = 'desc t-pivot';
+    return;
+  }
+  if (op.type === 'insert' && isNaN(op.key)) { op.key = 0; }
+  if (op.type === 'decreaseKey' && (isNaN(op.key) || isNaN(op.newKey))) {
+    $('desc').textContent = 'decrease 命令需要两个整数：decrease <key> <新key>';
+    $('desc').className = 'desc t-pivot';
+    return;
+  }
+  $('cmdInput').value = '';
+  var next = currentOps.concat([op]);
+  applyOps(next);
+}
+
+/* ===== 最终纯数据状态（给外部交叉比对用） ===== */
+function nodeTreeData(id) {
+  var n = nodeMap[id];
+  var kids = childList(n);
+  var out = [];
+  for (var i = 0; i < kids.length; i++) { out.push(nodeTreeData(kids[i])); }
+  return {
+    key: n.key,
+    degree: n.degree,
+    mark: n.mark,
+    parent: (n.parent === null ? null : nodeMap[n.parent].key),
+    children: out
+  };
+}
+
+function finalStateData() {
+  var ids = Object.keys(nodeMap);
+  var keys = [];
+  var marks = [];
+  for (var i = 0; i < ids.length; i++) {
+    var n = nodeMap[ids[i]];
+    keys.push(n.key);
+    if (n.mark) { marks.push(n.key); }
+  }
+  keys.sort(function (a, b) { return a - b; });
+  marks.sort(function (a, b) { return a - b; });
+  var roots = rootOrder();
+  var rootInfo = [];
+  var tree = [];
+  for (var r = 0; r < roots.length; r++) {
+    var rn = nodeMap[roots[r]];
+    rootInfo.push({ key: rn.key, degree: rn.degree });
+    tree.push(nodeTreeData(roots[r]));
+  }
+  var minKey = (Hmin === null) ? null : nodeMap[Hmin].key;
+  return {
+    n: ids.length,
+    keys: keys,
+    min: minKey,
+    roots: rootInfo,
+    cuts: cutCount,
+    marks: marks,
+    tree: tree
+  };
+}
+
+/* 用给定的操作序列跑一遍，返回最终纯数据状态（不破坏当前页面上的快照） */
+function simulate(ops) {
+  var savedSteps = steps;
+  var savedCur = cur;
+  buildSteps(ops || []);
+  var out = finalStateData();
+  steps = savedSteps;
+  cur = savedCur;
+  return out;
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('presetSel').value;
+    applyOps(buildPreset(kind, n));
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+  $('presetSel').addEventListener('change', regenerate);
+  $('sizeSel').addEventListener('change', regenerate);
+  $('btnCmd').addEventListener('click', runCommand);
+
+  $('cmdInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { runCommand(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var FHEAP_API = { buildSteps: buildSteps, getSteps: function () { return steps; }, simulate: simulate };
+if (typeof globalThis !== 'undefined') { globalThis.FHEAP_API = FHEAP_API; }
+</script>
+</body>
+</html>

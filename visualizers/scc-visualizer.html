@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarjan 强连通分量 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px;align-items:start}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;grid-row:1 / span 4;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.scc .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #6a2f38;border-left:4px solid var(--rightc);
+    background:linear-gradient(90deg,#2a1119,#1a0d14);
+    color:#ffd9df;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff0f3}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(251,113,133,.55)}to{box-shadow:0 0 0 14px rgba(251,113,133,0)}}
+
+  .graph{
+    position:relative;width:100%;height:384px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .nodes{z-index:2}
+  .edge{
+    position:absolute;height:2px;background:#24354f;color:#24354f;
+    border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .edge.e-dir::after{
+    content:'';position:absolute;right:-1px;top:-4px;width:0;height:0;
+    border-left:9px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;
+  }
+  .edge.e-plain{background:#24354f;color:#24354f}
+  .edge.e-tree{background:var(--accent);color:var(--accent);height:3px;box-shadow:0 0 8px rgba(56,189,248,.6)}
+  .edge.e-back{background:var(--rightc);color:var(--rightc);height:4px;box-shadow:0 0 14px rgba(251,113,133,.9)}
+  .edge.e-cur{background:var(--pivot);color:var(--pivot);height:4px;box-shadow:0 0 12px rgba(251,191,36,.75)}
+  .edge.e-in{height:3px}
+  .edge.e-dag{height:3px}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .node.n-cur{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .node.n-stack{border-color:var(--rightc);border-width:3px;box-shadow:0 0 0 3px rgba(251,113,133,.22);color:#ff9dab}
+  .node.n-visited{border-color:#3d5madd;border-color:#3d5a7d;color:#8ea6c5}
+  .node.n-comp{font-weight:800}
+  .node.dnode{border-radius:10px;width:auto;min-width:54px;height:30px;padding:0 10px;font-size:12px}
+  .ntag{
+    position:absolute;transform:translate(-50%,0);z-index:5;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    white-space:nowrap;background:rgba(8,13,23,.82);padding:1px 4px;border-radius:5px;
+  }
+  .ntag .dt{color:#7defd6}
+  .ntag .lt{color:#ffd76a}
+  .ntag .sk{color:#ff9dab}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .legend-note{margin:0 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-scan,.desc.t-call{border-left-color:var(--accent)}
+  .desc.t-disc{border-left-color:var(--pivot)}
+  .desc.t-push{border-left-color:var(--leftc)}
+  .desc.t-edge{border-left-color:#8aa3c2}
+  .desc.t-back{border-left-color:var(--rightc);background:#180c13}
+  .desc.t-low{border-left-color:#7dd3fc}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-pop{border-left-color:#34d399}
+  .desc.t-wait,.desc.t-skip{border-left-color:#64748b}
+  .desc.t-finish{border-left-color:#34d399}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 三张核心实时表 ---------- */
+  .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.chg td{background:rgba(251,191,36,.16);color:#ffd76a;font-weight:700}
+  .mini td.yes{color:#7defd6}
+  .mini td.no{color:#5f7799}
+  .mini tr.sum td{border-top:1px solid #24354f;font-weight:700;color:#b9ccea;background:#0e1727}
+
+  /* ---------- 栈 ---------- */
+  .stackarea{display:grid;grid-template-columns:minmax(0,1fr) 216px;gap:12px;margin-top:12px;align-items:start}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0e1727;padding:8px 10px}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .sbox .st .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .arrow{color:#43587a}
+  .tstack{display:flex;flex-direction:column;gap:5px;min-height:150px;padding:8px;border:1px solid #17243c;border-radius:10px;background:#0b1524}
+  .tstack .it{
+    padding:5px 8px;border-radius:8px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+    font-family:ui-monospace,monospace;font-size:12px;text-align:center;transition:all .2s;
+  }
+  .tstack .it.top{border-color:var(--accent);color:#b7ecff;background:#0b2231;box-shadow:0 0 0 2px rgba(56,189,248,.18)}
+  .tstack .it.fresh{animation:pop .34s cubic-bezier(.3,1.4,.5,1)}
+  .tstack .it.popping{animation:popout .45s ease-in forwards}
+  .tstack .it.empty{color:#3f5170;background:transparent;border-style:dashed}
+  @keyframes pop{from{transform:scale(.55);opacity:.15}to{transform:scale(1);opacity:1}}
+  @keyframes popout{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.72) translateX(26px)}}
+
+  /* ---------- 分量列表 + 缩点 DAG ---------- */
+  .sccbox{display:flex;flex-direction:column;gap:6px}
+  .sccrow{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid #17243c;border-radius:9px;background:#0b1524;font-size:12px}
+  .sccrow b{font-family:ui-monospace,monospace;color:#eaf3ff}
+  .sccrow .sccv{font-family:ui-monospace,monospace;color:#a9c0dd}
+  .sccrow .sccok{margin-left:auto;color:#7defd6;font-size:11.5px;white-space:nowrap}
+  .sccrow .sccbad{margin-left:auto;color:#fb7185;font-size:11.5px;white-space:nowrap}
+  .ph{font-size:11.5px;color:#5f7799}
+  .dagwrap{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;margin-top:10px;align-items:start}
+  .graph.dag{height:238px}
+  .topobar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+  .dchip{display:inline-block;font-family:ui-monospace,monospace;font-size:11.5px;padding:3px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .dchip.head{border-color:var(--accent);color:#b7ecff;background:#0b2231}
+
+  /* ---------- 对照表 ---------- */
+  .cmpwrap{margin-top:12px;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:#fb7185}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .code-card{grid-row:auto;max-width:100%}
+    .tri{grid-template-columns:1fr}
+    .stackarea{grid-template-columns:1fr}
+    .dagwrap{grid-template-columns:1fr}
+    .graph{height:320px}
+    .graph.dag{height:220px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Tarjan 强连通分量 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 22 章 §22.3 · <b>Tarjan 强连通分量算法</b>（深度优先搜索 + 栈）· 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/57_拓扑排序与强连通分量.md"><code>notes/57_拓扑排序与强连通分量.md</code></a>（CLRS 第 3 版 §22.5 · Tarjan 强连通分量）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">图规模</span>
+    <select id="sizeSel">
+      <option value="6">6 顶点</option>
+      <option value="8">8 顶点</option>
+      <option value="10" selected>10 顶点</option>
+      <option value="12">12 顶点</option>
+      <option value="16">16 顶点</option>
+    </select>
+    <span class="lbl">图类型</span>
+    <select id="kindSel">
+      <option value="dense" selected>强连通分量密集（多个大环）</option>
+      <option value="rings">两个独立环</option>
+      <option value="chain">一个大环 + 一条链</option>
+      <option value="random">随机图</option>
+      <option value="complete">完全图</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="main">
+        <div class="fn">STRONG-CONNECTED-COMPONENTS(G) <span>← 主过程</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>for each v in V:  disc[v] ← 0, low[v] ← 0, onStack[v] ← false</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>S ← ∅</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>for each v in V</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>    if disc[v] == 0</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>        SCC(v)</span></div>
+      </div>
+
+      <div class="blk scc" data-blk="scc">
+        <div class="fn">SCC(v) <span>← 递归子过程</span></div>
+        <div class="ln" data-line="s6"><span class="no">6</span><span>disc[v] ← low[v] ← ++clock</span></div>
+        <div class="ln" data-line="s7"><span class="no">7</span><span>push v onto S;  onStack[v] ← true</span></div>
+        <div class="ln" data-line="s8"><span class="no">8</span><span>for each w in Adj[v]</span></div>
+        <div class="ln" data-line="s9"><span class="no">9</span><span>    if disc[w] == 0</span></div>
+        <div class="ln" data-line="s10"><span class="no">10</span><span>        SCC(w)</span></div>
+        <div class="ln" data-line="s11"><span class="no">11</span><span>        low[v] ← min(low[v], low[w])</span></div>
+        <div class="ln" data-line="s12"><span class="no">12</span><span>    else if onStack[w]</span></div>
+        <div class="ln" data-line="s13"><span class="no">13</span><span>        low[v] ← min(low[v], disc[w])</span></div>
+        <div class="ln" data-line="s14"><span class="no">14</span><span>if low[v] == disc[v]</span></div>
+        <div class="ln" data-line="s15"><span class="no">15</span><span>    repeat</span></div>
+        <div class="ln" data-line="s16"><span class="no">16</span><span>        w ← pop S;  onStack[w] ← false</span></div>
+        <div class="ln" data-line="s17"><span class="no">17</span><span>        add w to SCC of v</span></div>
+        <div class="ln" data-line="s18"><span class="no">18</span><span>    until w == v</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>disc[v]</b>：v 被首次发现的时间（DFS 时钟）。<br>
+        <b>low[v]</b>：从 v 的 DFS 子树出发，沿树边向下再经<b>至多一条后向边</b>能到达的最小 disc。<br>
+        <b>后向边</b>：指向<b>栈中</b>顶点的非树边（第 12–13 行）。已出栈的 w 属于已完成的分量，<b>不能合并</b>，low[v] 不变。<br>
+        <b>根条件</b>：low[v] == disc[v] ⇒ v 是某个强连通分量的根，弹栈直到 v 为止。<br>
+        <b>缩点</b>：每个分量缩成一个点后得到 DAG，可做拓扑排序；Tarjan 的弹栈顺序恰是缩点图的<b>逆拓扑序</b>。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph" id="graph">
+        <div class="edges" id="edges"></div>
+        <div class="nodes" id="nodes"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>当前顶点</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>在 Tarjan 栈 S 中（描边）</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>DFS 树边</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>后向边（指向栈中顶点）</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>强连通分量（填充色）</span>
+        <span class="lg"><i class="dot" style="background:#24354f"></i>普通边</span>
+      </div>
+      <div class="legend-note">顶点的<b>填充色</b> = 已确定的强连通分量（每个分量一种颜色），<b>红色描边</b> = 还在 Tarjan 栈 S 里，<b>琥珀色</b> = 当前处理的顶点；顶点下方的小标签给出 <b>d = disc</b>、<b>l = low</b>、<b>S</b>（在栈中）。边：<b>蓝色</b> = DFS 树边，<b>红色</b> = 后向边（Tarjan 的核心判据），<b>黄色</b> = 当前正在考察的边。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 状态表 + 栈 ===== -->
+    <section class="card">
+      <div class="tri">
+        <div class="mini">
+          <h4>发现时间 <em>disc[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>disc</th></tr></thead>
+            <tbody id="discBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>最小可达发现时间 <em>low[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>low</th></tr></thead>
+            <tbody id="lowBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>是否在栈中 <em>onStack[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>onStack</th></tr></thead>
+            <tbody id="onBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stackarea">
+        <div class="sbox">
+          <div class="st"><b>DFS 递归调用栈</b><span>最右 = 栈顶</span><span class="r" id="recDepth">深度 0</span></div>
+          <div class="stackrow" id="recStack"></div>
+        </div>
+        <div class="sbox">
+          <div class="st"><b>Tarjan 栈 S</b><span>竖直 · 底在下</span></div>
+          <div class="tstack" id="tstack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 分量列表 + 缩点 DAG ===== -->
+    <section class="card">
+      <div class="pane-title" style="margin:0 0 8px;font-size:12.5px;font-weight:700;color:#b9ccea">强连通分量列表<span class="pk" style="float:right;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:400;color:var(--dim)">SCC OF v</span></div>
+      <div class="sccbox" id="sccList"></div>
+
+      <div class="dagwrap">
+        <div class="graph dag" id="dagGraph">
+          <div class="edges" id="dagEdges"></div>
+          <div class="nodes" id="dagNodes"></div>
+        </div>
+        <div class="sbox">
+          <div class="st"><b>缩点 DAG 的拓扑序</b></div>
+          <div class="topobar" id="topoBar"></div>
+          <div class="ph" style="margin-top:8px;line-height:1.7">把每个强连通分量缩成一个点后，剩下的边构成一张<b style="color:#b9ccea">有向无环图</b>，因此可以做拓扑排序。注意：<b style="color:#b9ccea">Tarjan 弹出分量的顺序恰好是这张缩点图的逆拓扑序</b>。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 对照表 + 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap" style="margin-top:0">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="mini">
+          <table>
+            <thead><tr><th>顶点</th><th>disc</th><th>low</th><th>onStack</th><th>所属 SCC</th><th>分量强连通校验</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];        /* 每一步的不可变快照 */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;    /* 当前图 {n, adj, edges} */
+var reachM = null;     /* 可达性矩阵（独立校验用，BFS 求出） */
+
+/* 追踪（instrumentation）用的可变状态 */
+var tDisc = [], tLow = [], tOn = [], tStack = [], tClock = 0;
+var tCompOf = [], tComps = [], tParent = [], tBack = [], tRec = [];
+
+/* 每个强连通分量一种颜色（RGB，便于生成 rgba） */
+var COMP_RGB = [
+  [45, 212, 191], [251, 191, 36], [251, 113, 133], [167, 139, 250],
+  [56, 189, 248], [52, 211, 153], [249, 115, 22], [232, 121, 249],
+  [250, 204, 21], [96, 165, 250], [74, 222, 128], [244, 114, 182]
+];
+
+/* ===== 颜色工具 ===== */
+function compHex(id) {
+  var c = COMP_RGB[id % COMP_RGB.length];
+  var s = '#';
+  for (var i = 0; i < 3; i++) {
+    var h = c[i].toString(16);
+    if (h.length < 2) { h = '0' + h; }
+    s += h;
+  }
+  return s;
+}
+function compRgba(id, a) {
+  var c = COMP_RGB[id % COMP_RGB.length];
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+}
+
+/* ===== 图的规范化：接受 {n, adj} 或 {n, adj, edges} ===== */
+function normGraph(G) {
+  var n = G.n, adj = G.adj || [], edges = G.edges;
+  if (!edges) {
+    edges = [];
+    for (var i = 0; i < n; i++) {
+      var a = adj[i] || [];
+      for (var j = 0; j < a.length; j++) { edges.push({ u: i, v: a[j] }); }
+    }
+  }
+  return { n: n, adj: adj, edges: edges };
+}
+
+/* ===== 可达性矩阵：对每个点做 BFS（独立校验，不复用 Tarjan 的 low） ===== */
+function reachMatrix(adj, n) {
+  var M = [], s, i;
+  for (s = 0; s < n; s++) {
+    var seen = [], q = [s], head = 0;
+    for (i = 0; i < n; i++) { seen[i] = 0; }
+    seen[s] = 1;
+    while (head < q.length) {
+      var u = q[head]; head++;
+      var a = adj[u] || [];
+      for (i = 0; i < a.length; i++) {
+        var v = a[i];
+        if (!seen[v]) { seen[v] = 1; q.push(v); }
+      }
+    }
+    M.push(seen);
+  }
+  return M;
+}
+
+/* ===== 步骤快照（不可变：所有数组都做拷贝） ===== */
+function snap(o) {
+  o = o || {};
+  var i;
+  var comps = [], back = [];
+  for (i = 0; i < tComps.length; i++) {
+    comps.push({ id: tComps[i].id, verts: tComps[i].verts.slice(), done: tComps[i].done });
+  }
+  for (i = 0; i < tBack.length; i++) { back.push({ u: tBack[i].u, v: tBack[i].v }); }
+  steps.push({
+    disc: tDisc.slice(),
+    low: tLow.slice(),
+    onStack: tOn.slice(),
+    stack: tStack.slice(),
+    compOf: tCompOf.slice(),
+    comps: comps,
+    parent: tParent.slice(),
+    backEdges: back,
+    recStack: tRec.slice(),
+    clock: tClock,
+    curV: (o.curV === undefined ? null : o.curV),
+    curEdge: (o.curEdge ? { u: o.curEdge.u, v: o.curEdge.v } : null),
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    chgDisc: o.chgDisc || [],
+    chgLow: o.chgLow || [],
+    chgStack: o.chgStack || [],
+    pushed: (o.pushed === undefined ? null : o.pushed),
+    popped: o.popped || []
+  });
+}
+
+/* ===== 工具 ===== */
+function vertsTxt(arr) {
+  var s = arr.slice().sort(function (a, b) { return a - b; });
+  var out = [], i;
+  for (i = 0; i < s.length; i++) { out.push('v' + (s[i] + 1)); }
+  return out.join('、');
+}
+function doneComps(st) {
+  var out = [], i;
+  for (i = 0; i < st.comps.length; i++) { if (st.comps[i].done) { out.push(st.comps[i]); } }
+  return out;
+}
+/* 拓扑排序（Kahn）：ids 为点集，edges 为 {u,v} 列表 */
+function topoOf(ids, edges) {
+  var indeg = {}, adj = {}, i;
+  for (i = 0; i < ids.length; i++) { indeg[ids[i]] = 0; adj[ids[i]] = []; }
+  for (i = 0; i < edges.length; i++) {
+    adj[edges[i].u].push(edges[i].v);
+    indeg[edges[i].v]++;
+  }
+  var q = [], out = [];
+  for (i = 0; i < ids.length; i++) { if (indeg[ids[i]] === 0) { q.push(ids[i]); } }
+  q.sort(function (a, b) { return a - b; });
+  while (q.length) {
+    var u = q.shift();
+    out.push(u);
+    var list = adj[u].slice().sort(function (a, b) { return a - b; });
+    for (i = 0; i < list.length; i++) {
+      indeg[list[i]]--;
+      if (indeg[list[i]] === 0) { q.push(list[i]); q.sort(function (a, b) { return a - b; }); }
+    }
+  }
+  return out;   /* 长度不足 ids.length 说明有环 */
+}
+
+/* ===== 带仪器的 Tarjan：每一步生成一个快照 ===== */
+function traceSCC(v) {
+  var i, w;
+  tRec.push(v);
+
+  /* 第 6 行：disc[v] ← low[v] ← ++clock */
+  tClock++;
+  tDisc[v] = tClock;
+  tLow[v] = tClock;
+  snap({
+    line: 's6', tag: 'disc', curV: v, chgDisc: [v], chgLow: [v],
+    desc: '进入 SCC(v)：disc[v] ← low[v] ← ++clock = ' + tClock +
+      '。disc[v] 是 v 被首次发现的时间，low[v] 初始就等于它自己。'
+  });
+
+  /* 第 7 行：push v onto S */
+  tStack.push(v);
+  tOn[v] = true;
+  snap({
+    line: 's7', tag: 'push', curV: v, chgStack: [v], pushed: v,
+    desc: '把 v 压入栈 S，onStack[v] ← true。只要 v 还在栈里，就说明它还没有被归入任何已经确定的强连通分量。'
+  });
+
+  /* 第 8 行：for each w in Adj[v] */
+  var lst = CURRENT.adj[v] || [];
+  for (i = 0; i < lst.length; i++) {
+    w = lst[i];
+    snap({
+      line: 's8', tag: 'edge', curV: v, curEdge: { u: v, v: w },
+      desc: '考察邻接边 v → w（v = ' + (v + 1) + '，w = ' + (w + 1) + '）。Tarjan 的全部关键都在这一步：要看 w 此刻是否还在栈中。'
+    });
+
+    /* 第 9 行：if disc[w] == 0 */
+    if (tDisc[w] === 0) {
+      snap({
+        line: 's9', tag: 'call', curV: v, curEdge: { u: v, v: w },
+        desc: 'disc[w] == 0：w 还没被访问过，对 w 递归调用 SCC(w)。'
+      });
+      /* 第 10 行：SCC(w) */
+      tParent[w] = v;
+      snap({
+        line: 's10', tag: 'call', curV: v, curEdge: { u: v, v: w },
+        desc: 'SCC(w) 开始（递归进入），v → w 是一条 DFS 树边。'
+      });
+      traceSCC(w);
+
+      /* 第 11 行：low[v] ← min(low[v], low[w]) */
+      var before = tLow[v];
+      if (tLow[w] < tLow[v]) { tLow[v] = tLow[w]; }
+      snap({
+        line: 's11', tag: 'low', curV: v, curEdge: { u: v, v: w },
+        chgLow: (tLow[v] !== before ? [v] : []),
+        desc: '递归返回：low[v] ← min(low[v], low[w]) = ' + tLow[v] +
+          '（low[w] = ' + tLow[w] + '）。子树的 low 会沿着树边向上传递。'
+      });
+    } else {
+      /* 第 12 行：else if onStack[w] */
+      if (tOn[w]) {
+        snap({
+          line: 's12', tag: 'back', curV: v, curEdge: { u: v, v: w },
+          desc: 'disc[w] ≠ 0 且 onStack[w] = true ⇒ 这是一条后向边：w 还在栈里（可能是 v 的祖先，也可能与 v 同属一个尚未完成的分量），low[v] 可以被 disc[w] 拉低。'
+        });
+        /* 第 13 行：low[v] ← min(low[v], disc[w]) */
+        var b2 = tLow[v];
+        if (tDisc[w] < tLow[v]) { tLow[v] = tDisc[w]; }
+        tBack.push({ u: v, v: w });
+        snap({
+          line: 's13', tag: 'back', curV: v, curEdge: { u: v, v: w },
+          chgLow: (tLow[v] !== b2 ? [v] : []),
+          desc: 'low[v] ← min(low[v], disc[w]) = ' + tLow[v] + '（disc[w] = ' + tDisc[w] + '）。这是 Tarjan 唯一用来降低 low 的边类型。'
+        });
+      } else {
+        snap({
+          line: 's12', tag: 'skip', curV: v, curEdge: { u: v, v: w },
+          desc: 'disc[w] ≠ 0 且 onStack[w] = false ⇒ w 早已出栈，属于某个已经确定的强连通分量，不能再合并进来，low[v] 保持不变。'
+        });
+      }
+    }
+  }
+
+  /* 第 14 行：if low[v] == disc[v] */
+  if (tLow[v] === tDisc[v]) {
+    snap({
+      line: 's14', tag: 'base', curV: v,
+      desc: 'low[v] == disc[v] ⇒ v 是一个强连通分量的根：v 的子树无法绕回比 v 更早的祖先，因此 v 与子树里仍在栈中的顶点互相可达。'
+    });
+    var comp = { id: tComps.length, verts: [], done: false };
+    tComps.push(comp);
+    for (;;) {
+      /* 第 16 行：w ← pop S; onStack[w] ← false */
+      var w2 = tStack.pop();
+      tOn[w2] = false;
+      snap({
+        line: 's16', tag: 'pop', curV: v, popped: [w2], chgStack: [w2],
+        desc: '从 S 中弹出栈顶 w = ' + (w2 + 1) + '，onStack[w] ← false。'
+      });
+      /* 第 17 行：add w to SCC of v */
+      comp.verts.push(w2);
+      tCompOf[w2] = comp.id;
+      snap({
+        line: 's17', tag: 'pop', curV: v, popped: [w2],
+        desc: '把 w = ' + (w2 + 1) + ' 加入以 v = ' + (v + 1) + ' 为根的强连通分量。'
+      });
+      /* 第 18 行：until w == v */
+      if (w2 === v) {
+        comp.done = true;
+        snap({
+          line: 's18', tag: 'pop', curV: v,
+          desc: '直到 w == v 为止，弹栈结束 ⇒ 得到一个完整的强连通分量 {' + vertsTxt(comp.verts) + '}，共 ' + comp.verts.length + ' 个顶点。'
+        });
+        break;
+      }
+    }
+  } else {
+    snap({
+      line: 's14', tag: 'wait', curV: v,
+      desc: 'low[v] = ' + tLow[v] + ' < disc[v] = ' + tDisc[v] +
+        ' ⇒ v 还不能出栈：它属于某个祖先的强连通分量，要等祖先成为分量根时一起被弹出。'
+    });
+  }
+
+  tRec.pop();
+}
+
+/* ===== 生成全部步骤 ===== */
+function buildSteps(G) {
+  steps = [];
+  CURRENT = normGraph(G);
+  var n = CURRENT.n, i;
+  tDisc = []; tLow = []; tOn = []; tCompOf = []; tParent = [];
+  for (i = 0; i < n; i++) {
+    tDisc[i] = 0; tLow[i] = 0; tOn[i] = false; tCompOf[i] = -1; tParent[i] = -1;
+  }
+  tStack = []; tComps = []; tBack = []; tRec = []; tClock = 0;
+  reachM = reachMatrix(CURRENT.adj, n);
+
+  snap({
+    line: 'm1', tag: 'init',
+    desc: '初始化：对每个顶点 v 令 disc[v] ← 0（0 表示尚未访问）、low[v] ← 0、onStack[v] ← false。'
+  });
+  snap({
+    line: 'm2', tag: 'init',
+    desc: 'S ← ∅：Tarjan 专用的栈，用来标记「还没有被归入任何已确定强连通分量」的顶点。'
+  });
+
+  for (i = 0; i < n; i++) {
+    snap({
+      line: 'm3', tag: 'scan', curV: i,
+      desc: '外层循环：按顶点编号依次检查 v = ' + (i + 1) + '。'
+    });
+    if (tDisc[i] === 0) {
+      snap({
+        line: 'm4', tag: 'call', curV: i,
+        desc: 'disc[v] == 0 ⇒ v 还没有被访问过，调用 SCC(v) 做一次深度优先搜索。'
+      });
+      snap({
+        line: 'm5', tag: 'call', curV: i,
+        desc: 'SCC(v) 开始。'
+      });
+      traceSCC(i);
+    } else {
+      snap({
+        line: 'm4', tag: 'skip', curV: i,
+        desc: 'disc[v] ≠ 0 ⇒ v 已经在之前的 DFS 中处理过（属于某个已完成的强连通分量），跳过。'
+      });
+    }
+  }
+
+  snap({
+    line: null, tag: 'finish',
+    desc: '全部顶点处理完毕：共得到 ' + tComps.length + ' 个强连通分量。把每个分量缩成一个点后得到一张有向无环图（DAG），它可以做拓扑排序 —— 注意 Tarjan 的弹栈顺序恰好是这张缩点图的逆拓扑序。'
+  });
+}
+
+/* ===== 纯算法：Tarjan（不含快照，供外部交叉比对） ===== */
+function tarjan(G) {
+  var g = normGraph(G);
+  var n = g.n, adj = g.adj;
+  var disc = [], low = [], on = [], comp = [], stack = [], comps = [], i;
+  for (i = 0; i < n; i++) { disc[i] = 0; low[i] = 0; on[i] = false; comp[i] = -1; }
+  var timer = 0, maxStack = 0;
+  function strong(v) {
+    disc[v] = low[v] = ++timer;
+    stack.push(v); on[v] = true;
+    if (stack.length > maxStack) { maxStack = stack.length; }
+    /* k 必须是 strong() 的局部变量：否则递归调用会覆盖外层的循环下标，
+       导致外层循环跳过边、low[] 算错 */
+    for (var k = 0; k < adj[v].length; k++) {
+      var w = adj[v][k];
+      if (disc[w] === 0) {
+        strong(w);
+        if (low[w] < low[v]) { low[v] = low[w]; }
+      } else if (on[w]) {
+        if (disc[w] < low[v]) { low[v] = disc[w]; }
+      }
+    }
+    if (low[v] === disc[v]) {
+      var verts = [], id = comps.length;
+      for (;;) {
+        var x = stack.pop(); on[x] = false; verts.push(x); comp[x] = id;
+        if (x === v) { break; }
+      }
+      comps.push({ id: id, verts: verts });
+    }
+  }
+  for (i = 0; i < n; i++) { if (disc[i] === 0) { strong(i); } }
+
+  /* 缩点 DAG */
+  var edges = [], seen = {};
+  for (i = 0; i < g.edges.length; i++) {
+    var e = g.edges[i];
+    var a = comp[e.u], b = comp[e.v];
+    if (a === b) { continue; }
+    var key = a + '_' + b;
+    if (seen[key]) { continue; }
+    seen[key] = 1;
+    edges.push({ u: a, v: b });
+  }
+  var ids = [];
+  for (i = 0; i < comps.length; i++) { ids.push(i); }
+  var topo = topoOf(ids, edges);
+
+  return {
+    n: n,
+    m: g.edges.length,
+    disc: disc.slice(),
+    low: low.slice(),
+    onStack: on.slice(),
+    comp: comp.slice(),
+    comps: comps.map(function (c) {
+      return { id: c.id, verts: c.verts.slice().sort(function (a, b) { return a - b; }) };
+    }),
+    stack: stack.slice(),
+    maxStack: maxStack,
+    dag: {
+      nodes: ids.slice(),
+      edges: edges.map(function (e) { return { u: e.u, v: e.v }; })
+    },
+    topo: topo
+  };
+}
+
+/* ===== 渲染：主图 ===== */
+function renderGraph(st) {
+  var G = CURRENT;
+  if (!G) { return; }
+  var box = $('graph');
+  var w = box.clientWidth || 660;
+  var h = box.clientHeight || 384;
+  var cx = w / 2, cy = h / 2;
+  var R = Math.min(w, h) / 2 - 44;
+  var pos = [], i, j;
+  for (i = 0; i < G.n; i++) {
+    var ang = -Math.PI / 2 + (2 * Math.PI * i) / G.n;
+    pos.push({ x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R });
+  }
+
+  /* ---- 边 ---- */
+  var ehtml = '';
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var cls = 'edge e-dir';
+    var inl = '';
+    var isBack = false;
+    for (j = 0; j < st.backEdges.length; j++) {
+      if (st.backEdges[j].u === e.u && st.backEdges[j].v === e.v) { isBack = true; break; }
+    }
+    var isCur = (st.curEdge && st.curEdge.u === e.u && st.curEdge.v === e.v);
+    var isTree = (st.parent[e.v] === e.u);
+    var cu = st.compOf[e.u], cv = st.compOf[e.v];
+    if (isCur) {
+      cls += ' e-cur';
+    } else if (isBack) {
+      cls += ' e-back';
+    } else if (isTree) {
+      cls += ' e-tree';
+    } else if (cu >= 0 && cv >= 0 && cu === cv && st.comps[cu] && st.comps[cu].done) {
+      cls += ' e-in';
+      inl = 'background:' + compRgba(cu, 0.75) + ';color:' + compHex(cu) + ';';
+    } else {
+      cls += ' e-plain';
+    }
+
+    var p1 = pos[e.u], p2 = pos[e.v];
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 19;
+    var side = (e.u < e.v) ? -6 : 6;     /* 同一对顶点的正反两条弧错开一点 */
+    var sx = p1.x + ux * pad - uy * side, sy = p1.y + uy * pad + ux * side;
+    var ex = p2.x - ux * pad - uy * side, ey = p2.y - uy * pad + ux * side;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang2 = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="' + cls + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang2.toFixed(2) + 'deg);' + inl + '"></div>';
+  }
+  $('edges').innerHTML = ehtml;
+
+  /* ---- 顶点 ---- */
+  var nhtml = '';
+  for (i = 0; i < G.n; i++) {
+    var ncls = 'node';
+    var ninl = '';
+    var cid = st.compOf[i];
+    if (st.curV === i) {
+      ncls += ' n-cur';
+    } else if (cid >= 0 && st.comps[cid] && st.comps[cid].done) {
+      ncls += ' n-comp';
+      ninl = 'background:' + compRgba(cid, 0.16) + ';border-color:' + compHex(cid) + ';color:' + compHex(cid) + ';';
+    } else if (st.onStack[i]) {
+      ncls += ' n-stack';
+    } else if (st.disc[i] > 0) {
+      ncls += ' n-visited';
+    }
+    var px = pos[i].x.toFixed(1), py = pos[i].y.toFixed(1);
+    nhtml += '<div class="' + ncls + '" style="left:' + px + 'px;top:' + py + 'px;' + ninl + '">' +
+      (i + 1) + '</div>';
+
+    var dtxt = (st.disc[i] === 0) ? '' : 'd' + st.disc[i];
+    var ltxt = (st.low[i] === 0) ? '' : 'l' + st.low[i];
+    var sktxt = st.onStack[i] ? 'S' : '';
+    if (dtxt !== '' || ltxt !== '' || sktxt !== '') {
+      var ty = pos[i].y + 22;
+      if (ty > h - 12) { ty = pos[i].y - 34; }
+      nhtml += '<div class="ntag" style="left:' + px + 'px;top:' + ty.toFixed(1) + 'px">' +
+        '<span class="dt">' + dtxt + '</span> <span class="lt">' + ltxt + '</span>' +
+        (sktxt !== '' ? ' <span class="sk">' + sktxt + '</span>' : '') + '</div>';
+    }
+  }
+  $('nodes').innerHTML = nhtml;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  var i;
+  for (i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+/* ===== 渲染：说明 + chips ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '|V|', CURRENT ? CURRENT.n : 0));
+  chips.push(pill('', '|E|', CURRENT ? CURRENT.edges.length : 0));
+  chips.push(pill('ci', 'clock', st.clock));
+  chips.push(pill('cj', '|S|', st.stack.length));
+  chips.push(pill('cx', '已完成 SCC', doneComps(st).length));
+  chips.push(pill('', '当前顶点', st.curV === null ? '—' : 'v' + (st.curV + 1)));
+  chips.push(pill(st.curV !== null && st.onStack[st.curV] ? 'cj' : '', '在栈中',
+    st.curV === null ? '—' : (st.onStack[st.curV] ? '是' : '否')));
+  $('chips').innerHTML = chips.join('');
+
+  /* 出现后向边时给出提示 */
+  var ban = $('banner');
+  if (st.backEdges.length > 0) {
+    ban.className = 'banner show';
+    ban.innerHTML = '🔴 已发现 <b>' + st.backEdges.length + '</b> 条<b>后向边</b>（指向栈中顶点的非树边）—— 这说明图中存在环，Tarjan 正是靠它们把顶点合并成强连通分量。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：三张核心实时表 ===== */
+function fillTable(bodyId, st, kind) {
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var chg = false, val = '', cls = '';
+    if (kind === 'disc') {
+      chg = st.chgDisc.indexOf(i) >= 0;
+      val = (st.disc[i] === 0) ? '—' : String(st.disc[i]);
+    } else if (kind === 'low') {
+      chg = st.chgLow.indexOf(i) >= 0;
+      val = (st.low[i] === 0) ? '—' : String(st.low[i]);
+    } else {
+      chg = st.chgStack.indexOf(i) >= 0;
+      val = st.onStack[i] ? 'true' : 'false';
+      cls = st.onStack[i] ? 'yes' : 'no';
+    }
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>v' + (i + 1) + '</td><td class="' + cls + '">' + val + '</td></tr>';
+  }
+  $(bodyId).innerHTML = html;
+}
+function renderTables(st) {
+  fillTable('discBody', st, 'disc');
+  fillTable('lowBody', st, 'low');
+  fillTable('onBody', st, 'stack');
+}
+
+/* ===== 渲染：栈 ===== */
+function renderStack(st) {
+  /* DFS 递归调用栈（横排，最右为栈顶） */
+  var html = '', i;
+  for (i = 0; i < st.recStack.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === st.recStack.length - 1 ? ' top' : '') + '">SCC(v' +
+      (st.recStack[i] + 1) + ')</span>';
+  }
+  if (!html) { html = '<span class="arrow">（空）</span>'; }
+  $('recStack').innerHTML = html;
+  $('recDepth').textContent = '深度 ' + st.recStack.length;
+
+  /* Tarjan 栈 S（竖直，底在下）：自顶向下列出 */
+  var s = '';
+  for (i = 0; i < st.popped.length; i++) {
+    s += '<div class="it popping">v' + (st.popped[i] + 1) + ' · 弹出</div>';
+  }
+  for (i = st.stack.length - 1; i >= 0; i--) {
+    var v = st.stack[i];
+    var cls = 'it' + (i === st.stack.length - 1 ? ' top' : '') + (st.pushed === v ? ' fresh' : '');
+    s += '<div class="' + cls + '">v' + (v + 1) + '</div>';
+  }
+  if (!s) { s = '<div class="it empty">（空栈）</div>'; }
+  $('tstack').innerHTML = s;
+}
+
+/* ===== 渲染：分量列表 + 缩点 DAG ===== */
+function compVerified(st, cid) {
+  var c = st.comps[cid];
+  if (!c || !c.done) { return false; }
+  var vs = c.verts, i, j;
+  for (i = 0; i < vs.length; i++) {
+    for (j = 0; j < vs.length; j++) {
+      if (!reachM[vs[i]][vs[j]] || !reachM[vs[j]][vs[i]]) { return false; }
+    }
+  }
+  return true;
+}
+function crossVerified(st) {
+  var done = doneComps(st), i, j, a, b;
+  for (i = 0; i < done.length; i++) {
+    for (j = 0; j < done.length; j++) {
+      if (i === j) { continue; }
+      for (a = 0; a < done[i].verts.length; a++) {
+        for (b = 0; b < done[j].verts.length; b++) {
+          var u = done[i].verts[a], v = done[j].verts[b];
+          if (reachM[u][v] && reachM[v][u]) { return false; }
+        }
+      }
+    }
+  }
+  return true;
+}
+function condenseOf(st) {
+  var comps = doneComps(st), i;
+  var ids = [], edges = [], seen = {};
+  for (i = 0; i < comps.length; i++) { ids.push(comps[i].id); }
+  if (CURRENT) {
+    for (i = 0; i < CURRENT.edges.length; i++) {
+      var e = CURRENT.edges[i];
+      var a = st.compOf[e.u], b = st.compOf[e.v];
+      if (a < 0 || b < 0 || a === b) { continue; }
+      if (!st.comps[a] || !st.comps[a].done || !st.comps[b] || !st.comps[b].done) { continue; }
+      var key = a + '_' + b;
+      if (seen[key]) { continue; }
+      seen[key] = 1;
+      edges.push({ u: a, v: b });
+    }
+  }
+  return { comps: comps, ids: ids, edges: edges, topo: topoOf(ids, edges) };
+}
+function renderComps(st) {
+  var done = doneComps(st), html = '', i;
+  if (!done.length) {
+    html = '<div class="ph">还没有弹出任何强连通分量 —— 第一个分量要等到某次 low[v] == disc[v] 才会出现。</div>';
+  }
+  for (i = 0; i < done.length; i++) {
+    var c = done[i];
+    var ok = compVerified(st, c.id);
+    html += '<div class="sccrow"><i class="dot" style="background:' + compHex(c.id) + '"></i>' +
+      '<b>C' + (c.id + 1) + '</b>' +
+      '<span class="sccv">' + vertsTxt(c.verts) + '</span>' +
+      '<span class="' + (ok ? 'sccok' : 'sccbad') + '">' + (ok ? '✓ 内部两两互相可达' : '✗ 校验失败') + '</span></div>';
+  }
+  $('sccList').innerHTML = html;
+}
+function renderDag(st) {
+  var cd = condenseOf(st);
+  var box = $('dagGraph');
+  var w = box.clientWidth || 660, h = box.clientHeight || 238;
+  var cx = w / 2, cy = h / 2;
+  var k = cd.ids.length;
+  var R = k > 0 ? Math.min(w, h) / 2 - 46 : 0;
+  var pos = {}, i;
+  for (i = 0; i < k; i++) {
+    var id = cd.ids[i];
+    var ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, k);
+    pos[id] = { x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R };
+  }
+
+  /* 边 */
+  var ehtml = '';
+  for (i = 0; i < cd.edges.length; i++) {
+    var e = cd.edges[i];
+    if (!pos[e.u] || !pos[e.v]) { continue; }
+    var p1 = pos[e.u], p2 = pos[e.v];
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 30;
+    var sx = p1.x + ux * pad, sy = p1.y + uy * pad;
+    var ex = p2.x - ux * pad, ey = p2.y - uy * pad;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang2 = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="edge e-dir e-dag" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang2.toFixed(2) + 'deg);background:' + compHex(e.u) + ';color:' + compHex(e.u) + ';"></div>';
+  }
+  $('dagEdges').innerHTML = ehtml;
+
+  /* 点 */
+  var nhtml = '';
+  for (i = 0; i < k; i++) {
+    var cid = cd.ids[i];
+    var c = st.comps[cid];
+    var px = pos[cid].x.toFixed(1), py = pos[cid].y.toFixed(1);
+    nhtml += '<div class="node dnode" style="left:' + px + 'px;top:' + py + 'px;background:' +
+      compRgba(cid, 0.18) + ';border-color:' + compHex(cid) + ';color:' + compHex(cid) + ';">C' + (cid + 1) + '</div>';
+    var ty = pos[cid].y + 19;
+    if (ty > h - 10) { ty = pos[cid].y - 32; }
+    nhtml += '<div class="ntag" style="left:' + px + 'px;top:' + ty.toFixed(1) + 'px">' + vertsTxt(c.verts) + '</div>';
+  }
+  if (!k) { nhtml = '<div class="ph" style="position:absolute;left:12px;top:12px">（尚无已确定的强连通分量）</div>'; }
+  $('dagNodes').innerHTML = nhtml;
+
+  /* 拓扑序 */
+  var t = '';
+  if (!cd.topo.length) {
+    t = '<span class="ph">—</span>';
+  } else {
+    for (i = 0; i < cd.topo.length; i++) {
+      if (i > 0) { t += '<span class="arrow">→</span>'; }
+      t += '<span class="dchip" style="border-color:' + compHex(cd.topo[i]) + ';color:' + compHex(cd.topo[i]) + '">C' + (cd.topo[i] + 1) + '</span>';
+    }
+    t += '<span class="ph" style="margin-left:6px">（' + cd.topo.length + ' 个分量）</span>';
+  }
+  $('topoBar').innerHTML = t;
+}
+
+/* ===== 渲染：对照表 + 独立校验结论 ===== */
+function renderCompare(st) {
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var cid = st.compOf[i];
+    var done = (cid >= 0 && st.comps[cid] && st.comps[cid].done);
+    var sccTxt = done ? ('C' + (cid + 1)) : '—';
+    var okTxt = '—', okCls = 'na';
+    if (done) {
+      var ok = compVerified(st, cid);
+      okTxt = ok ? '✓ 强连通' : '✗ 不强连通';
+      okCls = ok ? 'ok' : 'bad';
+    }
+    html += '<tr><td>v' + (i + 1) + '</td>' +
+      '<td>' + (st.disc[i] === 0 ? '—' : st.disc[i]) + '</td>' +
+      '<td>' + (st.low[i] === 0 ? '—' : st.low[i]) + '</td>' +
+      '<td>' + (st.onStack[i] ? 'true' : 'false') + '</td>' +
+      '<td>' + sccTxt + '</td>' +
+      '<td class="' + okCls + '">' + okTxt + '</td></tr>';
+  }
+  $('cmpBody').innerHTML = html;
+
+  var done = doneComps(st);
+  var allOk = true, assigned = 0;
+  for (i = 0; i < done.length; i++) {
+    if (!compVerified(st, done[i].id)) { allOk = false; }
+    assigned += done[i].verts.length;
+  }
+  var cross = crossVerified(st);
+  var cover = (assigned === st.disc.length) ? '<b class="ok">✓ 无遗漏无重复</b>' : '<b class="bad">✗ 仍有 ' + (st.disc.length - assigned) + ' 个顶点未归入分量</b>';
+  $('cmpHead').innerHTML =
+    '<b>独立校验结论</b>（用 BFS 可达性矩阵逐点求可达集，不复用 Tarjan 的 disc / low）：' +
+    '已确定 <b>' + done.length + '</b> 个强连通分量；' +
+    '每个分量内部任意两点<b>互相可达</b>：' + (allOk ? '<b class="ok">✓ 全部通过</b>' : '<b class="bad">✗ 存在失败</b>') + '；' +
+    '不同分量之间<b>不存在互相可达</b>：' + (cross ? '<b class="ok">✓ 通过</b>' : '<b class="bad">✗ 失败</b>') + '；' +
+    '顶点归属（' + assigned + ' / ' + st.disc.length + '）：' + cover + '。';
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTables(st);
+  renderStack(st);
+  renderComps(st);
+  renderDag(st);
+  renderCompare(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function emptyAdj(n) {
+  var a = [], i;
+  for (i = 0; i < n; i++) { a.push([]); }
+  return a;
+}
+function addEdge(adj, u, v) {
+  if (u === v) { return false; }
+  if (adj[u].indexOf(v) >= 0) { return false; }
+  adj[u].push(v);
+  return true;
+}
+function addCycle(adj, start, len) {
+  var i;
+  for (i = 0; i < len; i++) {
+    addEdge(adj, start + i, start + (i + 1) % len);
+  }
+}
+/* 强连通分量密集：多个大环彼此交叠 → 合并成一个大分量，再留一个独立小环 */
+function genDense(n, rnd) {
+  var adj = emptyAdj(n), i;
+  var big = Math.max(3, Math.floor(n * 0.7));
+  addCycle(adj, 0, big);                       /* 大环 1 */
+  var h = Math.max(2, Math.floor(big / 2));
+  addCycle(adj, 0, h);                         /* 大环 2：与环 1 交叠 */
+  addCycle(adj, h - 1, big - h + 1);            /* 大环 3：与环 1 交叠 */
+  for (i = 0; i + 2 < big; i++) {              /* 环内加弦，更稠密 */
+    if (rnd() < 0.35) { addEdge(adj, i, i + 2); }
+  }
+  if (n - big >= 2) { addCycle(adj, big, n - big); }   /* 末尾留一个独立小环 */
+  return adj;
+}
+/* 两个独立环：两半各自成环，彼此没有边 */
+function genRings(n, rnd) {
+  var adj = emptyAdj(n), i, h = Math.floor(n / 2);
+  addCycle(adj, 0, h);
+  addCycle(adj, h, n - h);
+  for (i = 0; i + 2 < h; i++) { if (rnd() < 0.5) { addEdge(adj, i, i + 2); } }
+  for (i = h; i + 2 < n; i++) { if (rnd() < 0.5) { addEdge(adj, i, i + 2); } }
+  return adj;
+}
+/* 一个大环 + 一条链：大环是一个分量，链上每个顶点各自成为一个分量 */
+function genChain(n) {
+  var adj = emptyAdj(n), i;
+  var k = Math.max(3, Math.floor(n * 0.6));
+  addCycle(adj, 0, k);
+  for (i = k; i < n; i++) { addEdge(adj, i - 1, i); }
+  return adj;
+}
+/* 随机图：可能含任意形状的环 */
+function genRandom(n, rnd) {
+  var adj = emptyAdj(n), i, j;
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < n; j++) {
+      if (i !== j && rnd() < 0.24) { addEdge(adj, i, j); }
+    }
+  }
+  /* 保证至少有一个环 */
+  var len = 3 + Math.floor(rnd() * Math.min(3, Math.max(1, n - 2)));
+  var s = Math.floor(rnd() * n);
+  for (i = 0; i < len; i++) { addEdge(adj, (s + i) % n, (s + i + 1) % n); }
+  return adj;
+}
+/* 完全图：所有顶点两两可达，只有一个巨大的强连通分量 */
+function genComplete(n) {
+  var adj = emptyAdj(n), i, j;
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < n; j++) { if (i !== j) { adj[i].push(j); } }
+  }
+  return adj;
+}
+function genByKind(kind, n, seed) {
+  var rnd = lcg(seed);
+  var adj;
+  if (kind === 'rings') { adj = genRings(n, rnd); }
+  else if (kind === 'chain') { adj = genChain(n); }
+  else if (kind === 'random') { adj = genRandom(n, rnd); }
+  else if (kind === 'complete') { adj = genComplete(n); }
+  else { adj = genDense(n, rnd); }
+  var edges = [], i, j;
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < adj[i].length; j++) { edges.push({ u: i, v: adj[i][j] }); }
+  }
+  return { n: n, adj: adj, edges: edges };
+}
+
+/* ===== 应用数据集 ===== */
+function applyDataset(G) {
+  pause();
+  buildSteps(G);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+function regenerate() {
+  var n = parseInt($('sizeSel').value, 10);
+  var kind = $('kindSel').value;
+  var seed = (Math.floor(Math.random() * 2147483646) + 1);
+  applyDataset(genByKind(kind, n, seed));
+}
+
+/* ===== 对外测试接口 ===== */
+var SCC_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  tarjan: tarjan
+};
+if (typeof globalThis !== 'undefined') { globalThis.SCC_API = SCC_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+</script>
+</body>
+</html>

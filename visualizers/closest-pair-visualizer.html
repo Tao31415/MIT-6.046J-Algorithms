@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最近点对 Closest Pair · 分治与带子检查</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* ---------- 点集视图 ---------- */
+  .graph{
+    position:relative;width:100%;overflow:auto;
+    border:1px solid #17243c;border-radius:12px;
+    background:
+      repeating-linear-gradient(0deg, rgba(56,189,248,.055) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(90deg, rgba(56,189,248,.055) 0 1px, transparent 1px 40px),
+      radial-gradient(560px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .hcanvas{position:relative;width:680px;height:430px}
+  .hcanvas .edges,.hcanvas .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .hcanvas .edges{z-index:1}
+  .hcanvas .nodes{z-index:3}
+
+  .band{
+    position:absolute;top:0;height:430px;pointer-events:none;z-index:0;
+    background:rgba(167,139,250,.07);
+    border-left:1px dashed #a78bfa;border-right:1px dashed #a78bfa;
+  }
+  .midline{
+    position:absolute;top:0;height:430px;width:0;pointer-events:none;z-index:0;
+    border-left:1px dashed #4a6284;
+  }
+
+  .edge{
+    position:absolute;height:2px;background:#2b3d5c;color:#2b3d5c;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,box-shadow .2s,height .2s;
+  }
+  .edge.e-cand{background:var(--pivot);color:var(--pivot);height:2px;box-shadow:0 0 8px rgba(251,191,36,.45);z-index:2}
+  .edge.e-best{background:#34d399;color:#34d399;height:3px;box-shadow:0 0 10px rgba(52,211,153,.65);z-index:2}
+
+  .dlabel{
+    position:absolute;z-index:5;pointer-events:none;white-space:nowrap;
+    transform:translate(-50%,-50%);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:10px;font-weight:700;line-height:1;
+    padding:3px 5px;border-radius:6px;
+    background:#0c1626;border:1px solid #24354f;color:#9fb6d4;
+  }
+  .dlabel.d-cand{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .dlabel.d-best{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+
+  .pt{position:absolute;width:0;height:0;z-index:4}
+  .ptdot{
+    position:absolute;left:-10px;top:-10px;width:20px;height:20px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:9.5px;font-weight:700;line-height:1;
+    border:2px solid #3a4d6b;background:#16233a;color:#cfe0f5;
+    transition:background .22s,border-color .22s,box-shadow .22s,color .22s,opacity .22s;
+  }
+  .pt.p-dim .ptdot{opacity:.32}
+  .pt.p-strip .ptdot{border-color:#a78bfa;box-shadow:0 0 0 2px rgba(167,139,250,.4)}
+  .pt.p-cand .ptdot{outline:2px solid #fbbf24;outline-offset:2px}
+  .pt.p-best .ptdot{
+    background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#7defd6;
+    outline:2px solid #34d399;outline-offset:2px;box-shadow:0 0 0 4px rgba(52,211,153,.25);
+  }
+
+  /* ---------- 排序顺序条 ---------- */
+  .orderbar{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 2px;
+    padding:8px 10px;border:1px solid #17243c;border-radius:12px;background:#0b1524;
+    font-size:11.5px;color:#7e94b4;
+  }
+  .op{
+    font-family:ui-monospace,monospace;font-size:11.5px;font-weight:700;
+    min-width:30px;text-align:center;padding:3px 7px;border-radius:7px;
+    background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+    transition:background .22s,color .22s,border-color .22s,box-shadow .22s,opacity .22s;
+  }
+  .op.in{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .op.out{opacity:.35}
+  .oarr{color:#43587a;font-size:11px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-split,.desc.t-combine{border-left-color:#a78bfa}
+  .desc.t-strip{border-left-color:#a78bfa}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-update{border-left-color:var(--leftc)}
+  .desc.t-return{border-left-color:#34d399}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-descend{border-left-color:var(--accent)}
+  .desc.t-sort{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .arrow{color:#43587a}
+
+  /* ---------- 子面板 ---------- */
+  .panelrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+  .sp{border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:9px 11px}
+  .sp-title{
+    font-size:11.5px;color:#7e94b4;margin-bottom:7px;letter-spacing:.3px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  }
+  .sp-title em{font-style:normal;color:#5f7799;font-size:10.5px}
+  .mono{font-family:ui-monospace,monospace;font-size:10.5px;color:#7e94b4;line-height:1.75;word-break:break-word}
+  .mono b{color:#b7ecff;font-weight:600}
+
+  /* ---------- 底部说明 ---------- */
+  .notes{
+    margin-top:14px;border:1px solid #17243c;border-radius:12px;background:linear-gradient(180deg,#101a2b,#0c1424);
+    padding:13px 15px;
+  }
+  .notes h2{margin:0 0 9px;font-size:14px;color:#c8dcf5;letter-spacing:.3px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{font-size:12.5px;color:#93a9c8;line-height:1.85;margin-bottom:3px}
+  .notes li b{color:#dbe8fb}
+  .notes li code{
+    font-family:ui-monospace,monospace;font-size:11.5px;color:#8fdcff;
+    background:#0e1c30;border:1px solid #1d2c44;border-radius:5px;padding:1px 5px;
+  }
+  .notes .warn{
+    margin-top:10px;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.7;
+    background:rgba(251,191,36,.07);border:1px solid #6b5113;color:#ffd76a;
+  }
+  .notes .good{
+    margin-top:10px;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.7;
+    background:rgba(45,212,191,.07);border:1px solid #1d5f57;color:#63dcc2;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panelrow{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>最近点对 Closest Pair · <em>分治与带子检查</em></h1>
+    <p class="sub">《算法导论》第 3 版 第 33 章 §33.4 <b>Finding the closest pair of points</b> · CLRS 第 3 版 · MIT 6.046J 计算几何主题（课程大纲列出的应用方向）<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/24_凸包与最近点对.md"><code>notes/24_凸包与最近点对.md</code></a>（CLRS 第 3 版 §33.1 线段性质 · §33.3 凸包 · §33.4 最近点对）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">随机点数 n</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8">8</option>
+      <option value="10" selected>10</option>
+      <option value="12">12</option>
+    </select>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="random" selected>① 随机散点</option>
+      <option value="clusters">② 两簇点群</option>
+      <option value="grid">③ 网格点阵</option>
+      <option value="diagonal">④ 斜线 + 近邻</option>
+      <option value="pairs">⑤ 多组近邻对</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="cp">
+        <div class="fn">CLOSEST-PAIR(P) <span>← P 已按 x 排序（§33.4）</span></div>
+        <div class="ln" data-line="cp1"><span class="no">1</span><span>if |P| ≤ 3</span></div>
+        <div class="ln" data-line="cp2"><span class="no">2</span><span>    return BRUTE-FORCE(P)</span></div>
+        <div class="ln" data-line="cp3"><span class="no">3</span><span>mid = ⌊|P| / 2⌋                    // 按 x 排序后对半切</span></div>
+        <div class="ln" data-line="cp4"><span class="no">4</span><span>δL = CLOSEST-PAIR(P_left)</span></div>
+        <div class="ln" data-line="cp5"><span class="no">5</span><span>δR = CLOSEST-PAIR(P_right)</span></div>
+        <div class="ln" data-line="cp6"><span class="no">6</span><span>δ = min(δL, δR)</span></div>
+        <div class="ln" data-line="cp7"><span class="no">7</span><span>strip = { p ∈ P : |p.x − x_mid| &lt; δ }</span></div>
+        <div class="ln" data-line="cp8"><span class="no">8</span><span>sort strip by y</span></div>
+        <div class="ln" data-line="cp9"><span class="no">9</span><span>for i = 1 to |strip|</span></div>
+        <div class="ln" data-line="cp10"><span class="no">10</span><span>    for j = i + 1 to min(i + 7, |strip|)</span></div>
+        <div class="ln" data-line="cp11"><span class="no">11</span><span>        if dist(strip[i], strip[j]) &lt; δ</span></div>
+        <div class="ln" data-line="cp12"><span class="no">12</span><span>            δ = dist(strip[i], strip[j]);  best = (strip[i], strip[j])</span></div>
+        <div class="ln" data-line="cp13"><span class="no">13</span><span>return (δ, best)</span></div>
+      </div>
+      <div class="blk" data-blk="bf">
+        <div class="fn">BRUTE-FORCE(P) <span>← 基例，|P| ≤ 3</span></div>
+        <div class="ln" data-line="bf1"><span class="no">1</span><span>d = ∞;  best = null</span></div>
+        <div class="ln" data-line="bf2"><span class="no">2</span><span>for i = 1 to |P|</span></div>
+        <div class="ln" data-line="bf3"><span class="no">3</span><span>    for j = i + 1 to |P|</span></div>
+        <div class="ln" data-line="bf4"><span class="no">4</span><span>        if dist(P[i], P[j]) &lt; d</span></div>
+        <div class="ln" data-line="bf5"><span class="no">5</span><span>            d = dist(P[i], P[j]);  best = (P[i], P[j])</span></div>
+        <div class="ln" data-line="bf6"><span class="no">6</span><span>return (d, best)</span></div>
+      </div>
+      <div class="code-note">
+        记号：dist(p, q) = √((p.x−q.x)² + (p.y−q.y)²)，坐标为数学惯例 y 轴向上。<br>
+        <b>为什么只看 7 个邻居</b>：带子里 δ × 2δ 的矩形可分成 8 个 (δ/2)×(δ/2) 小格；<br>
+        每格对角线 δ/√2 &lt; δ，同一半内点距 ≥ δ，所以每格至多一个点 ⇒ 至多再查 7 个。<br>
+        递归式 T(n) = 2T(n/2) + O(n) ⇒ <b>Θ(n log n)</b>（排序为预处理）。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graph">
+        <div class="hcanvas" id="hcanvas">
+          <div class="edges" id="edges"></div>
+          <div class="nodes" id="nodes"></div>
+        </div>
+      </div>
+
+      <div class="orderbar" id="orderBar"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#33445c"></i>当前区间外（淡出）</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>带子中的点 / 带子区域</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>正在比较的一对</span>
+        <span class="lg"><i class="dot" style="background:#22b39a"></i>当前最优点对</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span>递归栈</span>
+        <span id="stack"></span>
+      </div>
+
+      <div class="panelrow">
+        <div class="sp">
+          <div class="sp-title">当前比较 <em id="candTitle">—</em></div>
+          <div class="mono" id="candBox">—</div>
+        </div>
+        <div class="sp">
+          <div class="sp-title">当前最优点对 <em id="bestTitle">—</em></div>
+          <div class="mono" id="bestBox">—</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="notes">
+    <h2>看图要点</h2>
+    <ol>
+      <li><b>预处理排序</b>：先把点按 x 坐标排好序。之后递归每次只要按这个顺序对半切，左右两半天然满足「左边所有 x ≤ 右边所有 x」，不需要重新排序。</li>
+      <li><b>基例直接用暴力</b>：区间里只有 ≤ 3 个点时，枚举所有点对即可（至多 3 对），常数时间。</li>
+      <li><b>δ 是什么</b>：δ = min(左半最近距离, 右半最近距离)。跨中线的更近点对必然出现在中线两侧宽 δ 的带子里——否则它到中线的水平距离已 ≥ δ，总距离更大。</li>
+      <li><b>带子内只查 7 个邻居</b>：带子按 y 排序后，每个点只需与后面最多 7 个点比较。把带子里 δ × 2δ 的矩形分成 8 个 (δ/2)×(δ/2) 小格，每格对角线长 δ/√2 &lt; δ，同一半内点距又 ≥ δ，所以每格至多一个点。</li>
+      <li><b>复杂度</b>：T(n) = 2T(n/2) + O(n) = Θ(n log n)；若每次合并都重新排序带子会退化成 O(n log² n)，所以要用归并维护 y 序（页面为直观起见简化为每次对带子排序，不影响 Θ(n log n) 的结论）。</li>
+    </ol>
+    <div class="warn">注意边界：带子条件用 <code>|x − x_mid| &lt; δ</code>，判距离用 <code>&lt; δ</code>（严格小于）；如果存在重复点（距离 0），最近距离就是 0。</div>
+    <div class="good">本页把「当前递归区间」高亮显示、区间外淡出；带子会用紫色竖条标出，最佳点对用绿色连线与距离标签实时更新——可以直接观察 δ 如何一步步缩小。</div>
+  </section>
+</div>
+
+<script>
+/* =========================================================
+   最近点对 Closest Pair · 分步可视化
+   架构：先跑带仪器的分治 → 每步生成不可变快照压入 steps[]（snap()）
+         → 再由 render() 画 DOM —— 支持单步前进/后退/拖进度条/自动播放。
+   ========================================================= */
+var $ = function (id) { return document.getElementById(id); };
+
+var CANVAS_W = 680, CANVAS_H = 430;
+
+var steps = [];          /* 每一步的快照（不可变） */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var points = [];         /* 当前点集（数学坐标，y 轴向上） */
+var pointEls = [];       /* 点的 DOM 缓存 */
+
+/* 生成步骤时使用的可变状态 */
+var orderX = [];         /* 按 x 排序后的点下标 */
+var stackFrames = [];    /* 递归栈 */
+var globalBestPair = null;
+var globalBestDist = Infinity;
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    phase: o.phase || 'init',
+    order: orderX.slice(),
+    stack: stackFrames.map(function (f) { return { lo: f.lo, hi: f.hi }; }),
+    active: o.active ? o.active.slice() : null,
+    lo: o.lo === undefined ? null : o.lo,
+    hi: o.hi === undefined ? null : o.hi,
+    pair: o.pair ? o.pair.slice() : null,
+    candDist: o.candDist === undefined ? null : o.candDist,
+    bestPair: globalBestPair ? globalBestPair.slice() : null,
+    bestDist: globalBestDist,
+    delta: o.delta === undefined ? null : o.delta,
+    band: o.band ? { x: o.band.x, d: o.band.d } : null,
+    strip: o.strip ? o.strip.slice() : null,
+    stripI: o.stripI === undefined ? null : o.stripI,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+/* ===== 纯函数：距离 ===== */
+function dist(a, b) {
+  var dx = a.x - b.x, dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function fmt(v) {
+  if (v === Infinity) { return '∞'; }
+  if (typeof v !== 'number' || isNaN(v)) { return '—'; }
+  return String(Math.round(v * 10) / 10);
+}
+
+function labelOf(idx) { return 'P' + (idx + 1); }
+function labelsOf(arr) { return arr.map(labelOf).join(' → '); }
+
+function notePair(a, b, d) {
+  if (d < globalBestDist) {
+    globalBestDist = d;
+    globalBestPair = [a, b];
+    return true;
+  }
+  return false;
+}
+
+function activeIds(lo, hi) { return orderX.slice(lo, hi); }
+
+/* ===== 带仪器的最近点对分治 ===== */
+function solve(lo, hi) {
+  var n = hi - lo;
+  var active = activeIds(lo, hi);
+  var frame = { lo: lo, hi: hi };
+  stackFrames.push(frame);
+
+  snap({
+    phase: 'call', lo: lo, hi: hi, active: active, line: 'cp1', tag: 'descend',
+    desc: 'CLOSEST-PAIR：当前区间是排序后的第 ' + (lo + 1) + '–' + hi + ' 个点，共 ' + n + ' 个。'
+  });
+
+  if (n === 1) {
+    snap({
+      phase: 'return', lo: lo, hi: hi, active: active, delta: Infinity,
+      line: ['cp1', 'cp2'], tag: 'return',
+      desc: '基例（只有 1 个点）：没有点对，返回 δ = ∞。'
+    });
+    stackFrames.pop();
+    return { dist: Infinity, pair: null };
+  }
+
+  if (n <= 3) {
+    var bd = Infinity, bp = null;
+    for (var i = 0; i < n; i++) {
+      for (var j = i + 1; j < n; j++) {
+        var a = orderX[lo + i], b = orderX[lo + j];
+        var d = dist(points[a], points[b]);
+        snap({
+          phase: 'brute', lo: lo, hi: hi, active: active, pair: [a, b], candDist: d,
+          line: 'bf4', tag: 'compare',
+          desc: '基例（n ≤ 3）：枚举点对 ' + labelOf(a) + '–' + labelOf(b) + '，dist = ' + fmt(d) + '。'
+        });
+        if (d < bd) {
+          bd = d; bp = [a, b];
+          var g = notePair(a, b, d);
+          snap({
+            phase: 'brute-update', lo: lo, hi: hi, active: active, pair: [a, b], candDist: d,
+            line: 'bf5', tag: 'update',
+            desc: '本节点找到更近的点对 ' + labelOf(a) + '–' + labelOf(b) + '：δ = ' + fmt(d) + '。' +
+              (g ? ' 刷新全局最优。' : '')
+          });
+        }
+      }
+    }
+    snap({
+      phase: 'return', lo: lo, hi: hi, active: active, pair: bp, candDist: bd, delta: bd,
+      line: ['cp2', 'bf6'], tag: 'return',
+      desc: '基例返回：δ = ' + fmt(bd) + '（' + labelOf(bp[0]) + '–' + labelOf(bp[1]) + '）。'
+    });
+    stackFrames.pop();
+    return { dist: bd, pair: bp };
+  }
+
+  var mid = lo + Math.floor(n / 2);
+  var xMid = (points[orderX[mid - 1]].x + points[orderX[mid]].x) / 2;
+  var leftActive = activeIds(lo, mid);
+  var rightActive = activeIds(mid, hi);
+
+  snap({
+    phase: 'split', lo: lo, hi: hi, active: active, delta: null,
+    band: { x: xMid, d: 0 }, line: 'cp3', tag: 'split',
+    desc: '按 x 排序后从中间切开：左半 ' + labelsOf(leftActive) + '（' + (mid - lo) +
+      ' 个），右半 ' + labelsOf(rightActive) + '（' + (hi - mid) + ' 个）。中线 x_mid = ' + fmt(xMid) + '。'
+  });
+
+  snap({
+    phase: 'descend', lo: lo, hi: hi, active: leftActive, line: 'cp4', tag: 'descend',
+    desc: '递归求解左半的最近点对。'
+  });
+  var L = solve(lo, mid);
+  snap({
+    phase: 'left-done', lo: lo, hi: hi, active: leftActive, pair: L.pair, candDist: L.dist,
+    delta: L.dist, line: 'cp4', tag: 'return',
+    desc: '左半返回 δL = ' + fmt(L.dist) +
+      (L.pair ? '（' + labelOf(L.pair[0]) + '–' + labelOf(L.pair[1]) + '）' : '') + '。'
+  });
+
+  snap({
+    phase: 'descend', lo: lo, hi: hi, active: rightActive, line: 'cp5', tag: 'descend',
+    desc: '递归求解右半的最近点对。'
+  });
+  var R = solve(mid, hi);
+  snap({
+    phase: 'right-done', lo: lo, hi: hi, active: rightActive, pair: R.pair, candDist: R.dist,
+    delta: R.dist, line: 'cp5', tag: 'return',
+    desc: '右半返回 δR = ' + fmt(R.dist) +
+      (R.pair ? '（' + labelOf(R.pair[0]) + '–' + labelOf(R.pair[1]) + '）' : '') + '。'
+  });
+
+  var delta = Math.min(L.dist, R.dist);
+  var best = (L.dist <= R.dist) ? L : R;
+  snap({
+    phase: 'combine', lo: lo, hi: hi, active: active, delta: delta, line: 'cp6', tag: 'combine',
+    desc: '合并：δ = min(δL, δR) = min(' + fmt(L.dist) + ', ' + fmt(R.dist) + ') = ' + fmt(delta) +
+      '。跨中线的更近点对只能出现在宽 2δ 的带子里。'
+  });
+
+  /* ---------- 构造带子 ---------- */
+  var strip = [];
+  for (var k = lo; k < hi; k++) {
+    var pid = orderX[k];
+    if (Math.abs(points[pid].x - xMid) < delta) { strip.push(pid); }
+  }
+  strip.sort(function (a, b) {
+    return (points[a].y - points[b].y) || (points[a].x - points[b].x) || (a - b);
+  });
+  var band = { x: xMid, d: delta };
+  snap({
+    phase: 'strip', lo: lo, hi: hi, active: active, delta: delta, band: band, strip: strip,
+    line: ['cp7', 'cp8'], tag: 'strip',
+    desc: '带子：满足 |x − ' + fmt(xMid) + '| < δ = ' + fmt(delta) + ' 的点共 ' + strip.length +
+      ' 个，按 y 排序：' + labelsOf(strip) + '。'
+  });
+
+  /* ---------- 带子扫描：每个点只看后面最多 7 个 ---------- */
+  for (var si = 0; si < strip.length; si++) {
+    snap({
+      phase: 'strip-i', lo: lo, hi: hi, active: active, delta: delta, band: band,
+      strip: strip, stripI: si, line: 'cp9', tag: 'strip',
+      desc: '取带子中第 ' + (si + 1) + ' 个点 ' + labelOf(strip[si]) + '，它与后面最多 7 个点比较。'
+    });
+    var maxJ = Math.min(si + 7, strip.length - 1);
+    for (var sj = si + 1; sj <= maxJ; sj++) {
+      var pa = strip[si], pb = strip[sj];
+      var dy = points[pb].y - points[pa].y;
+      if (dy >= delta) {
+        snap({
+          phase: 'strip-break', lo: lo, hi: hi, active: active, delta: delta, band: band,
+          strip: strip, stripI: si, pair: [pa, pb], line: 'cp10', tag: 'strip',
+          desc: 'y 差 ' + fmt(dy) + ' ≥ δ = ' + fmt(delta) + '，后面点的 y 更大，提前结束内层循环。'
+        });
+        break;
+      }
+      var d2 = dist(points[pa], points[pb]);
+      snap({
+        phase: 'check', lo: lo, hi: hi, active: active, delta: delta, band: band,
+        strip: strip, stripI: si, pair: [pa, pb], candDist: d2, line: 'cp11', tag: 'compare',
+        desc: '比较带子中的 ' + labelOf(pa) + ' 与 ' + labelOf(pb) + '：dist = ' + fmt(d2) +
+          '，当前 δ = ' + fmt(delta) + '。'
+      });
+      if (d2 < delta) {
+        delta = d2;
+        best = { dist: d2, pair: [pa, pb] };
+        var g2 = notePair(pa, pb, d2);
+        snap({
+          phase: 'update', lo: lo, hi: hi, active: active, delta: delta, band: band,
+          strip: strip, stripI: si, pair: [pa, pb], candDist: d2, line: 'cp12', tag: 'update',
+          desc: '发现跨中线的更近点对 ' + labelOf(pa) + '–' + labelOf(pb) + '：δ 更新为 ' +
+            fmt(d2) + '。' + (g2 ? ' 刷新全局最优。' : '')
+        });
+      }
+    }
+  }
+
+  var retPair = best ? best.pair : null;
+  snap({
+    phase: 'return', lo: lo, hi: hi, active: active, delta: delta,
+    pair: retPair, candDist: best ? best.dist : null, line: 'cp13', tag: 'return',
+    desc: '合并完成：本节点返回 δ = ' + fmt(delta) +
+      (retPair ? '（' + labelOf(retPair[0]) + '–' + labelOf(retPair[1]) + '）' : '') + '。'
+  });
+  stackFrames.pop();
+  return { dist: delta, pair: retPair };
+}
+
+function buildSteps(inputPoints) {
+  steps = [];
+  points = (inputPoints || []).map(function (p) { return { x: p.x, y: p.y }; });
+  var n = points.length;
+  orderX = [];
+  for (var i = 0; i < n; i++) { orderX.push(i); }
+  orderX.sort(function (a, b) {
+    return (points[a].x - points[b].x) || (points[a].y - points[b].y) || (a - b);
+  });
+  stackFrames = [];
+  globalBestPair = null;
+  globalBestDist = Infinity;
+
+  snap({
+    phase: 'init', line: null, tag: 'init',
+    desc: n
+      ? ('输入 ' + n + ' 个点。最近点对 = 距离最小的一对点（欧氏距离）。分治三步：按 x 排序 → 对半切开 → 递归左右并检查跨中线的带子。')
+      : '没有点。'
+  });
+  if (n < 2) {
+    snap({
+      phase: 'finish', line: null, tag: 'finish',
+      desc: n === 1 ? '只有 1 个点，不存在点对。' : '没有点，不存在点对。'
+    });
+    return;
+  }
+
+  snap({
+    phase: 'sort', line: null, tag: 'sort',
+    desc: '按 x 坐标排序（平局按 y）：' + labelsOf(orderX) + '。递归时直接按这个顺序对半切分，不再重复排序。'
+  });
+
+  solve(0, n);
+
+  snap({
+    phase: 'finish', line: null, tag: 'finish',
+    desc: '完成：最近点对是 ' + labelOf(globalBestPair[0]) + '–' + labelOf(globalBestPair[1]) +
+      '，距离 δ = ' + fmt(globalBestDist) + '。分治递归式 T(n) = 2T(n/2) + O(n) ⇒ 总时间 Θ(n log n)。'
+  });
+}
+
+/* ===== 数据生成 ===== */
+function randomPoints(n) {
+  var pts = [];
+  var xs = [];
+  for (var x = 40; x <= 640; x += 10) { xs.push(x); }
+  /* Fisher-Yates 打乱 x 候选，保证 x 互不相同 */
+  for (var i = xs.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = xs[i]; xs[i] = xs[j]; xs[j] = t;
+  }
+  var tries = 0;
+  while (pts.length < n && tries < 4000) {
+    tries++;
+    var px = xs[pts.length % xs.length];
+    var py = 40 + Math.round(Math.random() * 35) * 10;
+    var ok = true;
+    for (var q = 0; q < pts.length; q++) {
+      if (Math.abs(pts[q].x - px) < 18 && Math.abs(pts[q].y - py) < 18) { ok = false; break; }
+    }
+    if (ok) { pts.push({ x: px, y: py }); }
+  }
+  while (pts.length < n) {
+    pts.push({ x: xs[pts.length % xs.length], y: 40 + Math.round(Math.random() * 35) * 10 });
+  }
+  return pts;
+}
+
+function makePoints(kind, n) {
+  if (kind === 'clusters') {
+    return [
+      { x: 150, y: 140 }, { x: 190, y: 210 }, { x: 130, y: 270 }, { x: 230, y: 300 },
+      { x: 210, y: 170 }, { x: 170, y: 330 }, { x: 260, y: 240 },
+      { x: 480, y: 150 }, { x: 520, y: 230 }, { x: 450, y: 290 }, { x: 560, y: 320 },
+      { x: 540, y: 180 }, { x: 500, y: 120 }, { x: 470, y: 340 }
+    ];
+  }
+  if (kind === 'grid') {
+    var g = [], gx = [120, 280, 440, 600], gy = [90, 215, 340];
+    for (var a = 0; a < gx.length; a++) {
+      for (var b = 0; b < gy.length; b++) { g.push({ x: gx[a], y: gy[b] }); }
+    }
+    return g;
+  }
+  if (kind === 'diagonal') {
+    return [
+      { x: 100, y: 140 }, { x: 160, y: 170 }, { x: 220, y: 200 }, { x: 280, y: 230 },
+      { x: 340, y: 260 }, { x: 400, y: 290 }, { x: 460, y: 320 }, { x: 520, y: 350 },
+      { x: 580, y: 380 }, { x: 310, y: 255 }, { x: 370, y: 310 }
+    ];
+  }
+  if (kind === 'pairs') {
+    return [
+      { x: 100, y: 120 }, { x: 120, y: 135 },
+      { x: 250, y: 300 }, { x: 265, y: 315 },
+      { x: 400, y: 140 }, { x: 420, y: 150 },
+      { x: 540, y: 320 }, { x: 555, y: 335 },
+      { x: 300, y: 210 }, { x: 315, y: 225 }
+    ];
+  }
+  return randomPoints(n || 10);
+}
+
+/* ===== DOM：点 ===== */
+function ensurePointsDom() {
+  var box = $('nodes');
+  box.innerHTML = '';
+  pointEls = [];
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i];
+    var el = document.createElement('div');
+    el.className = 'pt';
+    el.style.left = p.x.toFixed(1) + 'px';
+    el.style.top = (CANVAS_H - p.y).toFixed(1) + 'px';
+    var dot = document.createElement('div');
+    dot.className = 'ptdot';
+    dot.textContent = String(i + 1);
+    el.appendChild(dot);
+    box.appendChild(el);
+    pointEls.push(el);
+  }
+}
+
+/* ===== 渲染 ===== */
+function segHtml(p1, p2, cls) {
+  var ax = p1.x, ay = CANVAS_H - p1.y;
+  var bx = p2.x, by = CANVAS_H - p2.y;
+  var dx = bx - ax, dy = by - ay;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 0.5) { return ''; }
+  var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  return '<div class="edge ' + cls + '" style="left:' + ax.toFixed(1) + 'px;top:' + (ay - 1).toFixed(1) +
+    'px;width:' + len.toFixed(1) + 'px;transform:rotate(' + ang.toFixed(2) + 'deg)"></div>';
+}
+
+function labelHtml(p1, p2, text, cls) {
+  var ax = p1.x, ay = CANVAS_H - p1.y;
+  var bx = p2.x, by = CANVAS_H - p2.y;
+  var mx = (ax + bx) / 2, my = (ay + by) / 2;
+  var dx = bx - ax, dy = by - ay;
+  var len = Math.sqrt(dx * dx + dy * dy) || 1;
+  var nx = -dy / len, ny = dx / len;
+  var lx = Math.max(28, Math.min(CANVAS_W - 28, mx + nx * 14));
+  var ly = Math.max(16, Math.min(CANVAS_H - 16, my + ny * 14));
+  return '<div class="dlabel ' + cls + '" style="left:' + lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px">' +
+    text + '</div>';
+}
+
+function renderPoints(st) {
+  var inActive = {}, inStrip = {}, cand = {}, best = {};
+  var i;
+  if (st.active) { for (i = 0; i < st.active.length; i++) { inActive[st.active[i]] = true; } }
+  if (st.strip) { for (i = 0; i < st.strip.length; i++) { inStrip[st.strip[i]] = true; } }
+  if (st.pair) { cand[st.pair[0]] = true; cand[st.pair[1]] = true; }
+  if (st.bestPair) { best[st.bestPair[0]] = true; best[st.bestPair[1]] = true; }
+  for (i = 0; i < pointEls.length; i++) {
+    var cls = 'pt';
+    if (st.active && !inActive[i] && !best[i]) { cls += ' p-dim'; }
+    if (inStrip[i]) { cls += ' p-strip'; }
+    if (cand[i]) { cls += ' p-cand'; }
+    if (best[i]) { cls += ' p-best'; }
+    pointEls[i].className = cls;
+  }
+}
+
+function renderEdges(st) {
+  var html = '', i;
+  if (st.band) {
+    var x0 = Math.max(0, st.band.x - st.band.d);
+    var x1 = Math.min(CANVAS_W, st.band.x + st.band.d);
+    if (st.band.d > 0 && x1 > x0) {
+      html += '<div class="band" style="left:' + x0.toFixed(1) + 'px;width:' + (x1 - x0).toFixed(1) + 'px"></div>';
+    }
+    html += '<div class="midline" style="left:' + st.band.x.toFixed(1) + 'px"></div>';
+  }
+  if (st.bestPair) {
+    var ba = points[st.bestPair[0]], bb = points[st.bestPair[1]];
+    html += segHtml(ba, bb, 'e-best');
+    html += labelHtml(ba, bb, 'δ=' + fmt(st.bestDist), 'd-best');
+  }
+  if (st.pair && st.candDist !== null) {
+    var ca = points[st.pair[0]], cb = points[st.pair[1]];
+    html += segHtml(ca, cb, 'e-cand');
+    html += labelHtml(ca, cb, fmt(st.candDist), 'd-cand');
+  }
+  $('edges').innerHTML = html;
+}
+
+function renderOrder(st) {
+  var html = '';
+  for (var k = 0; k < st.order.length; k++) {
+    var idx = st.order[k];
+    var cls = 'op';
+    if (st.active) {
+      cls += (st.active.indexOf(idx) >= 0) ? ' in' : ' out';
+    }
+    if (k > 0) { html += '<span class="oarr">→</span>'; }
+    html += '<span class="' + cls + '">' + labelOf(idx) + '</span>';
+  }
+  $('orderBar').innerHTML = '<span>按 x 排序</span>' + (html || '<span class="oarr">（空）</span>');
+}
+
+function renderCode(line) {
+  var list = Array.isArray(line) ? line : (line === null || line === undefined ? [] : [line]);
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', list.indexOf(lines[i].getAttribute('data-line')) >= 0);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', list.length > 0 && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var phaseNames = {
+    init: '初始化', sort: '排序', call: '递归调用', split: '切分', descend: '递归',
+    'left-done': '左半返回', 'right-done': '右半返回', combine: '合并',
+    strip: '带子', 'strip-i': '带子扫描', 'strip-break': '带子剪枝',
+    check: '比较', update: '更新', brute: '基例枚举', 'brute-update': '基例更新',
+    return: '返回', finish: '完成'
+  };
+  var chips = [];
+  chips.push(pill('', '阶段', phaseNames[st.phase] || st.phase));
+  if (st.lo !== null) { chips.push(pill('', '区间', (st.lo + 1) + '–' + st.hi + '（' + (st.hi - st.lo) + ' 点）')); }
+  if (st.delta !== null) { chips.push(pill('cj', 'δ', fmt(st.delta))); }
+  if (st.strip) { chips.push(pill('', '带子点数', st.strip.length)); }
+  if (st.bestPair) { chips.push(pill('ci', '全局最优', fmt(st.bestDist))); }
+  chips.push('<span class="chip">步 <b>' + (cur + 1) + '</b> / ' + steps.length + '</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderStack(frames) {
+  var el = $('stack');
+  if (!frames.length) { el.innerHTML = '<span class="arrow">（空）</span>'; return; }
+  var html = '';
+  for (var i = 0; i < frames.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === frames.length - 1 ? ' top' : '') + '">[' +
+      (frames[i].lo + 1) + '..' + frames[i].hi + ']</span>';
+  }
+  el.innerHTML = html;
+}
+
+function renderPanels(st) {
+  var ct = $('candTitle'), cb = $('candBox');
+  if (st.pair && st.candDist !== null && st.phase !== 'finish') {
+    var a = st.pair[0], b = st.pair[1];
+    var pa = points[a], pb = points[b];
+    ct.textContent = 'dist = ' + fmt(st.candDist);
+    cb.innerHTML =
+      labelOf(a) + ' (' + pa.x + ', ' + pa.y + ') ↔ ' + labelOf(b) + ' (' + pb.x + ', ' + pb.y + ')<br>' +
+      '<b>dist = ' + fmt(st.candDist) + '</b>';
+  } else {
+    ct.textContent = '—';
+    cb.textContent = '—';
+  }
+
+  var bt = $('bestTitle'), bb = $('bestBox');
+  if (st.bestPair) {
+    var x = st.bestPair[0], y = st.bestPair[1];
+    var px = points[x], py = points[y];
+    bt.textContent = 'δ = ' + fmt(st.bestDist);
+    bb.innerHTML =
+      labelOf(x) + ' (' + px.x + ', ' + px.y + ') ↔ ' + labelOf(y) + ' (' + py.x + ', ' + py.y + ')<br>' +
+      '<b>最近距离 δ = ' + fmt(st.bestDist) + '</b>';
+  } else {
+    bt.textContent = '—';
+    bb.textContent = '尚未找到点对';
+  }
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderPoints(st);
+  renderEdges(st);
+  renderOrder(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderStack(st.stack);
+  renderPanels(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 应用新数据集 ===== */
+function applyDataset(pts) {
+  pause();
+  buildSteps(pts);
+  cur = 0;
+  ensurePointsDom();
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+function regenerate() {
+  var kind = $('kindSel').value;
+  var n = parseInt($('sizeSel').value, 10);
+  applyDataset(makePoints(kind, n));
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', regenerate);
+  $('kindSel').addEventListener('change', regenerate);
+  $('sizeSel').addEventListener('change', regenerate);
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var CLOSESTPAIR_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  dist: dist,
+  makePoints: makePoints
+};
+if (typeof globalThis !== 'undefined') { globalThis.CLOSESTPAIR_API = CLOSESTPAIR_API; }
+</script>
+</body>
+</html>

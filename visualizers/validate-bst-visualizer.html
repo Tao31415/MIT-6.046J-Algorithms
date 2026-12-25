@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>验证二叉搜索树（BST）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#f472b6; --ok:#34d399; --bad:#fb7185; --range:#fbbf24; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .treebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:440px}
+  .rangebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .rlabel{font-size:11.5px;color:#6b82a3;margin-bottom:6px}
+  .rlist{display:flex;flex-wrap:wrap;gap:6px}
+  .rpill{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .rpill.ok{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .rpill.bad{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-check{border-left-color:var(--cur)}
+  .desc.t-ok{border-left-color:var(--ok)}
+  .desc.t-bad{border-left-color:var(--bad)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.co{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.ck{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cb{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>验证二叉搜索树（BST）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 98 · <b>BST 性质验证</b> · 递归检查每个节点的值是否落在<b>合法区间</b>内<br>
+      配套笔记：<a href="../notes/17_AVL树.md"><code>notes/17_AVL树.md</code></a>（搜索树）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例树</span>
+    <select id="treeSel">
+      <option value="0" selected>合法 BST</option>
+      <option value="1">非法 BST</option>
+      <option value="2">随机树</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">IS-VALID-BST(node, min, max) <span>← 区间法</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>if node == NIL: return true</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>if node.val ≤ min or node.val ≥ max</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    return false   ← 越界，非法</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>递归左子：IS-VALID-BST(node.left, min, node.val)</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>递归右子：IS-VALID-BST(node.right, node.val, max)</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return 左右都合法</span></div>
+      </div>
+      <div class="code-note">
+        <b>BST 性质</b>：左子树所有节点值 <b>&lt;</b> 根值，右子树所有节点值 <b>&gt;</b> 根值，且左右子树也都是 BST。
+        等价地：<b>中序遍历得到严格升序序列</b>。
+      </div>
+      <div class="code-note">
+        <b>区间法</b>：给每个节点维护一个<b>合法值区间 (min, max)</b>。根的区间是 (−∞, +∞)；
+        进入左子时区间变为 <span class="hl">(min, node.val)</span>，进入右子时变为 <span class="hl2">(node.val, max)</span>。
+        若节点值越界则非法。这样一次递归即可验证，避免反复比较。
+      </div>
+      <div class="code-note">
+        <b>易错点</b>：判断「左子树所有值 &lt; 根」时，若只和直接父节点比较，会漏掉<b>祖先</b>约束。
+        区间法天然携带了来自所有祖先的约束，是正确的做法。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="treebox">
+        <svg id="svg" viewBox="0 0 480 260" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="rangebox">
+        <div class="rlabel">各节点的合法区间（已检查的）</div>
+        <div class="rlist" id="ranges"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前检查的节点</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>通过检查</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>越界，非法</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>合法区间</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">结论</span>
+          <span class="ph-s">是否为合法 BST</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var tree = [];
+var pos = {};
+var INF = 1e9;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    cur: o.cur === undefined ? null : o.cur,
+    min: o.min === undefined ? null : o.min,
+    max: o.max === undefined ? null : o.max,
+    result: o.result === undefined ? null : o.result,   /* true/false/null */
+    okNodes: o.okNodes === undefined ? null : o.okNodes,
+    badNodes: o.badNodes === undefined ? null : o.badNodes,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function layout(){
+  pos = {};
+  var byLevel = {};
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var lv = Math.floor(Math.log2(i + 1));
+    if (!byLevel[lv]) byLevel[lv] = [];
+    byLevel[lv].push(i);
+  }
+  var maxLv = 0; for (var k in byLevel){ if (k > maxLv) maxLv = k; }
+  for (var lv2 = 0; lv2 <= maxLv; lv2++){
+    var arr = byLevel[lv2] || [];
+    var cx = 240, cy = 30 + lv2 * 55;
+    var gap = Math.min(90, 360 / Math.max(arr.length, 1));
+    var totalW = (arr.length - 1) * gap;
+    for (var j = 0; j < arr.length; j++){
+      pos[arr[j]] = { x: cx - totalW / 2 + j * gap, y: cy };
+    }
+  }
+}
+
+function validate(u, min, max, okNodes, badNodes){
+  if (u >= tree.length || tree[u] === null){
+    snap({cur:null, min:min, max:max, result:true, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a1', tag:'ok',
+      desc:'到达空节点（NIL），空树是合法 BST，返回 true。'});
+    return true;
+  }
+  var val = tree[u];
+  snap({cur:u, min:min, max:max, result:null, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a2', tag:'check',
+    desc:'检查节点 <b>' + val + '</b>，其合法区间为 (' + fmt(min) + ', ' + fmt(max) + ')。判断它的值是否落在区间内。'});
+  if (val <= min || val >= max){
+    badNodes.push(u);
+    snap({cur:u, min:min, max:max, result:false, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a3', tag:'bad',
+      desc:'节点 ' + val + ' 的值 ' + val + ' 越界（区间 (' + fmt(min) + ', ' + fmt(max) + ')），<b>非法</b>！返回 false。'});
+    return false;
+  }
+  okNodes.push(u);
+  snap({cur:u, min:min, max:max, result:true, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a2', tag:'ok',
+    desc:'节点 ' + val + ' 落在区间 (' + fmt(min) + ', ' + fmt(max) + ') 内，本节点合法。继续检查子树。'});
+  var leftOk = validate(2*u+1, min, val, okNodes, badNodes);
+  snap({cur:u, min:min, max:max, result:true, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a4', tag:'check',
+    desc:'递归检查<b>左子树</b>：左子的合法区间收窄为 (' + fmt(min) + ', ' + val + ')（必须小于当前节点值）。'});
+  if (!leftOk){
+    snap({cur:u, min:min, max:max, result:false, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a6', tag:'bad',
+      desc:'左子树不合法，整体返回 false。'});
+    return false;
+  }
+  var rightOk = validate(2*u+2, val, max, okNodes, badNodes);
+  snap({cur:u, min:min, max:max, result:true, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a5', tag:'check',
+    desc:'递归检查<b>右子树</b>：右子的合法区间收窄为 (' + val + ', ' + fmt(max) + ')（必须大于当前节点值）。'});
+  if (!rightOk){
+    snap({cur:u, min:min, max:max, result:false, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a6', tag:'bad',
+      desc:'右子树不合法，整体返回 false。'});
+    return false;
+  }
+  snap({cur:u, min:min, max:max, result:true, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a6', tag:'ok',
+    desc:'节点 ' + val + ' 的左右子树都合法，本节点验证通过。'});
+  return true;
+}
+
+function fmt(v){ return v === -INF ? '−∞' : (v === INF ? '+∞' : String(v)); }
+
+function buildSteps(t){
+  steps = [];
+  tree = t.slice();
+  layout();
+  var okNodes = [], badNodes = [];
+  var result;
+  if (tree.length && tree[0] !== null){
+    snap({cur:0, min:-INF, max:INF, result:null, okNodes:[], badNodes:[], line:'a1', tag:'init',
+      desc:'从根节点开始验证。根的合法区间为 (−∞, +∞)，即没有来自祖先的约束。'});
+    result = validate(0, -INF, INF, okNodes, badNodes);
+  } else {
+    snap({cur:null, min:-INF, max:INF, result:true, okNodes:[], badNodes:[], line:'a1', tag:'done', done:true,
+      desc:'空树，是合法 BST。'});
+    result = true;
+  }
+  snap({cur:null, min:-INF, max:INF, result:result, okNodes:okNodes.slice(), badNodes:badNodes.slice(), line:'a6', tag:'done', done:true,
+    desc:result ? '验证完成：整棵树是<b>合法 BST</b>，所有节点值都满足 BST 的区间约束。' : '验证完成：这棵树<b>不是合法 BST</b>，存在越界节点。'});
+}
+
+function renderSVG(st){
+  var svg = $('svg');
+  var html = '';
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var left = 2*i+1, right = 2*i+2;
+    if (left < tree.length && tree[left] !== null && pos[i] && pos[left]) html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[left].x + '" y2="' + pos[left].y + '"/>';
+    if (right < tree.length && tree[right] !== null && pos[i] && pos[right]) html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[right].x + '" y2="' + pos[right].y + '"/>';
+  }
+  for (var i2 = 0; i2 < tree.length; i2++){
+    if (tree[i2] === null || !pos[i2]) continue;
+    var p = pos[i2];
+    var cls = 'node';
+    if (st.cur === i2) cls += ' node-cur';
+    else if (st.badNodes && st.badNodes.indexOf(i2) >= 0) cls += ' node-bad';
+    else if (st.okNodes && st.okNodes.indexOf(i2) >= 0) cls += ' node-ok';
+    else cls += ' node-pending';
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + tree[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function renderRanges(st){
+  var box = $('ranges');
+  var html = '';
+  /* 展示当前节点的区间，以及已检查节点的区间 */
+  if (st.cur !== null && st.cur !== undefined){
+    var cls = 'rpill' + (st.result === false ? ' bad' : ' ok');
+    html += '<span class="' + cls + '">节点 ' + tree[st.cur] + ' ∈ (' + fmt(st.min) + ', ' + fmt(st.max) + ')</span>';
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（尚未检查节点）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.cur !== null && st.cur !== undefined) chips.push('<span class="chip co">节点 = <b>' + tree[st.cur] + '</b></span>');
+  if (st.min !== null) chips.push('<span class="chip co">区间 (' + fmt(st.min) + ', ' + fmt(st.max) + ')</span>');
+  chips.push('<span class="chip ck">通过 = <b>' + (st.okNodes ? st.okNodes.length : 0) + '</b></span>');
+  if (st.badNodes && st.badNodes.length) chips.push('<span class="chip cb">非法 = <b>' + st.badNodes.length + '</b></span>');
+  if (st.done) chips.push(st.result ? '<span class="chip ck">合法 BST</span>' : '<span class="chip cb">非法 BST</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = st.done
+    ? (st.result ? '结论：<b>是合法二叉搜索树</b>。所有节点值均满足左小右大的区间约束。' : '结论：<b>不是合法二叉搜索树</b>。存在节点值越界。')
+    : '正在递归验证，维护每个节点的合法值区间。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderRanges(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function makeTree(kind){
+  var n = 7;
+  var t = new Array(n).fill(null);
+  if (kind === 0){
+    /* 合法 BST：5 为根，左子树都 <5，右子树都 >5 */
+    var vals = [5,3,8,2,4,7,9];
+    for (var i = 0; i < vals.length; i++) t[i] = vals[i];
+  } else if (kind === 1){
+    /* 非法 BST：6 的右子 3 小于 6，且 7 的左子 4 小于 7 但 4>3 没问题；构造一个明显非法的 */
+    var vals2 = [5,1,4,null,2,3,6];
+    for (var i2 = 0; i2 < vals2.length; i2++) t[i2] = vals2[i2];
+  } else {
+    for (var i3 = 0; i3 < n; i3++) t[i3] = 1 + Math.floor(Math.random()*20);
+  }
+  return t;
+}
+
+function regen(){
+  var kind = parseInt($('treeSel').value, 10);
+  buildSteps(makeTree(kind));
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge{stroke:#2c4267;stroke-width:1.6}\
+    .node{fill:#13203a;stroke:#42556f;stroke-width:2}\
+    .node-cur{fill:#3a1430;stroke:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.3)}\
+    .node-ok{fill:#0e2b28;stroke:#34d399}\
+    .node-bad{fill:#2a1119;stroke:#fb7185}\
+    .node-pending{fill:#13203a;stroke:#42556f}\
+    .nodelabel{fill:#cfe0f7;font-size:12px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

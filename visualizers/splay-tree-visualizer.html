@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splay 树 · 自调整二叉搜索树</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:#7dd3fc;text-decoration:none;border-bottom:1px dashed #2b5a78}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:210px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:14px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+  .code-note b{color:#a9c0dd}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-search{border-left-color:#38bdf8}
+  .desc.t-insert{border-left-color:#34d399}
+  .desc.t-rotate{border-left-color:#a78bfa}
+  .desc.t-delete{border-left-color:#fb7185}
+  .desc.t-done{border-left-color:#34d399}
+  .desc.t-noop{border-left-color:#fbbf24}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cg{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+
+  /* ---------- Splay 图 ---------- */
+  .graph-stage{
+    margin-top:8px;padding:8px 6px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;max-width:100%;
+  }
+  .graph-wrap{min-width:100%;display:flex;justify-content:center}
+  #graphStage svg{display:block;flex:none}
+  .tree-edge{stroke:#3b5b7d;stroke-width:2;fill:none}
+  .tnode text.keylab{font-family:ui-monospace,monospace;font-size:12px;font-weight:700;fill:#dbe8fb;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .tnode circle.body{fill:#122033;stroke:#2c4468;stroke-width:2;transition:fill .18s,stroke .18s}
+  .tnode.hot circle.body{fill:#332709;stroke:#fbbf24;stroke-width:2.6}
+  .tnode.hot .keylab{fill:#ffe6a1}
+  .tnode.cmp circle.body{fill:#0c3a4c;stroke:#38bdf8;stroke-width:2.4}
+  .tnode.cmp .keylab{fill:#eaf8ff}
+  .tnode.new circle.body{fill:#0e2b28;stroke:#34d399;stroke-width:2.6}
+  .tnode.new .keylab{fill:#d8fff4}
+  .tnode.up circle.body{fill:#241a45;stroke:#a78bfa;stroke-width:2.6}
+  .tnode.up .keylab{fill:#e9e1ff}
+  .tnode.down circle.body{fill:#3a2b08;stroke:#fb7185;stroke-width:2.6}
+  .tnode.down .keylab{fill:#ffd0d7}
+  .tnode.root circle.ring{fill:none;stroke:#7dd3fc;stroke-width:1.4;stroke-dasharray:3 3;opacity:.65}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:8px 0 0;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .line{width:18px;height:0;border-top:2px solid #3b5b7d;display:inline-block}
+
+  /* ---------- 面板 ---------- */
+  .panel{
+    margin-top:10px;padding:9px 11px 10px;border-radius:12px;
+    background:#0b1524;border:1px solid #17243c;
+  }
+  .panel-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .panel-hd .pt{font-size:12px;color:#b9ccea;font-weight:600;letter-spacing:.3px}
+  .panel-hd .pt code{font-family:ui-monospace,monospace;color:#7dd3fc;font-size:11px}
+  .panel-hd .ph{font-size:10.5px;color:#6b82a3;font-family:ui-monospace,monospace}
+
+  .prow{display:flex;gap:9px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed #17243c}
+  .prow:last-child{border-bottom:none}
+  .plab{flex:none;width:84px;font-size:11px;color:var(--dim);line-height:1.4;padding-top:3px}
+  .clist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:1 1 auto;min-width:0}
+  .schip{
+    display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 6px;
+    border-radius:6px;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;
+    background:#101c30;border:1px solid #1e2e49;color:#9fb8d6;white-space:nowrap;
+  }
+  .schip.cur{background:#332709;border-color:#fbbf24;color:#ffe29a;box-shadow:0 0 0 1px rgba(251,191,36,.25)}
+  .schip.done{background:#0e2b28;border-color:#1d5f57;color:#8fe3cf;opacity:.75}
+  .schip.warn{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .schip.ok{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .schip.bad{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .placeholder{color:#5a6f8f;font-size:11px;font-family:ui-monospace,monospace}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .prow{flex-direction:column;gap:3px}
+    .plab{width:auto;padding-top:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Splay 树 · <em>访问 / 插入 / 删除后的双旋展开</em></h1>
+    <p class="sub">自调整二叉搜索树（CLRS 第 12 章 BST / 第 13 章平衡树延伸；均摊分析见 CLRS 第 17 章 / 课程 L13）。每次 <b>访问、插入或删除</b> 后，都把相关节点通过一系列单旋 / 双旋 splay 到根：<b>zig</b>（父是根，一次单旋）、<b>zig-zig</b>（同向，先旋父再旋 x）、<b>zig-zag</b>（异向，连续两次旋 x）。Splay 树不保证最坏树高为 $O(\lg n)$，但任意操作序列的<b>均摊</b>代价为 $O(\lg n)$。<br>
+      <b>页面模型</b>：<code>+k</code> 插入并 splay 新节点；<code>-k</code> 删除（先 splay 目标到根，再 splay 左子树最大值后接上右子树）；<code>?k</code> 或裸数字 <code>k</code> 访问（命中则 splay 该节点，未命中则 splay 最后访问节点）。每一步实时自检 BST 中序有序。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/38_Splay树.md"><code>notes/38_Splay树.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default" selected>默认：+5,+2,+8,+1,+4,+7,+9,?4</option>
+      <option value="sorted">顺序插入 1,2,3,4,5（链化演示）</option>
+      <option value="reverse">逆序插入 5,4,3,2,1</option>
+      <option value="zigzig">zig-zig：+1,+2,+3,+4,?1</option>
+      <option value="zigzag">zig-zag：+5,+3,+4</option>
+      <option value="delete">删除合并：+5,+2,+8,+1,+4,-2</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">操作</span>
+    <input class="txtinput" id="opInput" value="+5,+2,+8,+1,+4,+7,+9,?4" placeholder="如 +5,?5,-3（+插入 -删除 ?/数字访问）">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机操作</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="blk sblk" data-blk="splay">
+        <div class="fn">SPLAY(x) <span>← 自底向上双旋展开</span></div>
+        <div class="ln" data-line="s1"><span class="no">1</span><span>while x.parent != null:</span></div>
+        <div class="ln" data-line="s2"><span class="no">2</span><span>    p = x.parent; g = p.parent</span></div>
+        <div class="ln" data-line="s3"><span class="no">3</span><span>    if g == null: ROTATE(x)                 // zig</span></div>
+        <div class="ln" data-line="s4"><span class="no">4</span><span>    else if (x &lt; p) == (p &lt; g):             // zig-zig</span></div>
+        <div class="ln" data-line="s5"><span class="no">5</span><span>        ROTATE(p); ROTATE(x)</span></div>
+        <div class="ln" data-line="s6"><span class="no">6</span><span>    else:                                   // zig-zag</span></div>
+        <div class="ln" data-line="s7"><span class="no">7</span><span>        ROTATE(x); ROTATE(x)</span></div>
+        <div class="code-note">
+          三种情形：<b>zig</b> 父节点就是根，一次单旋即完成；<b>zig-zig</b> x 与父同侧，<b>先旋父再旋 x</b>；<b>zig-zag</b> x 与父异侧，<b>连续两次旋 x</b>。每轮把 x 抬高 1 层（zig）或 2 层（双旋），直到 x 成为根。
+        </div>
+      </div>
+
+      <div class="blk rblk" data-blk="rotate">
+        <div class="fn">ROTATE(x) <span>← 单旋，把 x 抬高一层</span></div>
+        <div class="ln" data-line="r1"><span class="no">1</span><span>p = x.parent; g = p.parent</span></div>
+        <div class="ln" data-line="r2"><span class="no">2</span><span>if x is left child:  p.left = x.right; x.right = p</span></div>
+        <div class="ln" data-line="r3"><span class="no">3</span><span>else:                p.right = x.left;  x.left = p</span></div>
+        <div class="ln" data-line="r4"><span class="no">4</span><span>fix moved subtree's parent; x.parent = g; p.parent = x</span></div>
+        <div class="ln" data-line="r5"><span class="no">5</span><span>if g == null: root = x else replace p with x under g</span></div>
+        <div class="code-note">
+          旋转只改变局部父子/左右关系，<b>中序顺序不变</b>，因此 BST 性质始终成立。注意更新被过继子树 beta 的 parent，以及根指针 root。
+        </div>
+      </div>
+
+      <div class="blk ablk" data-blk="access">
+        <div class="fn">ACCESS(key) <span>← 访问 / 查找并展开</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>u = root; last = null</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while u != null and u.key != key:</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    last = u; u = (key &lt; u.key) ? u.left : u.right</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>SPLAY(u != null ? u : last)        // 未命中则展开最后访问节点</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>return u                            // u == null 表示未命中</span></div>
+      </div>
+
+      <div class="blk iblk" data-blk="insert">
+        <div class="fn">INSERT(key) <span>← 插入后展开</span></div>
+        <div class="ln" data-line="i1"><span class="no">1</span><span>if root == null: root = new Node(key); return</span></div>
+        <div class="ln" data-line="i2"><span class="no">2</span><span>u = root; parent = null</span></div>
+        <div class="ln" data-line="i3"><span class="no">3</span><span>while u != null:</span></div>
+        <div class="ln" data-line="i4"><span class="no">4</span><span>    if key == u.key: SPLAY(u); return   // 已存在：展开已有节点</span></div>
+        <div class="ln" data-line="i5"><span class="no">5</span><span>    parent = u; u = (key &lt; u.key) ? u.left : u.right</span></div>
+        <div class="ln" data-line="i6"><span class="no">6</span><span>v = new Node(key); attach v under parent</span></div>
+        <div class="ln" data-line="i7"><span class="no">7</span><span>SPLAY(v)</span></div>
+      </div>
+
+      <div class="blk dblk" data-blk="delete">
+        <div class="fn">DELETE(key) <span>← 展开目标后合并左右子树</span></div>
+        <div class="ln" data-line="d1"><span class="no">1</span><span>v = find(key)                       // BST 查找</span></div>
+        <div class="ln" data-line="d2"><span class="no">2</span><span>if v == null: return                // 不存在</span></div>
+        <div class="ln" data-line="d3"><span class="no">3</span><span>SPLAY(v)                            // 目标成为根</span></div>
+        <div class="ln" data-line="d4"><span class="no">4</span><span>L = v.left; R = v.right             // 断开根，准备合并</span></div>
+        <div class="ln" data-line="d5"><span class="no">5</span><span>if L != null:</span></div>
+        <div class="ln" data-line="d6"><span class="no">6</span><span>    m = max(L); SPLAY(m)            // 在 L 中展开最大值</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>    m.right = R; R.parent = m; root = m</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>else root = R</span></div>
+        <div class="ln" data-line="d9"><span class="no">9</span><span>丢弃 v（目标节点已移除）</span></div>
+        <div class="code-note">
+          删除分两阶段：先把目标节点 splay 到根；断开根后，若左子树 L 非空，把 L 中的<b>最大值 m</b> splay 为 L 的根——此时 m 没有右孩子，再把右子树 R 接成 m.right；若 L 为空则直接让 R 成为新根。
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="desc t-init" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="graph-stage" id="graphStage">
+        <div class="graph-wrap" id="graphView"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="line"></i>父子边（左小右大）</span>
+        <span class="lg"><i class="dot" style="background:#0c3a4c;border:1px solid #38bdf8;border-radius:50%"></i>比较节点</span>
+        <span class="lg"><i class="dot" style="background:#332709;border:1px solid #fbbf24;border-radius:50%"></i>当前目标 / 展开节点</span>
+        <span class="lg"><i class="dot" style="background:#0e2b28;border:1px solid #34d399;border-radius:50%"></i>新建节点</span>
+        <span class="lg"><i class="dot" style="background:#241a45;border:1px solid #a78bfa;border-radius:50%"></i>上移节点</span>
+        <span class="lg"><i class="dot" style="background:#3a2b08;border:1px solid #fb7185;border-radius:50%"></i>下沉 / 删除目标</span>
+        <span class="lg">虚线环 = 根</span>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">操作序列与当前动作 <code id="phaseTitle">初始化</code></span>
+          <span class="ph" id="phaseHint">+k 插入，-k 删除，?k / k 访问；绿色 ✓ 表示性质满足</span>
+        </div>
+        <div id="runView"></div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 小工具 ===== */
+function $(id) { return document.getElementById(id); }
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) { el.removeChild(el.childNodes[0]); }
+}
+
+/* ===== 输入解析 ===== */
+function parseOps(arg) {
+  var errors = [];
+  var tokens;
+  if (Array.isArray(arg)) {
+    tokens = arg.map(function (x) { return String(x).trim(); });
+  } else {
+    tokens = String(arg === undefined || arg === null ? '' : arg).toLowerCase()
+      .split(/[,，;；\s]+/).filter(function (x) { return x.length > 0; });
+  }
+  if (tokens.length === 0) { errors.push('至少需要 1 个操作'); }
+  if (tokens.length > 24) { errors.push('操作数量最多 24 个'); }
+  var ops = [];
+  for (var i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    var m = t.match(/^([+\-?]?)(\d+)$/);
+    if (!m) { errors.push('操作 "' + t + '" 格式错误（应为 +5 / -3 / ?5 或 5）'); continue; }
+    var key = parseInt(m[2], 10);
+    if (key < 1 || key > 99) { errors.push('key ' + key + ' 超出范围 1–99'); continue; }
+    var type = (m[1] === '+') ? 'insert' : ((m[1] === '-') ? 'delete' : 'access');
+    ops.push({ type: type, key: key });
+  }
+  if (ops.length === 0 && errors.length === 0) { errors.push('至少需要 1 个有效操作'); }
+  return { ops: ops, errors: errors };
+}
+
+/* ===== 树结构与性质 ===== */
+function makeNode(key, parent) {
+  return { key: key, left: null, right: null, parent: parent || null };
+}
+function copyTree(node) {
+  if (!node) { return null; }
+  return { key: node.key, left: copyTree(node.left), right: copyTree(node.right) };
+}
+function treeSize(node) {
+  if (!node) { return 0; }
+  return 1 + treeSize(node.left) + treeSize(node.right);
+}
+function treeHeight(node) {
+  if (!node) { return 0; }
+  return 1 + Math.max(treeHeight(node.left), treeHeight(node.right));
+}
+function treeToArray(node, out) {
+  if (!node) { return out; }
+  treeToArray(node.left, out);
+  out.push(node.key);
+  treeToArray(node.right, out);
+  return out;
+}
+function isBST(node, lo, hi) {
+  if (!node) { return true; }
+  if (node.key <= lo || node.key >= hi) { return false; }
+  return isBST(node.left, lo, node.key) && isBST(node.right, node.key, hi);
+}
+
+/* ===== 全局步骤构建 ===== */
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+
+function buildSteps(opsArg) {
+  var parsed = parseOps(opsArg);
+  if (parsed.errors.length > 0) {
+    CURRENT = null;
+    steps = [{
+      line: null, desc: '参数错误：' + parsed.errors.join('；'), tag: 'fail', phase: 'fail',
+      step: 0, tree: null, opIndex: -1, opType: null, opKey: null,
+      cmpKey: null, hotKey: null, newKey: null, upKey: null, downKey: null,
+      doubleType: null, doublePart: 0, rotation: null,
+      rotations: 0, comparisons: 0, final: true
+    }];
+    return steps;
+  }
+  var ops = parsed.ops;
+  var root = null;
+  var rotations = 0, comparisons = 0, insertions = 0, deletions = 0, accesses = 0;
+  var stepNo = 0;
+  steps = [];
+
+  function snap(o) {
+    return {
+      line: (o.line === undefined) ? null : o.line,
+      desc: o.desc || '',
+      tag: o.tag || 'info',
+      phase: o.phase || 'info',
+      step: o.step || 0,
+      tree: copyTree(root),
+      opIndex: (o.opIndex === undefined) ? -1 : o.opIndex,
+      opType: o.opType || null,
+      opKey: (o.opKey === undefined) ? null : o.opKey,
+      cmpKey: (o.cmpKey === undefined) ? null : o.cmpKey,
+      hotKey: (o.hotKey === undefined) ? null : o.hotKey,
+      newKey: (o.newKey === undefined) ? null : o.newKey,
+      upKey: (o.upKey === undefined) ? null : o.upKey,
+      downKey: (o.downKey === undefined) ? null : o.downKey,
+      doubleType: o.doubleType || null,
+      doublePart: o.doublePart || 0,
+      rotation: o.rotation ? { type: o.rotation.type, up: o.rotation.up, down: o.rotation.down } : null,
+      rotations: rotations,
+      comparisons: comparisons,
+      final: !!o.final
+    };
+  }
+  function addStep(o) {
+    stepNo++;
+    o.step = stepNo;
+    steps.push(snap(o));
+  }
+
+  /* ---------- 单旋 ---------- */
+  function rotateRight(y) {
+    var x = y.left;
+    var beta = x.right;
+    var p = y.parent;
+    y.left = beta;
+    if (beta) { beta.parent = y; }
+    x.right = y;
+    y.parent = x;
+    x.parent = p;
+    if (!p) { root = x; }
+    else if (p.left === y) { p.left = x; }
+    else { p.right = x; }
+    return x;
+  }
+  function rotateLeft(y) {
+    var x = y.right;
+    var beta = x.left;
+    var p = y.parent;
+    y.right = beta;
+    if (beta) { beta.parent = y; }
+    x.left = y;
+    y.parent = x;
+    x.parent = p;
+    if (!p) { root = x; }
+    else if (p.left === y) { p.left = x; }
+    else { p.right = x; }
+    return x;
+  }
+  function lift(node) {
+    var p = node.parent;
+    if (!p) { return; }
+    if (p.left === node) { rotateRight(p); }
+    else { rotateLeft(p); }
+  }
+
+  /* ---------- splay（每旋一步都记录快照） ---------- */
+  function modePrefix(mode, opKey) {
+    if (mode === 'access') { return '访问 ' + opKey + '：'; }
+    if (mode === 'insert') { return '插入 ' + opKey + '：'; }
+    if (mode === 'delete') { return '删除 ' + opKey + '：'; }
+    return '删除 ' + opKey + ' 合并左右子树：';
+  }
+  function modeLine(mode) {
+    if (mode === 'access') { return 'a4'; }
+    if (mode === 'insert') { return 'i7'; }
+    if (mode === 'delete') { return 'd3'; }
+    return 'd6';
+  }
+  function doRotateStep(node, dtype, part, x, oi, opType, opKey, mode) {
+    var p = node.parent;
+    if (!p) { return; }
+    var g = p.parent;
+    var isLeft = (p.left === node);
+    var rotWord = isLeft ? '右旋' : '左旋';
+    var liftedKey = node.key;
+    var parentKey = p.key;
+    var xKey = x.key;
+    var prefix = modePrefix(mode, opKey);
+    var desc;
+    if (dtype === 'zig') {
+      desc = prefix + '父节点 ' + parentKey + ' 已是根 → 单旋 zig：对 ' + parentKey + ' 做' + rotWord +
+        '，' + liftedKey + ' 抬高一层成为根。';
+    } else if (dtype === 'zig-zig') {
+      var sideWord = isLeft ? '左' : '右';
+      if (part === 1) {
+        desc = prefix + 'x=' + xKey + ' 与父 ' + liftedKey + ' 同为' + sideWord +
+          '孩子（同向）→ zig-zig 第 1 旋：对祖父 ' + parentKey + ' 做' + rotWord +
+          '，抬高父节点 ' + liftedKey + '。';
+      } else {
+        desc = prefix + 'zig-zig 第 2 旋：对 ' + parentKey + ' 做' + rotWord +
+          '，抬高 x=' + liftedKey + '（成为该局部子树根）。';
+      }
+    } else {
+      if (part === 1) {
+        var xSide = isLeft ? '左' : '右';
+        var pSide = (g && g.left === p) ? '左' : '右';
+        var gKey = g ? g.key : '?';
+        desc = prefix + 'x=' + liftedKey + ' 是父 ' + parentKey + ' 的' + xSide +
+          '孩子，而父是祖父 ' + gKey + ' 的' + pSide +
+          '孩子（异向）→ zig-zag 第 1 旋：对 ' + parentKey + ' 做' + rotWord +
+          '，抬高 x=' + liftedKey + '。';
+      } else {
+        desc = prefix + 'zig-zag 第 2 旋：再对新的父（原祖父）' + parentKey + ' 做' + rotWord +
+          '，x=' + liftedKey + ' 再抬高一层。';
+      }
+    }
+    lift(node);
+    rotations++;
+    var baseLines = ['r1', 'r2', 'r3', 'r4', 'r5'];
+    var sLines;
+    if (dtype === 'zig') { sLines = ['s3']; }
+    else if (dtype === 'zig-zig') { sLines = (part === 1) ? ['s4', 's5'] : ['s5']; }
+    else { sLines = (part === 1) ? ['s6', 's7'] : ['s7']; }
+    var lines = [modeLine(mode)].concat(sLines).concat(baseLines);
+    addStep({
+      line: lines, tag: 'rotate', phase: 'splay',
+      desc: desc,
+      opIndex: oi, opType: opType, opKey: opKey,
+      cmpKey: null, hotKey: xKey, newKey: null,
+      upKey: liftedKey, downKey: parentKey,
+      rotation: { type: isLeft ? 'right' : 'left', up: liftedKey, down: parentKey },
+      doubleType: dtype, doublePart: part, final: false
+    });
+  }
+  function splay(x, oi, opType, opKey, mode) {
+    while (x.parent) {
+      var p = x.parent;
+      var g = p.parent;
+      if (!g) {
+        doRotateStep(x, 'zig', 1, x, oi, opType, opKey, mode);
+      } else {
+        var sameDir = ((p.left === x) === (g.left === p));
+        if (sameDir) {
+          doRotateStep(p, 'zig-zig', 1, x, oi, opType, opKey, mode);
+          doRotateStep(x, 'zig-zig', 2, x, oi, opType, opKey, mode);
+        } else {
+          doRotateStep(x, 'zig-zag', 1, x, oi, opType, opKey, mode);
+          doRotateStep(x, 'zig-zag', 2, x, oi, opType, opKey, mode);
+        }
+      }
+    }
+  }
+
+  steps.push(snap({
+    line: null, step: 0, opIndex: -1, final: false,
+    tag: 'init', phase: 'init',
+    desc: '初始：空 Splay 树（root = null）。按左侧操作序列逐个执行插入（+k）、删除（-k）与访问（?k 或裸数字 k）；每次操作后把相关节点 splay 到根。'
+  }));
+
+  for (var oi = 0; oi < ops.length; oi++) {
+    var op = ops[oi];
+    var key = op.key;
+
+    if (op.type === 'access') {
+      accesses++;
+      var ap = '访问 key=' + key + '：';
+      var u = root, last = null, foundA = null;
+      while (u) {
+        comparisons++;
+        if (key === u.key) {
+          addStep({
+            line: ['a2', 'a4'], tag: 'search', phase: 'search',
+            desc: ap + '与当前节点 ' + u.key + ' 比较，命中（key = ' + key + '）；准备把该节点 splay 到根（比较次数 ' + comparisons + '）。',
+            opIndex: oi, opType: 'access', opKey: key, cmpKey: u.key, final: false
+          });
+          foundA = u;
+          break;
+        }
+        addStep({
+          line: ['a1', 'a2', 'a3'], tag: 'search', phase: 'search',
+          desc: ap + '与当前节点 ' + u.key + ' 比较，' + key + (key < u.key ? ' < ' : ' > ') + u.key +
+            '，向' + (key < u.key ? '左' : '右') + '子树继续查找（比较次数 ' + comparisons + '）。',
+          opIndex: oi, opType: 'access', opKey: key, cmpKey: u.key, final: false
+        });
+        last = u;
+        u = (key < u.key) ? u.left : u.right;
+      }
+      var targetA = foundA || last;
+      if (!targetA) {
+        addStep({
+          line: ['a2'], tag: 'noop', phase: 'noop',
+          desc: ap + '树为空，无可展开节点，树保持不变。',
+          opIndex: oi, opType: 'access', opKey: key, final: false
+        });
+      } else {
+        var rotA = rotations;
+        splay(targetA, oi, 'access', key, 'access');
+        addStep({
+          line: ['a5'], tag: 'done', phase: 'doneOp',
+          desc: ap + (foundA ? '命中节点 ' + key + '，已 splay 为根' : '未命中，已把最后访问节点 ' + targetA.key + ' splay 为根') +
+            '；本次 splay 旋转 ' + (rotations - rotA) + ' 次，当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+          opIndex: oi, opType: 'access', opKey: key, hotKey: targetA.key, final: false
+        });
+      }
+      continue;
+    }
+
+    if (op.type === 'insert') {
+      var ip = '插入 key=' + key + '：';
+      if (!root) {
+        root = makeNode(key, null);
+        insertions++;
+        addStep({
+          line: ['i1', 'i6'], tag: 'insert', phase: 'insert',
+          desc: ip + '树为空，新建节点作为根（无需旋转）。',
+          opIndex: oi, opType: 'insert', opKey: key, hotKey: key, newKey: key, final: false
+        });
+        addStep({
+          line: ['i7'], tag: 'done', phase: 'doneOp',
+          desc: ip + '插入完成：节点 ' + key + ' 已是根；当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+          opIndex: oi, opType: 'insert', opKey: key, hotKey: key, final: false
+        });
+        continue;
+      }
+      var iu = root, parentI = null, dupI = null;
+      while (iu) {
+        comparisons++;
+        if (key === iu.key) {
+          addStep({
+            line: ['i3', 'i4'], tag: 'search', phase: 'search',
+            desc: ip + '与当前节点 ' + iu.key + ' 比较，命中已有节点；按约定不新建节点，将其 splay 到根（比较次数 ' + comparisons + '）。',
+            opIndex: oi, opType: 'insert', opKey: key, cmpKey: iu.key, final: false
+          });
+          dupI = iu;
+          break;
+        }
+        addStep({
+          line: ['i3', 'i5'], tag: 'search', phase: 'search',
+          desc: ip + '与当前节点 ' + iu.key + ' 比较，' + key + (key < iu.key ? ' < ' : ' > ') + iu.key +
+            '，向' + (key < iu.key ? '左' : '右') + '子树继续查找（比较次数 ' + comparisons + '）。',
+          opIndex: oi, opType: 'insert', opKey: key, cmpKey: iu.key, final: false
+        });
+        parentI = iu;
+        iu = (key < iu.key) ? iu.left : iu.right;
+      }
+      if (dupI) {
+        var rotD = rotations;
+        splay(dupI, oi, 'insert', key, 'insert');
+        addStep({
+          line: ['i7'], tag: 'done', phase: 'doneOp',
+          desc: ip + 'key 已存在，未新建节点；已将已有节点 splay 为根，本次旋转 ' + (rotations - rotD) +
+            ' 次，当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+          opIndex: oi, opType: 'insert', opKey: key, hotKey: key, final: false
+        });
+      } else {
+        var newNode = makeNode(key, parentI);
+        if (key < parentI.key) { parentI.left = newNode; }
+        else { parentI.right = newNode; }
+        insertions++;
+        addStep({
+          line: ['i6'], tag: 'insert', phase: 'insert',
+          desc: ip + '在节点 ' + parentI.key + ' 的' + (key < parentI.key ? '左' : '右') + '子位置新建节点；随后开始 splay 展开。',
+          opIndex: oi, opType: 'insert', opKey: key, hotKey: key, newKey: key, final: false
+        });
+        var rotI = rotations;
+        splay(newNode, oi, 'insert', key, 'insert');
+        addStep({
+          line: ['i7'], tag: 'done', phase: 'doneOp',
+          desc: ip + '插入完成：新节点 ' + key + ' 已 splay 为根；本次旋转 ' + (rotations - rotI) +
+            ' 次，当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+          opIndex: oi, opType: 'insert', opKey: key, hotKey: key, final: false
+        });
+      }
+      continue;
+    }
+
+    /* delete */
+    var dp = '删除 key=' + key + '：';
+    var du = root, foundD = null;
+    while (du) {
+      comparisons++;
+      if (key === du.key) {
+        addStep({
+          line: ['d1', 'd3'], tag: 'search', phase: 'search',
+          desc: dp + '与当前节点 ' + du.key + ' 比较，命中目标节点；准备把目标 splay 到根（比较次数 ' + comparisons + '）。',
+          opIndex: oi, opType: 'delete', opKey: key, cmpKey: du.key, final: false
+        });
+        foundD = du;
+        break;
+      }
+      addStep({
+        line: ['d1'], tag: 'search', phase: 'search',
+        desc: dp + '与当前节点 ' + du.key + ' 比较，' + key + (key < du.key ? ' < ' : ' > ') + du.key +
+          '，向' + (key < du.key ? '左' : '右') + '子树继续查找（比较次数 ' + comparisons + '）。',
+        opIndex: oi, opType: 'delete', opKey: key, cmpKey: du.key, final: false
+      });
+      du = (key < du.key) ? du.left : du.right;
+    }
+    if (!foundD) {
+      addStep({
+        line: ['d1', 'd2'], tag: 'noop', phase: 'noop',
+        desc: dp + '查找未命中，树中不存在该 key，树保持不变。',
+        opIndex: oi, opType: 'delete', opKey: key, final: false
+      });
+      continue;
+    }
+    var rotDel = rotations;
+    splay(foundD, oi, 'delete', key, 'delete');
+    var L = foundD.left, R = foundD.right;
+    addStep({
+      line: ['d4'], tag: 'delete', phase: 'delete-join',
+      desc: dp + '目标节点 ' + key + ' 已 splay 到根（旋转 ' + (rotations - rotDel) + ' 次）；断开根，准备合并左子树 L' +
+        (L ? '（根 ' + L.key + '）' : '（空）') + ' 与右子树 R' + (R ? '（根 ' + R.key + '）' : '（空）') + '。',
+      opIndex: oi, opType: 'delete', opKey: key, hotKey: key, final: false
+    });
+    foundD.left = null;
+    foundD.right = null;
+    if (L) { L.parent = null; }
+    if (R) { R.parent = null; }
+    if (L) {
+      root = L;
+      var m = L;
+      while (m.right) { m = m.right; }
+      var rotJoin = rotations;
+      splay(m, oi, 'delete', key, 'join');
+      m.right = R;
+      if (R) { R.parent = m; }
+      root = m;
+      deletions++;
+      addStep({
+        line: ['d7', 'd9'], tag: 'done', phase: 'doneOp',
+        desc: dp + '合并完成：左子树最大值 ' + m.key + ' 已 splay 为合并后根（合并阶段旋转 ' + (rotations - rotJoin) +
+          ' 次），右子树 R' + (R ? '（根 ' + R.key + '）' : '（空）') + ' 接为其右孩子；目标 ' + key +
+          ' 已移除；当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+        opIndex: oi, opType: 'delete', opKey: key, hotKey: m.key, final: false
+      });
+    } else {
+      root = R;
+      if (R) { R.parent = null; }
+      deletions++;
+      addStep({
+        line: ['d8', 'd9'], tag: 'done', phase: 'doneOp',
+        desc: dp + '左子树为空，右子树 R' + (R ? '（根 ' + R.key + '）' : '（空）') + ' 直接成为新根；目标 ' + key +
+          ' 已移除；当前节点数 ' + treeSize(root) + '，树高 ' + treeHeight(root) + '。',
+        opIndex: oi, opType: 'delete', opKey: key, hotKey: R ? R.key : null, final: false
+      });
+    }
+  }
+
+  if (steps.length > 0) { steps[steps.length - 1].final = true; }
+
+  CURRENT = {
+    ops: ops.slice(),
+    tree: copyTree(root),
+    stats: {
+      ops: ops.length,
+      nodes: treeSize(root),
+      height: treeHeight(root),
+      rotations: rotations,
+      comparisons: comparisons,
+      insertions: insertions,
+      deletions: deletions,
+      accesses: accesses,
+      bst: isBST(root, -Infinity, Infinity)
+    }
+  };
+  return steps;
+}
+
+/* ===== 渲染：伪代码 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 树布局 ===== */
+function layoutTree(tree) {
+  if (!tree) {
+    return { pos: {}, width: 520, height: 190 };
+  }
+  var pos = {}, leaf = 0, maxDepth = 0;
+  var padX = 44, padY = 36, stepX = 68, rowH = 76;
+  function dfs(node, depth) {
+    if (!node) { return null; }
+    var lx = dfs(node.left, depth + 1);
+    var rx = dfs(node.right, depth + 1);
+    var x;
+    if (lx === null && rx === null) {
+      x = padX + leaf * stepX;
+      leaf++;
+    } else if (lx === null) {
+      x = rx;
+    } else if (rx === null) {
+      x = lx;
+    } else {
+      x = (lx + rx) / 2;
+    }
+    pos[node.key] = { x: x, y: padY + depth * rowH };
+    if (depth > maxDepth) { maxDepth = depth; }
+    return x;
+  }
+  dfs(tree, 0);
+  var minX = Infinity, maxX = -Infinity, k;
+  for (k in pos) {
+    if (Object.prototype.hasOwnProperty.call(pos, k)) {
+      minX = Math.min(minX, pos[k].x);
+      maxX = Math.max(maxX, pos[k].x);
+    }
+  }
+  var width = Math.max(540, padX * 2 + Math.max(0, leaf - 1) * stepX);
+  var span = maxX - minX;
+  if (span + padX * 2 > width) { width = span + padX * 2; }
+  var shift = (width - span) / 2 - minX;
+  for (k in pos) {
+    if (Object.prototype.hasOwnProperty.call(pos, k)) { pos[k].x += shift; }
+  }
+  var height = Math.max(210, padY * 2 + maxDepth * rowH + 20);
+  return { pos: pos, width: width, height: height };
+}
+function trimLine(x1, y1, x2, y2, r) {
+  var dx = x2 - x1, dy = y2 - y1;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1) { return null; }
+  var ux = dx / len, uy = dy / len;
+  return { x1: x1 + ux * r, y1: y1 + uy * r, x2: x2 - ux * r, y2: y2 - uy * r };
+}
+function renderGraph(st) {
+  var view = $('graphView');
+  if (!view) { return; }
+  if (!CURRENT) {
+    view.innerHTML = '<div class="placeholder">无 Splay 数据</div>';
+    return;
+  }
+  var tree = st.tree;
+  if (!tree) {
+    view.innerHTML = '<div class="placeholder" style="padding:60px 10px">当前为空树（root = null）</div>';
+    return;
+  }
+  var layout = layoutTree(tree);
+  var pos = layout.pos, W = layout.width, H = layout.height;
+  var html = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Splay 树形">';
+  function drawEdges(node) {
+    if (!node) { return; }
+    if (node.left) {
+      var a = pos[node.key], b = pos[node.left.key];
+      var seg = trimLine(a.x, a.y, b.x, b.y, 22);
+      if (seg) {
+        html += '<line class="tree-edge" x1="' + seg.x1.toFixed(1) + '" y1="' + seg.y1.toFixed(1) +
+          '" x2="' + seg.x2.toFixed(1) + '" y2="' + seg.y2.toFixed(1) + '"></line>';
+      }
+      drawEdges(node.left);
+    }
+    if (node.right) {
+      var a2 = pos[node.key], b2 = pos[node.right.key];
+      var seg2 = trimLine(a2.x, a2.y, b2.x, b2.y, 22);
+      if (seg2) {
+        html += '<line class="tree-edge" x1="' + seg2.x1.toFixed(1) + '" y1="' + seg2.y1.toFixed(1) +
+          '" x2="' + seg2.x2.toFixed(1) + '" y2="' + seg2.y2.toFixed(1) + '"></line>';
+      }
+      drawEdges(node.right);
+    }
+  }
+  drawEdges(tree);
+  function drawNodes(node, isRoot) {
+    if (!node) { return; }
+    var p = pos[node.key];
+    var cls = 'tnode';
+    if (node.key === st.hotKey) { cls += ' hot'; }
+    if (node.key === st.cmpKey) { cls += ' cmp'; }
+    if (node.key === st.newKey) { cls += ' new'; }
+    if (node.key === st.upKey) { cls += ' up'; }
+    if (node.key === st.downKey) { cls += ' down'; }
+    var tip = 'key=' + node.key +
+      (node.left ? ' · left=' + node.left.key : '') +
+      (node.right ? ' · right=' + node.right.key : '') + (isRoot ? ' · 根' : '');
+    html += '<g class="' + cls + '" transform="translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')">';
+    html += '<title>' + escHtml(tip) + '</title>';
+    if (isRoot) { html += '<circle class="ring" r="26"></circle>'; }
+    html += '<circle class="body" r="22"></circle>';
+    html += '<text class="keylab" y="1">' + escHtml(node.key) + '</text>';
+    html += '</g>';
+    drawNodes(node.left, false);
+    drawNodes(node.right, false);
+  }
+  drawNodes(tree, true);
+  html += '</svg>';
+  view.innerHTML = html;
+}
+
+/* ===== 渲染：操作序列 / 状态 ===== */
+function chip(text, cls) {
+  return '<span class="schip' + (cls ? ' ' + cls : '') + '">' + escHtml(text) + '</span>';
+}
+function renderRun(st) {
+  var view = $('runView');
+  if (!view) { return; }
+  if (!CURRENT) {
+    view.innerHTML = '<div class="prow"><span class="plab">状态</span><div class="clist"><span class="placeholder">无操作数据</span></div></div>';
+    return;
+  }
+  var phaseNames = {
+    init: '初始化', search: 'BST 查找', insert: '新建节点', splay: '双旋展开 splay',
+    'delete-join': '删除合并', doneOp: '操作完成', noop: '无变化', fail: '参数错误'
+  };
+  if ($('phaseTitle')) { $('phaseTitle').textContent = phaseNames[st.phase] || st.phase; }
+  var html = '';
+  html += '<div class="prow"><span class="plab">操作序列<small>+ 插入 / − 删除 / ? 访问</small></span><div class="clist">';
+  for (var oi = 0; oi < CURRENT.ops.length; oi++) {
+    var op = CURRENT.ops[oi];
+    var sym = (op.type === 'delete') ? '−' : ((op.type === 'insert') ? '+' : '?');
+    var lbl = sym + op.key;
+    var cls = '';
+    if (oi < st.opIndex) { cls = 'done'; }
+    else if (oi === st.opIndex) {
+      if (st.phase === 'doneOp' || st.phase === 'noop') { cls = 'done'; }
+      else { cls = 'cur'; }
+    }
+    html += chip(lbl, cls);
+  }
+  html += '</div></div>';
+  html += '<div class="prow"><span class="plab">当前动作</span><div class="clist">';
+  if (st.opKey !== null && st.opKey !== undefined) {
+    var verb = (st.opType === 'delete') ? '删除 key=' : ((st.opType === 'insert') ? '插入 key=' : '访问 key=');
+    html += chip(verb + st.opKey, 'cur');
+  }
+  if (st.cmpKey !== null && st.cmpKey !== undefined) { html += chip('比较节点 ' + st.cmpKey, ''); }
+  if (st.newKey !== null && st.newKey !== undefined) { html += chip('新建 key=' + st.newKey, 'ok'); }
+  if (st.doubleType) {
+    html += chip('双旋：' + st.doubleType + (st.doublePart ? '（' + st.doublePart + '/2）' : ''), 'warn');
+  } else if (st.rotation) {
+    html += chip((st.rotation.type === 'right' ? '右旋' : '左旋') + '：' +
+      st.rotation.up + ' 上移 / ' + st.rotation.down + ' 下沉', 'warn');
+  }
+  if (st.opKey === null && !st.rotation && !st.doubleType) { html += '<span class="placeholder">—</span>'; }
+  html += '</div></div>';
+  var bstOK = isBST(st.tree, -Infinity, Infinity);
+  var arr = treeToArray(st.tree, []);
+  var rootKey = st.tree ? st.tree.key : null;
+  html += '<div class="prow"><span class="plab">性质自检</span><div class="clist">' +
+    chip('BST 中序有序 ' + (bstOK ? '✓' : '✗'), bstOK ? 'ok' : 'bad') +
+    chip('节点数 ' + treeSize(st.tree), '') +
+    chip('树高 ' + treeHeight(st.tree), '') +
+    chip('旋转 ' + st.rotations + ' · 比较 ' + st.comparisons, '') +
+    chip('根 ' + (rootKey === null ? '—' : rootKey), '') +
+    '</div></div>';
+  html += '<div class="prow"><span class="plab">中序序列<small>即有序 key</small></span><div class="clist">' +
+    (arr.length ? arr.map(function (k) {
+      var c = (k === st.hotKey) ? 'cur' : '';
+      return chip(k + (k === rootKey ? ' (根)' : ''), c);
+    }).join('') : '<span class="placeholder">空树</span>') + '</div></div>';
+  view.innerHTML = html;
+}
+
+/* ===== 指标 ===== */
+function addChip(parent, cls, label, val) {
+  if (!parent) { return; }
+  var el = document.createElement('span');
+  el.className = 'chip' + (cls ? ' ' + cls : '');
+  el.innerHTML = '<b>' + escHtml(label) + '</b> ' + escHtml(val);
+  parent.appendChild(el);
+}
+function renderStatus(st) {
+  var d = $('desc');
+  if (d) {
+    d.textContent = st.desc;
+    d.className = 'desc t-' + st.tag;
+  }
+  var chips = $('chips');
+  if (chips) { clearChildren(chips); }
+  if (!CURRENT) { return; }
+  var bstOK = isBST(st.tree, -Infinity, Infinity);
+  addChip(chips, '', '操作', String(CURRENT.ops.length));
+  addChip(chips, 'cv', '进度', st.opIndex >= 0 ? (st.opIndex + 1) + ' / ' + CURRENT.ops.length : '0 / ' + CURRENT.ops.length);
+  addChip(chips, '', '节点数', String(treeSize(st.tree)));
+  addChip(chips, '', '树高', String(treeHeight(st.tree)));
+  addChip(chips, 'cx', '旋转', String(st.rotations));
+  addChip(chips, '', '比较', String(st.comparisons));
+  addChip(chips, bstOK ? 'cg' : 'cx', '性质', bstOK ? 'BST ✓' : 'BST ✗');
+  addChip(chips, '', '根', st.tree ? String(st.tree.key) : '—');
+  addChip(chips, '', '步骤', String(st.step));
+}
+
+/* ===== 总渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) {
+    if ($('desc')) { $('desc').textContent = '准备开始…'; }
+    return;
+  }
+  renderGraph(st);
+  renderRun(st);
+  renderStatus(st);
+  renderCode(st.line);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例 / 配置 ===== */
+var SAMPLES = {
+  default: '+5,+2,+8,+1,+4,+7,+9,?4',
+  sorted: '+1,+2,+3,+4,+5',
+  reverse: '+5,+4,+3,+2,+1',
+  zigzig: '+1,+2,+3,+4,?1',
+  zigzag: '+5,+3,+4',
+  'delete': '+5,+2,+8,+1,+4,-2'
+};
+function normalizeOpsText(txt) {
+  var p = parseOps(txt);
+  return p.ops.map(function (o) {
+    return (o.type === 'delete' ? '-' : (o.type === 'insert' ? '+' : '?')) + o.key;
+  }).join(',');
+}
+function syncSampleSel() {
+  if (!$('sampleSel')) { return; }
+  var curNorm = normalizeOpsText($('opInput') ? $('opInput').value : '');
+  var key, found = 'custom';
+  for (key in SAMPLES) {
+    if (Object.prototype.hasOwnProperty.call(SAMPLES, key) && normalizeOpsText(SAMPLES[key]) === curNorm) { found = key; break; }
+  }
+  $('sampleSel').value = found;
+}
+function randomOps() {
+  var pool = [], i, j, tmp;
+  for (i = 1; i <= 20; i++) { pool.push(i); }
+  for (i = pool.length - 1; i > 0; i--) {
+    j = Math.floor(Math.random() * (i + 1));
+    tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  var nIns = 5 + Math.floor(Math.random() * 3);
+  var keys = pool.slice(0, nIns);
+  var toks = keys.map(function (k) { return '+' + k; });
+  if (Math.random() < 0.55) {
+    var acc = keys[Math.floor(Math.random() * keys.length)];
+    toks.push('?' + acc);
+  }
+  if (Math.random() < 0.45) {
+    var del = keys[Math.floor(Math.random() * keys.length)];
+    toks.push('-' + del);
+  }
+  $('opInput').value = toks.join(',');
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+function reload() {
+  pause();
+  var txt = $('opInput') ? $('opInput').value : '';
+  buildSteps(txt);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('sampleSel').addEventListener('change', function () {
+    var val = $('sampleSel').value;
+    if (val === 'custom') { syncSampleSel(); return; }
+    if (SAMPLES[val]) {
+      $('opInput').value = SAMPLES[val];
+      reload();
+    }
+  });
+  $('btnApply').addEventListener('click', function () {
+    syncSampleSel();
+    reload();
+  });
+  $('btnRand').addEventListener('click', function () {
+    randomOps();
+    reload();
+  });
+  $('opInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { syncSampleSel(); reload(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var SPLAY_API = {
+  buildSteps: function (opsArg) { return buildSteps(opsArg); },
+  getSteps: function () { return steps; },
+  getCurrent: function () { return CURRENT; },
+  getCur: function () { return cur; },
+  goTo: function (idx) {
+    cur = Math.max(0, Math.min(steps.length - 1, idx));
+    render();
+    return cur;
+  },
+  parseOps: parseOps,
+  inorderKeys: function (tree) { return treeToArray(tree === undefined ? (CURRENT ? CURRENT.tree : null) : tree, []); },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.SPLAY_API = SPLAY_API; }
+</script>
+</body>
+</html>

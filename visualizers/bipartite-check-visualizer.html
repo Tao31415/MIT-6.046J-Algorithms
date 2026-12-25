@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二分图判定与最大匹配 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#9fd6f5}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:180px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.au .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .ln.active.au-on{background:rgba(167,139,250,.16);border-left-color:#a78bfa;color:#f2ecff}
+  .ln.active.au-on .no{color:#a78bfa}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fd6f5}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #6a2f38;border-left:4px solid var(--rightc);
+    background:linear-gradient(90deg,#2a1119,#1a0d14);
+    color:#ffd9df;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner.good{border-color:#1d5f57;border-left-color:var(--leftc);background:linear-gradient(90deg,#0e2b28,#0a1c19);color:#c9f5e8}
+  .banner b{color:#fff0f3}
+  .banner.good b{color:#e8fff7}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(251,113,133,.55)}to{box-shadow:0 0 0 14px rgba(251,113,133,0)}}
+
+  .graph{
+    position:relative;width:100%;height:384px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .nodes{z-index:2}
+  .edge{
+    position:absolute;height:2px;background:#24354f;color:#24354f;
+    border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .edge.e-plain{background:#24354f;color:#24354f}
+  .edge.e-try{background:var(--pivot);color:var(--pivot);height:4px;box-shadow:0 0 12px rgba(251,191,36,.75)}
+  .edge.e-alt{background:var(--accent);color:var(--accent);height:3px;box-shadow:0 0 8px rgba(56,189,248,.5)}
+  .edge.e-altm{background:repeating-linear-gradient(90deg,#a78bfa 0 6px,transparent 6px 11px);color:#a78bfa;height:3px}
+  .edge.e-match{background:#e0a52a;color:#e0a52a;height:3px;box-shadow:0 0 7px rgba(251,191,36,.45)}
+  .edge.e-freed{background:var(--rightc);color:var(--rightc);height:3px;box-shadow:0 0 9px rgba(251,113,133,.7)}
+  .edge.e-flipnew{background:#ffd76a;color:#ffd76a;height:5px;box-shadow:0 0 14px rgba(255,215,106,.9)}
+  .edge.e-conflict{background:#ff4d6d;color:#ff4d6d;height:5px;box-shadow:0 0 14px rgba(255,77,109,.85)}
+  .edge.e-odd{background:#a78bfa;color:#a78bfa;height:4px;box-shadow:0 0 10px rgba(167,139,250,.7)}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s,outline-color .2s;
+  }
+  .node.n-l{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710;border-color:#ff9dab}
+  .node.n-r{background:linear-gradient(180deg,#7dd3fc,#3b82f6);color:#06224a;border-color:#7dd3fc}
+  .node.n-none{background:#16233a;color:#7e94b4}
+  .node.n-odd{outline:3px solid #a78bfa;outline-offset:2px}
+  .node.n-match{border-color:var(--pivot);border-width:3px}
+  .node.n-queued{border-color:var(--accent);border-width:3px}
+  .node.n-cur{border-color:#ffe08f;border-width:4px;box-shadow:0 0 0 4px rgba(251,191,36,.32)}
+  .ntag{
+    position:absolute;transform:translate(-50%,0);z-index:5;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    white-space:nowrap;background:rgba(8,13,23,.82);padding:1px 4px;border-radius:5px;color:#8ea6c5;
+  }
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .dot.round{border-radius:50%}
+  .dot.dash{background:repeating-linear-gradient(90deg,#a78bfa 0 4px,transparent 4px 7px)}
+  .legend-note{margin:0 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-deq,.desc.t-call{border-left-color:var(--accent)}
+  .desc.t-color{border-left-color:var(--leftc)}
+  .desc.t-ok,.desc.t-fail{border-left-color:#8aa3c2}
+  .desc.t-try{border-left-color:var(--pivot)}
+  .desc.t-recurse{border-left-color:#a78bfa}
+  .desc.t-flip{border-left-color:var(--pivot)}
+  .desc.t-succ,.desc.t-done{border-left-color:#34d399}
+  .desc.t-conflict,.desc.t-error{border-left-color:var(--rightc);background:#180c13}
+  .desc b{color:#f0f9ff}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cok{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cbad{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cwarn{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  /* ---------- 双面板 ---------- */
+  .panes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .pane{border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 11px;min-width:0}
+  .pane.hide{display:none}
+  .pane.full{grid-column:1 / -1}
+  .pane.pcheck{border-top:2px solid var(--accent)}
+  .pane.pmatch{border-top:2px solid #a78bfa}
+  .pane.pparts{border-top:2px solid var(--leftc)}
+  .pane.plist{border-top:2px solid var(--pivot)}
+  .pane-title{font-size:12.5px;font-weight:700;color:#b9ccea;margin-bottom:8px}
+  .pane-title .pk{float:right;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:400;color:var(--dim)}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0e1727;padding:8px 10px;margin-bottom:8px}
+  .sbox:last-child{margin-bottom:0}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .sbox .st .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .qbar,.vbar,.mbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:24px}
+  .qchip,.vchip,.mchip{
+    display:inline-block;font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:3px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .qchip.head{border-color:var(--accent);color:#b7ecff;background:#0b2231;box-shadow:0 0 0 2px rgba(56,189,248,.18)}
+  .vchip.vl{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .vchip.vr{background:#0b2231;border-color:#1e6a86;color:#b7ecff}
+  .vchip.vo{background:#171433;border-color:#4c3f7a;color:#ddd0ff}
+  .vchip.cj{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .mchip{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .mchip.new{background:#3a2a06;border-color:var(--pivot);color:#ffe08f;font-weight:700}
+  .ph{font-size:11.5px;color:#5f7799}
+  .fresh{animation:pop .34s cubic-bezier(.3,1.4,.5,1)}
+  @keyframes pop{from{transform:scale(.55);opacity:.15}to{transform:scale(1);opacity:1}}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .arrow{color:#43587a}
+
+  /* ---------- 对照表 ---------- */
+  .cmpwrap{margin-top:12px;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px}
+  .cmp-head{font-size:12.5px;line-height:1.7;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .verdict{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 9px}
+  .vt{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 9px;border-radius:8px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .vt b{font-weight:700;color:#eaf3ff}
+  .vt.ok{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .vt.bad{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .vt.warn{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+  .mini td.cl{color:#ff9dab}
+  .mini td.cr{color:#7dd3fc}
+  .mini tr.sum td{border-top:1px solid #24354f;font-weight:700;color:#b9ccea;background:#0e1727}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panes{grid-template-columns:1fr}
+    .graph{height:320px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>二分图判定 · <em>二染色与最大匹配</em></h1>
+    <p class="sub">《算法导论》第 26 章 §26.3 · <b>BFS 二染色判定</b> + <b>增广路（Kuhn / 匈牙利算法）求最大匹配</b> · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/58_最大流与最小割.md"><code>notes/58_最大流与最小割.md</code></a>（CLRS 第 3 版 §26.3 · 二分图判定与最大匹配）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">模式</span>
+    <select id="modeSel">
+      <option value="check" selected>模式 A · 二分图判定</option>
+      <option value="match">模式 B · 最大匹配</option>
+    </select>
+    <span class="lbl">图规模</span>
+    <select id="sizeSel">
+      <option value="6">6 顶点</option>
+      <option value="8" selected>8 顶点</option>
+      <option value="10">10 顶点</option>
+      <option value="12">12 顶点</option>
+      <option value="16">16 顶点</option>
+    </select>
+    <span class="lbl">图类型</span>
+    <select id="kindSel">
+      <option value="bip" selected>是二分图（保证）</option>
+      <option value="odd">含奇环</option>
+      <option value="even">含偶环</option>
+      <option value="multi">多个连通分量</option>
+      <option value="dense">稠密随机</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="cb">
+        <div class="fn">COLOR-BIPARTITE(G) <span>← BFS 二染色</span></div>
+        <div class="ln" data-line="cb1"><span class="no">1</span><span>for each u in V</span></div>
+        <div class="ln" data-line="cb2"><span class="no">2</span><span>    if color[u] ≠ NONE</span></div>
+        <div class="ln" data-line="cb3"><span class="no">3</span><span>        continue</span></div>
+        <div class="ln" data-line="cb4"><span class="no">4</span><span>    color[u] ← RED</span></div>
+        <div class="ln" data-line="cb5"><span class="no">5</span><span>    Q.enqueue(u)</span></div>
+        <div class="ln" data-line="cb6"><span class="no">6</span><span>while Q ≠ ∅</span></div>
+        <div class="ln" data-line="cb7"><span class="no">7</span><span>    u ← Q.dequeue()</span></div>
+        <div class="ln" data-line="cb8"><span class="no">8</span><span>    for each v in Adj[u]</span></div>
+        <div class="ln" data-line="cb9"><span class="no">9</span><span>        if color[v] == NONE</span></div>
+        <div class="ln" data-line="cb10"><span class="no">10</span><span>            color[v] ← opposite(color[u])</span></div>
+        <div class="ln" data-line="cb11"><span class="no">11</span><span>            Q.enqueue(v)</span></div>
+        <div class="ln" data-line="cb12"><span class="no">12</span><span>        else if color[v] == color[u]</span></div>
+        <div class="ln" data-line="cb13"><span class="no">13</span><span>            return "不是二分图"   ← 冲突</span></div>
+        <div class="ln" data-line="cb14"><span class="no">14</span><span>return "是二分图"</span></div>
+      </div>
+
+      <div class="blk" data-blk="mm">
+        <div class="fn">MAXIMUM-BIPARTITE-MATCHING(G, U, V) <span>← Kuhn</span></div>
+        <div class="ln" data-line="mm1"><span class="no">1</span><span>for each u in U</span></div>
+        <div class="ln" data-line="mm2"><span class="no">2</span><span>    match[u] ← NIL</span></div>
+        <div class="ln" data-line="mm3"><span class="no">3</span><span>for each u in U</span></div>
+        <div class="ln" data-line="mm4"><span class="no">4</span><span>    if AUGMENT(u)</span></div>
+        <div class="ln" data-line="mm5"><span class="no">5</span><span>        size ← size + 1</span></div>
+      </div>
+
+      <div class="blk au" data-blk="au">
+        <div class="fn">AUGMENT(u) <span>← 增广路（翻转匹配）</span></div>
+        <div class="ln au" data-line="au4"><span class="no">4</span><span>for each v in Adj[u]</span></div>
+        <div class="ln au" data-line="au5"><span class="no">5</span><span>    if match[v] == NIL or AUGMENT(match[v])</span></div>
+        <div class="ln au" data-line="au6"><span class="no">6</span><span>        match[u] ← v; match[v] ← u</span></div>
+        <div class="ln au" data-line="au7"><span class="no">7</span><span>    return true</span></div>
+        <div class="ln au" data-line="au8"><span class="no">8</span><span>return false</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>二分图 ⟺ 无奇环</b>。冲突边（两端同色）必然落在某个奇环上，本页会把这条奇环<b>找出来并高亮</b>。<br>
+        每个连通分量要<b>单独染色</b>；不同分量之间红 / 蓝可以整体互换（染色不唯一，但两部划分唯一到「互换」为止）。<br>
+        <b>增广路</b>：从未匹配的左部顶点出发，沿「未匹配边 → 匹配边」交替前进，最终到达未匹配的右部顶点；翻转路径上的匹配状态，匹配数 +1。<br>
+        实现上第 13 行遇到第一个冲突即可 return；本页<b>继续扫描</b>以便一次列出全部冲突边。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph" id="graph">
+        <div class="edges" id="edges"></div>
+        <div class="nodes" id="nodes"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot round" style="background:#e85c6d"></i>L 部（红）顶点</span>
+        <span class="lg"><i class="dot round" style="background:#3b82f6"></i>R 部（蓝）顶点</span>
+        <span class="lg"><i class="dot round" style="background:#16233a;border:1px solid #2b3d5c"></i>未染色顶点</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>正在考察的边</span>
+        <span class="lg"><i class="dot" style="background:#ff4d6d"></i>冲突边（两端同色）</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>奇环上的边</span>
+        <span class="lg"><i class="dot" style="background:#e0a52a"></i>匹配边</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>交替路径 · 未匹配边</span>
+        <span class="lg"><i class="dot dash"></i>交替路径 · 匹配边</span>
+      </div>
+      <div class="legend-note">顶点<b>填充色</b>表示二染色结果（红 = L 部、蓝 = R 部、灰 = 尚未染色），<b>描边 / 外圈</b>表示状态（金 = 当前顶点，蓝 = 在队列中，紫 = 落在奇环上，金环 = 已匹配）；边：<b>黄</b> = 正在考察，<b>亮红</b> = 冲突边，<b>紫</b> = 奇环上的边，<b>金</b> = 匹配边，<b>蓝实线</b> = 交替路径上的未匹配边，<b>紫虚线</b> = 交替路径上的匹配边。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panes">
+        <div class="pane pcheck" id="paneCheck">
+          <div class="pane-title">BFS 染色过程<span class="pk">COLOR-BIPARTITE</span></div>
+          <div class="sbox">
+            <div class="st"><b>工作队列 Q</b><span>左端 = 队头</span><span class="r" id="curU">当前 u = —</span></div>
+            <div class="qbar" id="qBar"></div>
+          </div>
+          <div class="sbox">
+            <div class="st"><b>已染色顶点</b><span>红 = L 部，蓝 = R 部</span><span class="r" id="coloredN">0 / 0</span></div>
+            <div class="vbar" id="coloredBar"></div>
+          </div>
+        </div>
+
+        <div class="pane pmatch hide" id="paneMatch">
+          <div class="pane-title">增广路搜索<span class="pk">AUGMENT</span></div>
+          <div class="sbox">
+            <div class="st"><b>交替路径栈</b><span>u → v（左 → 右）</span><span class="r" id="augU">当前 u = —</span></div>
+            <div class="stackrow" id="pathBar"></div>
+          </div>
+          <div class="sbox">
+            <div class="st"><b>正在尝试的边</b><span>第 4–5 行</span></div>
+            <div class="mbar" id="tryBar"></div>
+          </div>
+          <div class="sbox">
+            <div class="st"><b>翻转（增广路）</b><span>第 6 行</span></div>
+            <div class="mbar" id="flipBar"></div>
+          </div>
+        </div>
+
+        <div class="pane pparts" id="paneParts">
+          <div class="pane-title">二染色结果 · 两部分划分<span class="pk">L / R</span></div>
+          <div class="sbox">
+            <div class="st"><b>L 部（红）</b><span>集合 L</span><span class="r" id="lN">0 个</span></div>
+            <div class="vbar" id="lBar"></div>
+          </div>
+          <div class="sbox">
+            <div class="st"><b>R 部（蓝）</b><span>集合 R</span><span class="r" id="rN">0 个</span></div>
+            <div class="vbar" id="rBar"></div>
+          </div>
+          <div class="sbox">
+            <div class="st"><b>奇环（冲突的证据）</b><span>沿环的顶点顺序</span></div>
+            <div class="vbar" id="cycleBar"></div>
+          </div>
+        </div>
+
+        <div class="pane plist hide full" id="paneList">
+          <div class="pane-title">当前匹配（匹配边集合）<span class="pk">MAXIMUM-BIPARTITE-MATCHING</span></div>
+          <div class="sbox">
+            <div class="st"><b>匹配边</b><span>左部顶点 — 右部顶点</span><span class="r" id="matchStat">0 条 / |U| = 0</span></div>
+            <div class="mbar" id="matchBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cmpwrap">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="verdict" id="verdict"></div>
+        <div class="mini">
+          <table id="vTable">
+            <thead><tr><th>顶点</th><th>颜色</th><th>连通分量</th><th>已匹配</th><th>匹配对象</th></tr></thead>
+            <tbody id="vBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的不可变快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;      /* 当前图 {n, adj, edges} */
+var MODE = 'check';      /* 'check' = 判定模式，'match' = 最大匹配模式 */
+var MATCH_STATIC = null; /* 模式 A 下用于对照表的最终匹配 */
+
+/* ===== 伪随机数（可复现） ===== */
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/* ===== 图的构造 ===== */
+function emptyAdj(n) {
+  var a = [], i;
+  for (i = 0; i < n; i++) { a.push([]); }
+  return a;
+}
+
+function addEdge(adj, u, v) {
+  if (u === v) { return false; }
+  if (adj[u].indexOf(v) >= 0) { return false; }
+  adj[u].push(v);
+  adj[u].sort(function (x, y) { return x - y; });
+  return true;
+}
+
+function edgeCount(adj) {
+  var c = 0, i;
+  for (i = 0; i < adj.length; i++) { c += adj[i].length; }
+  return c;
+}
+
+function makeGraph(n, adj) {
+  var edges = [], i, j, seen = {};
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < adj[i].length; j++) {
+      var v = adj[i][j];
+      var key = (i < v) ? (i + '_' + v) : (v + '_' + i);
+      if (seen[key]) { continue; }
+      seen[key] = 1;
+      edges.push({ u: Math.min(i, v), v: Math.max(i, v) });
+    }
+  }
+  return { n: n, adj: adj, edges: edges };
+}
+
+/* 在已有图上计算「树上距离」（用于保证新增的弦不产生奇环） */
+function treeDistances(adj, n, root) {
+  var dist = [], i;
+  for (i = 0; i < n; i++) { dist.push(-1); }
+  dist[root] = 0;
+  var q = [root], head = 0;
+  while (head < q.length) {
+    var u = q[head]; head++;
+    for (i = 0; i < adj[u].length; i++) {
+      var v = adj[u][i];
+      if (dist[v] === -1) { dist[v] = dist[u] + 1; q.push(v); }
+    }
+  }
+  return dist;
+}
+
+/* 只在「树上距离为奇数」的两个顶点之间加边 ⇒ 新增的是偶环，不会破坏二分性 */
+function addEvenChords(adj, n, rnd, count) {
+  var dist = treeDistances(adj, n, 0);
+  var added = 0, guard = 0;
+  while (added < count && guard < 400) {
+    guard++;
+    var a = Math.floor(rnd() * n), b = Math.floor(rnd() * n);
+    if (a === b || dist[a] < 0 || dist[b] < 0) { continue; }
+    if ((dist[a] + dist[b]) % 2 === 0) { continue; }   /* 同色 ⇒ 会造出奇环，跳过 */
+    if (addEdge(adj, a, b)) { added++; }
+  }
+}
+
+/* ===== 各类图的生成 ===== */
+
+/* 保证是二分图：L = [0, half)，R = [half, n)，边只跨两部 */
+function genBipartite(n, rnd) {
+  var adj = emptyAdj(n);
+  var half = Math.max(1, Math.floor(n / 2));
+  var L = [], R = [], i;
+  for (i = 0; i < half; i++) { L.push(i); }
+  for (i = half; i < n; i++) { R.push(i); }
+  if (!R.length) { R.push(0); L.length = 0; L.push(0); }
+  var target = Math.max(n - 1, Math.round(n * 1.3));
+  var guard = 0;
+  while (edgeCount(adj) < target && guard < 600) {
+    guard++;
+    var u = L[Math.floor(rnd() * L.length)];
+    var v = R[Math.floor(rnd() * R.length)];
+    addEdge(adj, u, v);
+  }
+  /* 保证每个顶点都至少有一个邻居，匹配演示才有看头 */
+  for (i = 0; i < L.length; i++) {
+    if (adj[L[i]].length === 0) { addEdge(adj, L[i], R[Math.floor(rnd() * R.length)]); }
+  }
+  for (i = 0; i < R.length; i++) {
+    if (adj[R[i]].length === 0) { addEdge(adj, L[Math.floor(rnd() * L.length)], R[i]); }
+  }
+  return adj;
+}
+
+/* 含奇环：先铺一条链，再用一个奇数长度的圈把它闭合 */
+function genOddCycle(n, rnd) {
+  var adj = emptyAdj(n), i;
+  var len = (n >= 8) ? 5 : 3;
+  if (len > n) { len = n; }
+  if (len % 2 === 0) { len--; }
+  if (len < 3) { len = 3; }
+  for (i = 0; i < len - 1; i++) { addEdge(adj, i, i + 1); }
+  addEdge(adj, 0, len - 1);              /* 圈长 len（奇数） */
+  for (i = len; i < n; i++) { addEdge(adj, i - 1, i); }
+  addEvenChords(adj, n, rnd, 1);
+  return adj;
+}
+
+/* 含偶环：整张图是二分图，但存在偶数长度的圈 */
+function genEvenCycle(n, rnd) {
+  var adj = emptyAdj(n), i;
+  var len = (n >= 8) ? 4 : 4;
+  if (len > n) { len = n; }
+  for (i = 0; i < len - 1; i++) { addEdge(adj, i, i + 1); }
+  addEdge(adj, 0, len - 1);              /* 圈长 len（偶数） */
+  for (i = len; i < n; i++) { addEdge(adj, i - 1, i); }
+  addEvenChords(adj, n, rnd, 2);
+  return adj;
+}
+
+/* 多个连通分量：每个分量都是一棵挂链，互不相连 */
+function genMultiComponent(n, rnd) {
+  var adj = emptyAdj(n);
+  var parts = [];
+  var rest = n, i;
+  while (rest > 0) {
+    var sz = (rest <= 4) ? rest : (2 + Math.floor(rnd() * Math.min(4, rest - 1)));
+    parts.push(sz);
+    rest -= sz;
+  }
+  var base = 0;
+  for (i = 0; i < parts.length; i++) {
+    var sz2 = parts[i], k;
+    for (k = 0; k < sz2 - 1; k++) { addEdge(adj, base + k, base + k + 1); }
+    if (sz2 >= 4) { addEdge(adj, base, base + 3); }     /* 分量内部的偶环 */
+    base += sz2;
+  }
+  return adj;
+}
+
+/* 稠密随机图：大概率含有奇环 */
+function genDenseRandom(n, rnd) {
+  var adj = emptyAdj(n), i, j;
+  for (i = 0; i < n; i++) {
+    for (j = i + 1; j < n; j++) {
+      if (rnd() < 0.38) { addEdge(adj, i, j); }
+    }
+  }
+  return adj;
+}
+
+function genByKind(kind, n, seed) {
+  var rnd = lcg(seed);
+  var adj;
+  if (kind === 'odd') { adj = genOddCycle(n, rnd); }
+  else if (kind === 'even') { adj = genEvenCycle(n, rnd); }
+  else if (kind === 'multi') { adj = genMultiComponent(n, rnd); }
+  else if (kind === 'dense') { adj = genDenseRandom(n, rnd); }
+  else { adj = genBipartite(n, rnd); }
+  return makeGraph(n, adj);
+}
+
+/* ===== 奇环定位：沿染色树找出 u → v 的树路径，再加上冲突边闭合成奇环 ===== */
+function treePath(parent, u, v) {
+  var au = [], av = [], x = u, y = v, guard = 0, i;
+  while (x !== -1 && guard++ < 1000000) { au.push(x); x = parent[x]; }
+  guard = 0;
+  while (y !== -1 && guard++ < 1000000) { av.push(y); y = parent[y]; }
+  var setU = {};
+  for (i = 0; i < au.length; i++) { setU[au[i]] = i; }
+  var lu = -1, lv = -1;
+  for (i = 0; i < av.length; i++) {
+    if (setU[av[i]] !== undefined) { lu = setU[av[i]]; lv = i; break; }
+  }
+  if (lu < 0) { return null; }
+  var path = au.slice(0, lu + 1);
+  for (i = lv - 1; i >= 0; i--) { path.push(av[i]); }
+  return path;
+}
+
+function findOddCycle(parent, u, v) {
+  var path = treePath(parent, u, v);
+  if (!path) { return null; }
+  var edges = [], i;
+  for (i = 0; i + 1 < path.length; i++) { edges.push([path[i], path[i + 1]]); }
+  edges.push([u, v]);                 /* 冲突边把树路径闭合成环 */
+  return { verts: path.slice(), edges: edges, length: edges.length };
+}
+
+/* ===== 纯算法：BFS 二染色（不含快照，供外部交叉比对） ===== */
+function isBipartite(G) {
+  var n = G.n, adj = G.adj;
+  var colors = [], comp = [], parent = [], i, j;
+  for (i = 0; i < n; i++) { colors.push(-1); comp.push(-1); parent.push(-1); }
+  var conflicts = [], odd = null, compId = 0;
+  for (i = 0; i < n; i++) {
+    if (colors[i] !== -1) { continue; }
+    var queue = [i], head = 0;
+    colors[i] = 0; comp[i] = compId;
+    while (head < queue.length) {
+      var u = queue[head]; head++;
+      for (j = 0; j < adj[u].length; j++) {
+        var v = adj[u][j];
+        if (colors[v] === -1) {
+          colors[v] = 1 - colors[u];
+          comp[v] = compId;
+          parent[v] = u;
+          queue.push(v);
+        } else if (colors[v] === colors[u]) {
+          conflicts.push({ u: u, v: v });
+          if (!odd) { odd = findOddCycle(parent, u, v); }
+        }
+      }
+    }
+    compId++;
+  }
+  return {
+    bipartite: (conflicts.length === 0),
+    colors: colors,           /* -1 未染色，0 = L 部（红），1 = R 部（蓝） */
+    comp: comp,
+    parent: parent,
+    conflicts: conflicts,
+    odd: odd ? { verts: odd.verts.slice(), edges: odd.edges.map(function (e) { return e.slice(); }), length: odd.length } : null,
+    compCount: compId
+  };
+}
+
+/* ===== 纯算法：一般图最大匹配（子集 DP，仅用于非二分图的退化情形） ===== */
+function generalMaxMatching(G) {
+  var n = G.n, adj = G.adj, i, j;
+  var match = [];
+  for (i = 0; i < n; i++) { match.push(-1); }
+  if (n > 20) { return { size: 0, match: match }; }
+  var full = (1 << n) - 1;
+  var f = new Array(full + 1);
+  f[0] = 0;
+  for (var mask = 1; mask <= full; mask++) {
+    var v = -1;
+    for (i = 0; i < n; i++) { if (mask & (1 << i)) { v = i; break; } }
+    var skip = mask ^ (1 << v);
+    var best = f[skip];
+    for (j = 0; j < adj[v].length; j++) {
+      var u = adj[v][j];
+      if (!(mask & (1 << u))) { continue; }
+      var sub = skip ^ (1 << u);
+      if (f[sub] + 1 > best) { best = f[sub] + 1; }
+    }
+    f[mask] = best;
+  }
+  var mask2 = full;
+  while (mask2) {
+    var v2 = -1;
+    for (i = 0; i < n; i++) { if (mask2 & (1 << i)) { v2 = i; break; } }
+    var skip2 = mask2 ^ (1 << v2);
+    var bestU = -1, bestVal = f[skip2];
+    for (j = 0; j < adj[v2].length; j++) {
+      var u2 = adj[v2][j];
+      if (!(mask2 & (1 << u2))) { continue; }
+      var sub2 = skip2 ^ (1 << u2);
+      if (f[sub2] + 1 > bestVal) { bestVal = f[sub2] + 1; bestU = u2; }
+    }
+    if (bestU >= 0) {
+      match[v2] = bestU; match[bestU] = v2;
+      mask2 = skip2 ^ (1 << bestU);
+    } else {
+      mask2 = skip2;
+    }
+  }
+  return { size: f[full], match: match };
+}
+
+/* ===== 纯算法：二分图最大匹配（不含快照，供外部交叉比对） =====
+   返回值说明：
+   - bipartite = true：size 是二分图最大匹配的边数；L / R 是两部划分；match 是对称的匹配数组
+     （match[u] = v 表示 u 与 v 匹配，未匹配为 -1）；matchL 只在左部顶点上有值。
+   - bipartite = false：图不是二分图，「二分图最大匹配」无定义。此时退化为「一般图最大匹配」
+     （size 是全图最大匹配数，match 是对称匹配数组）；L / R 仍给出 BFS 二染色得到的两类顶点，
+     但它们不构成合法的二分划分（L 与 R 之间可能仍有同色边）。
+*/
+function maxMatching(G) {
+  var bi = isBipartite(G);
+  if (!bi.bipartite) {
+    var gm = generalMaxMatching(G);
+    var lAll = [], rAll = [], k;
+    for (k = 0; k < bi.colors.length; k++) {
+      if (bi.colors[k] === 0) { lAll.push(k); } else { rAll.push(k); }
+    }
+    return {
+      bipartite: false, size: gm.size, L: lAll, R: rAll,
+      match: gm.match, matchL: [], matchR: []
+    };
+  }
+  /* 与页面动画用的是同一套实现，避免「动画结果」和「接口结果」不一致 */
+  var mt = matchingTrace(G, false, bi);
+  return {
+    bipartite: true,
+    size: mt.size,
+    L: mt.L, R: mt.R,
+    match: mt.match,
+    matchL: mt.matchL,
+    matchR: mt.matchR
+  };
+}
+
+function countMatched(matchL) {
+  var c = 0, i;
+  for (i = 0; i < matchL.length; i++) { if (matchL[i] >= 0) { c++; } }
+  return c;
+}
+
+function buildMatchArray(matchL) {
+  var m = [], i;
+  for (i = 0; i < matchL.length; i++) { m.push(-1); }
+  for (i = 0; i < matchL.length; i++) {
+    if (matchL[i] >= 0) { m[i] = matchL[i]; m[matchL[i]] = i; }
+  }
+  return m;
+}
+
+/* ===== 步骤快照（深拷贝，保证不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    mode: o.mode || 'check',
+    phase: o.phase || 'color',
+    colors: (o.colors || []).slice(),
+    comp: (o.comp || []).slice(),
+    queue: (o.queue || []).slice(),
+    cur: (o.cur === undefined || o.cur === null) ? null : o.cur,
+    curEdge: o.curEdge ? { u: o.curEdge.u, v: o.curEdge.v } : null,
+    conflicts: (o.conflicts || []).map(function (c) { return { u: c.u, v: c.v }; }),
+    odd: o.odd ? {
+      verts: o.odd.verts.slice(),
+      edges: o.odd.edges.map(function (e) { return e.slice(); }),
+      length: o.odd.length
+    } : null,
+    compCount: o.compCount || 0,
+    matchL: (o.matchL || []).slice(),
+    matchR: (o.matchR || []).slice(),
+    size: o.size || 0,
+    path: (o.path || []).map(function (f) { return { u: f.u, v: f.v }; }),
+    flip: o.flip ? { u: o.flip.u, oldV: o.flip.oldV, newV: o.flip.newV } : null,
+    uIdx: (o.uIdx === undefined) ? -1 : o.uIdx,
+    verdict: o.verdict || 0,          /* 0 = 尚未判定，1 = 是二分图，2 = 不是二分图 */
+    line: (o.line || []).slice(),
+    tag: o.tag || 'init',
+    desc: o.desc || ''
+  });
+}
+
+/* ===== 仪器化的二染色：产出逐步状态 ===== */
+function bipartiteTrace(G, doSnap) {
+  var n = G.n, adj = G.adj;
+  var colors = [], comp = [], parent = [];
+  var i, j;
+  for (i = 0; i < n; i++) { colors.push(-1); comp.push(-1); parent.push(-1); }
+  var conflicts = [], odd = null, compId = 0;
+
+  var S = {
+    mode: 'check', phase: 'color', colors: colors, comp: comp, queue: [],
+    cur: null, curEdge: null, conflicts: [], odd: null, compCount: 0,
+    matchL: [], matchR: [], size: 0, path: [], flip: null, uIdx: -1,
+    line: [], tag: 'init', desc: ''
+  };
+  function emit() { if (doSnap) { snap(S); } }
+
+  S.line = ['cb1', 'cb2', 'cb3', 'cb4'];
+  S.tag = 'init';
+  S.desc = '开始 COLOR-BIPARTITE：把 ' + n + ' 个顶点全部置为 NONE（未染色），队列 Q 为空。';
+  emit();
+
+  for (i = 0; i < n; i++) {
+    if (colors[i] !== -1) { continue; }
+
+    /* 第 1–5 行：开启一个新的连通分量 */
+    S.cur = i;
+    S.line = ['cb1', 'cb2', 'cb3', 'cb4', 'cb5'];
+    S.tag = 'init';
+    S.desc = '第 1–4 行：顶点 ' + (i + 1) + ' 还是 NONE ⇒ 它是一个<b>新连通分量</b>（分量 #' +
+      (compId + 1) + '）的起点，染成 RED 并入队。' +
+      (compId === 0 ? '' : '<b>每个连通分量都要单独染色</b>，分量之间的红 / 蓝可以整体互换。');
+    colors[i] = 0; comp[i] = compId; parent[i] = -1;
+    S.queue = [i];
+    S.compCount = compId + 1;
+    emit();
+
+    while (S.queue.length > 0) {
+      var u = S.queue.shift();
+
+      /* 第 6–7 行：出队 */
+      S.cur = u;
+      S.line = ['cb6', 'cb7'];
+      S.tag = 'deq';
+      S.desc = '第 7 行：Q 非空，出队 u = ' + (u + 1) + '（' + (colors[u] === 0 ? 'RED' : 'BLUE') +
+        '），准备扫描它的邻点。';
+      emit();
+
+      for (j = 0; j < adj[u].length; j++) {
+        var v = adj[u][j];
+        S.cur = u;
+        S.curEdge = { u: u, v: v };
+        if (colors[v] === -1) {
+          /* 第 9–11 行 */
+          colors[v] = 1 - colors[u];
+          comp[v] = compId;
+          parent[v] = u;
+          S.queue.push(v);
+          S.line = ['cb8', 'cb9', 'cb10', 'cb11'];
+          S.tag = 'color';
+          S.desc = '第 9–11 行：邻点 ' + (v + 1) + ' 是 NONE ⇒ 染成 ' +
+            (colors[v] === 0 ? 'RED' : 'BLUE') + '（与 ' + (u + 1) + ' 相反色）并入队。';
+          emit();
+        } else if (colors[v] === colors[u]) {
+          /* 第 12–13 行：冲突 */
+          conflicts.push({ u: u, v: v });
+          S.conflicts = conflicts.slice();
+          if (!odd) { odd = findOddCycle(parent, u, v); }
+          S.odd = odd;
+          S.line = ['cb8', 'cb12', 'cb13'];
+          S.tag = 'conflict';
+          S.desc = '第 12–13 行：邻点 ' + (v + 1) + ' 已经染色，而且与 ' + (u + 1) +
+            ' <b>同色</b> ⇒ <b>冲突</b>！按伪代码此处即可 return「不是二分图」。' +
+            (odd ? '冲突边必然落在某个奇环上：沿染色树从 ' + (u + 1) + ' 走到 ' + (v + 1) +
+              ' 再加上这条冲突边，得到的正是长度为 ' + odd.length + ' 的奇环。' : '');
+          emit();
+        } else {
+          /* 第 8–12 行：异色，没问题 */
+          S.line = ['cb8', 'cb9', 'cb12'];
+          S.tag = 'ok';
+          S.desc = '第 8–12 行：邻点 ' + (v + 1) + ' 已染色，且与 ' + (u + 1) +
+            ' <b>异色</b> ⇒ 这条边不冲突，继续。';
+          emit();
+        }
+        S.curEdge = null;
+      }
+    }
+    compId++;
+  }
+
+  S.cur = null;
+  S.curEdge = null;
+  if (conflicts.length === 0) {
+    S.verdict = 1;
+    S.line = ['cb14'];
+    S.tag = 'done';
+    S.desc = '第 14 行：全部 ' + n + ' 个顶点都染完色，<b>没有发现任何冲突</b> ⇒ G <b>是二分图</b>。' +
+      '染色结果的两部就是：L 部（红）与 R 部（蓝）。';
+  } else {
+    S.verdict = 2;
+    S.line = ['cb13'];
+    S.tag = 'conflict';
+    S.desc = '第 13 行：共发现 ' + conflicts.length + ' 条冲突边 ⇒ G <b>不是二分图</b>' +
+      (odd ? '（图中存在长度为 ' + odd.length + ' 的奇环）' : '') + '。';
+  }
+  emit();
+
+  return {
+    bipartite: (conflicts.length === 0),
+    colors: colors.slice(),
+    comp: comp.slice(),
+    conflicts: conflicts.slice(),
+    odd: odd ? { verts: odd.verts.slice(), edges: odd.edges.map(function (e) { return e.slice(); }), length: odd.length } : null,
+    compCount: compId
+  };
+}
+
+/* ===== 仪器化的增广路：产出逐步状态 ===== */
+function matchingTrace(G, doSnap, bi) {
+  if (!bi) { bi = isBipartite(G); }
+  var n = G.n, adj = G.adj;
+  var L = [], R = [], i;
+  for (i = 0; i < n; i++) { if (bi.colors[i] === 0) { L.push(i); } else { R.push(i); } }
+
+  var matchL = [], matchR = [], visited = [];
+  for (i = 0; i < n; i++) { matchL.push(-1); matchR.push(-1); visited.push(false); }
+
+  var S = {
+    mode: 'match', phase: 'color', colors: bi.colors.slice(), comp: bi.comp.slice(), queue: [],
+    cur: null, curEdge: null, conflicts: bi.conflicts.slice(), odd: bi.odd, compCount: bi.compCount,
+    matchL: matchL.slice(), matchR: matchR.slice(), size: 0, path: [], flip: null, uIdx: -1,
+    verdict: bi.bipartite ? 1 : 2,
+    line: [], tag: 'init', desc: ''
+  };
+  function emit() { if (doSnap) { snap(S); } }
+
+  if (!bi.bipartite) {
+    S.phase = 'match';
+    S.tag = 'error';
+    S.desc = '<b>当前图不是二分图</b>' + (bi.odd ? '（存在长度为 ' + bi.odd.length + ' 的奇环，见图中紫色高亮）' : '') +
+      '，因此<b>无法定义二分图最大匹配</b>。请切到「模式 A · 二分图判定」看奇环是怎么被发现的，或换一张图。';
+    emit();
+    return { bipartite: false, size: 0, L: [], R: [], match: buildMatchArray(matchL) };
+  }
+
+  /* 第 1–2 行：初始化 */
+  S.phase = 'match';
+  S.line = ['mm1', 'mm2'];
+  S.tag = 'init';
+  S.desc = '第 1–2 行：对 U 中每个顶点置 match[u] = NIL。U = L 部（红）= [' +
+    L.map(function (x) { return x + 1; }).join(', ') + ']，V = R 部（蓝）= [' +
+    R.map(function (x) { return x + 1; }).join(', ') + ']。';
+  emit();
+
+  var path = [];   /* 交替路径栈，元素形如 {u, v}：左部 u 正在抢占右部 v */
+
+  function aug(u) {
+    for (var j = 0; j < adj[u].length; j++) {
+      var v = adj[u][j];
+      if (visited[v]) { continue; }
+      visited[v] = true;
+      S.cur = u;
+      S.curEdge = { u: u, v: v };
+      S.path = path.slice();
+
+      if (matchR[v] === -1) {
+        /* 第 4–5 行：v 还没被匹配 ⇒ 找到增广路 */
+        S.line = ['au4', 'au5'];
+        S.tag = 'try';
+        S.desc = '第 4–5 行：u = ' + (u + 1) + ' 尝试边 ' + (u + 1) + ' — ' + (v + 1) +
+          '，而 ' + (v + 1) + ' 还没有匹配（NIL）⇒ <b>找到一条增广路</b>！';
+        emit();
+
+        /* 构造翻转序列：左端 x0 → x1 → … → xd，最深处命中空闲右部顶点 */
+        var lefts = path.map(function (f) { return f.u; });
+        var rights = path.map(function (f) { return f.v; });
+        lefts.push(u); rights.push(v);
+        var flips = [];
+        for (i = lefts.length - 1; i >= 0; i--) {
+          flips.push({
+            u: lefts[i],
+            oldV: (i === 0 ? matchL[lefts[0]] : rights[i - 1]),
+            newV: rights[i]
+          });
+        }
+        /* 第 6 行：逐条翻转，每翻一条都出一帧 */
+        for (i = 0; i < flips.length; i++) {
+          var f = flips[i];
+          if (f.oldV !== -1 && f.oldV !== f.newV) { matchR[f.oldV] = -1; }
+          matchL[f.u] = f.newV;
+          matchR[f.newV] = f.u;
+          S.matchL = matchL.slice();
+          S.matchR = matchR.slice();
+          S.size = countMatched(matchL);
+          S.flip = { u: f.u, oldV: f.oldV, newV: f.newV };
+          S.path = path.slice();
+          S.line = ['au6'];
+          S.tag = 'flip';
+          S.desc = '第 6 行：match[' + (f.u + 1) + '] ← ' + (f.newV + 1) + '，match[' + (f.newV + 1) + '] ← ' +
+            (f.u + 1) + '。' +
+            (f.oldV !== -1 && f.oldV !== f.newV
+              ? '原先的匹配边 ' + (f.u + 1) + ' — ' + (f.oldV + 1) + ' 被<b>释放</b>（变回未匹配边）。'
+              : '这是一条<b>新增</b>的匹配边。') +
+            '增广路的<b>翻转</b>：路径上的未匹配边变成匹配边，匹配边变成未匹配边。';
+          emit();
+        }
+        S.flip = null;
+        path.length = 0;
+        S.path = [];
+        return true;
+      }
+
+      /* 第 5 行：v 已经被匹配 ⇒ 递归把它的老伴挪走 */
+      path.push({ u: u, v: v });
+      S.path = path.slice();
+      S.line = ['au4', 'au5'];
+      S.tag = 'recurse';
+      S.desc = '第 5 行：' + (v + 1) + ' 已经匹配给 ' + (matchR[v] + 1) + ' ⇒ 递归调用 AUGMENT(' +
+        (matchR[v] + 1) + ')，试着把 ' + (matchR[v] + 1) + ' 挪到别的右部顶点上。';
+      emit();
+      var ok = aug(matchR[v]);
+      path.pop();
+      S.path = path.slice();
+      if (ok) { return true; }
+    }
+
+    /* 第 8 行：找不到增广路 */
+    S.cur = u;
+    S.curEdge = null;
+    S.line = ['au8'];
+    S.tag = 'fail';
+    S.desc = '第 8 行：u = ' + (u + 1) + ' 的所有邻点都试过了，<b>找不到增广路</b> ⇒ AUGMENT 返回 false。';
+    emit();
+    return false;
+  }
+
+  /* 第 3–5 行：依次对每个左部顶点调用 AUGMENT */
+  for (var ui = 0; ui < L.length; ui++) {
+    var u0 = L[ui];
+    for (i = 0; i < n; i++) { visited[i] = false; }
+    path.length = 0;
+    S.uIdx = ui;
+    S.cur = u0;
+    S.path = [];
+    S.curEdge = null;
+    S.line = ['mm3', 'mm4'];
+    S.tag = 'call';
+    S.desc = '第 3–4 行：对 u = ' + (u0 + 1) + ' 调用 AUGMENT(' + (u0 + 1) + ')（左部第 ' +
+      (ui + 1) + ' / ' + L.length + ' 个顶点）。';
+    emit();
+
+    var ok2 = aug(u0);
+    S.path = [];
+    S.curEdge = null;
+    S.cur = null;
+    S.line = ['mm5'];
+    if (ok2) {
+      S.tag = 'succ';
+      S.desc = '第 5 行：AUGMENT(' + (u0 + 1) + ') 返回 true ⇒ 找到增广路并完成翻转，匹配数 +1，' +
+        '当前匹配数 = ' + S.size + '。';
+    } else {
+      S.tag = 'fail';
+      S.desc = 'AUGMENT(' + (u0 + 1) + ') 返回 false ⇒ u = ' + (u0 + 1) +
+        ' 本轮无法被匹配（当前匹配数仍为 ' + S.size + '）。';
+    }
+    emit();
+  }
+
+  S.line = ['au7'];
+  S.tag = 'done';
+  S.desc = 'AUGMENT 全部返回（第 7 行）⇒ <b>最大匹配</b>：' + S.size + ' 条匹配边（|U| = ' +
+    L.length + '，|V| = ' + R.length + '）。';
+  emit();
+
+  return {
+    bipartite: true,
+    size: S.size,
+    L: L.slice(),
+    R: R.slice(),
+    match: buildMatchArray(matchL),
+    matchL: matchL.slice(),
+    matchR: matchR.slice()
+  };
+}
+
+/* ===== 构建时间线：每一步一个不可变快照 ===== */
+function buildSteps(G) {
+  steps = [];
+  CURRENT = G.edges ? G : makeGraph(G.n, G.adj);
+  if (MODE === 'match') {
+    /* 阶段 1：先用二染色把两部定下来；阶段 2：增广路求最大匹配 */
+    var bi = bipartiteTrace(CURRENT, true);
+    matchingTrace(CURRENT, true, bi);
+  } else {
+    bipartiteTrace(CURRENT, true);
+    var mt = maxMatching(CURRENT);
+    MATCH_STATIC = mt;
+    /* 判定模式下把最终匹配回填到「判定完成」之后的那一步（verdict != 0），
+       这样既能在末尾看到对照结果，又不会在判定前就剧透结论 */
+    for (var k = 0; k < steps.length; k++) {
+      if (steps[k].verdict !== 0 && mt.bipartite) {
+        steps[k].matchL = (mt.matchL || []).slice();
+        steps[k].matchR = (mt.matchR || []).slice();
+        steps[k].size = mt.size;
+      }
+    }
+  }
+  return steps;
+}
+
+/* ===== 布局：圆周均布（固定坐标，不用力导向） ===== */
+var LAYOUT_CACHE = {};
+function layoutOf(n) {
+  if (LAYOUT_CACHE[n]) { return LAYOUT_CACHE[n]; }
+  var pts = [], i;
+  for (i = 0; i < n; i++) {
+    pts.push({ a: -Math.PI / 2 + (2 * Math.PI * i) / n, r: 1 });
+  }
+  LAYOUT_CACHE[n] = pts;
+  return pts;
+}
+
+function edgeKey(u, v) {
+  return (u < v) ? (u + '_' + v) : (v + '_' + u);
+}
+
+/* ===== 渲染：图 ===== */
+function renderGraph(st) {
+  var G = CURRENT;
+  if (!G) { return; }
+  var box = $('graph');
+  var w = box.clientWidth || 660;
+  var h = box.clientHeight || 384;
+  var cx = w / 2, cy = h / 2;
+  var R = Math.min(w, h) / 2 - 42;
+  var lay = layoutOf(G.n);
+  var pos = [], i;
+  for (i = 0; i < G.n; i++) {
+    pos.push({ x: cx + Math.cos(lay[i].a) * R, y: cy + Math.sin(lay[i].a) * R });
+  }
+
+  /* ---- 汇总边的状态 ---- */
+  var conflictKey = {}, oddKey = {}, altKey = {}, altmKey = {}, matchKey = {};
+  var tryKey = null, freedKey = null, newKey = null;
+  var oddVert = {};
+
+  for (i = 0; i < st.conflicts.length; i++) {
+    conflictKey[edgeKey(st.conflicts[i].u, st.conflicts[i].v)] = 1;
+  }
+  if (st.odd) {
+    for (i = 0; i < st.odd.edges.length; i++) {
+      oddKey[edgeKey(st.odd.edges[i][0], st.odd.edges[i][1])] = 1;
+    }
+    for (i = 0; i < st.odd.verts.length; i++) { oddVert[st.odd.verts[i]] = 1; }
+  }
+  if (st.mode === 'match') {
+    for (i = 0; i < st.matchL.length; i++) {
+      if (st.matchL[i] >= 0) { matchKey[edgeKey(i, st.matchL[i])] = 1; }
+    }
+    for (i = 0; i < st.path.length; i++) {
+      var fr = st.path[i];
+      altKey[edgeKey(fr.u, fr.v)] = 1;
+      var partner = (fr.v >= 0 && fr.v < st.matchR.length) ? st.matchR[fr.v] : -1;
+      if (partner >= 0) { altmKey[edgeKey(fr.v, partner)] = 1; }
+    }
+    if (st.curEdge) { tryKey = edgeKey(st.curEdge.u, st.curEdge.v); }
+    if (st.flip) {
+      if (st.flip.oldV >= 0) { freedKey = edgeKey(st.flip.u, st.flip.oldV); }
+      newKey = edgeKey(st.flip.u, st.flip.newV);
+    }
+  } else if (st.curEdge) {
+    tryKey = edgeKey(st.curEdge.u, st.curEdge.v);
+  }
+
+  /* ---- 边 ---- */
+  var ehtml = '';
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var key = edgeKey(e.u, e.v);
+    var cls = 'edge e-plain';
+    if (key === freedKey) { cls = 'edge e-freed'; }
+    else if (key === newKey) { cls = 'edge e-flipnew'; }
+    else if (conflictKey[key]) { cls = 'edge e-conflict'; }
+    else if (oddKey[key]) { cls = 'edge e-odd'; }
+    else if (key === tryKey) { cls = 'edge e-try'; }
+    else if (altmKey[key]) { cls = 'edge e-altm'; }
+    else if (altKey[key]) { cls = 'edge e-alt'; }
+    else if (matchKey[key]) { cls = 'edge e-match'; }
+
+    var p1 = pos[e.u], p2 = pos[e.v];
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 19;
+    var sx = p1.x + ux * pad, sy = p1.y + uy * pad;
+    var ex = p2.x - ux * pad, ey = p2.y - uy * pad;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="' + cls + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang.toFixed(2) + 'deg)"></div>';
+  }
+  $('edges').innerHTML = ehtml;
+
+  /* ---- 顶点 ---- */
+  var qset = {};
+  for (i = 0; i < st.queue.length; i++) { qset[st.queue[i]] = 1; }
+  var nhtml = '';
+  for (i = 0; i < G.n; i++) {
+    var ncls = 'node';
+    var c = st.colors[i];
+    if (c === 0) { ncls += ' n-l'; }
+    else if (c === 1) { ncls += ' n-r'; }
+    else { ncls += ' n-none'; }
+    if (oddVert[i]) { ncls += ' n-odd'; }
+    if (st.mode === 'match' && st.matchL[i] >= 0) { ncls += ' n-match'; }
+    if (qset[i]) { ncls += ' n-queued'; }
+    if (st.cur === i) { ncls += ' n-cur'; }
+    var px = pos[i].x.toFixed(1), py = pos[i].y.toFixed(1);
+    nhtml += '<div class="' + ncls + '" style="left:' + px + 'px;top:' + py + 'px">' + (i + 1) + '</div>';
+
+    /* 多连通分量时给顶点标上分量编号 */
+    if (st.compCount > 1 && st.comp[i] >= 0) {
+      var ty = pos[i].y + 22;
+      if (ty > h - 12) { ty = pos[i].y - 34; }
+      nhtml += '<div class="ntag" style="left:' + px + 'px;top:' + ty.toFixed(1) + 'px">#' +
+        (st.comp[i] + 1) + '</div>';
+    }
+  }
+  $('nodes').innerHTML = nhtml;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(lines, mode) {
+  var els = document.querySelectorAll('.ln');
+  var i, act = {};
+  if (lines) { for (i = 0; i < lines.length; i++) { act[lines[i]] = 1; } }
+  for (i = 0; i < els.length; i++) {
+    var id = els[i].getAttribute('data-line');
+    var on = (id !== null && id !== undefined && act[id] === 1);
+    var isAu = els[i].classList.contains('au');
+    els[i].classList.toggle('active', on);
+    els[i].classList.toggle('au-on', on && isAu);
+  }
+  var blks = document.querySelectorAll('.blk');
+  var keep = (mode === 'match') ? { mm: 1, au: 1 } : { cb: 1 };
+  for (i = 0; i < blks.length; i++) {
+    var bid = blks[i].getAttribute('data-blk');
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', !(keep[bid] === 1) && !has);
+  }
+}
+
+/* ===== 渲染：描述 + chips + 横幅 ===== */
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var G = CURRENT;
+  var colored = 0, i;
+  for (i = 0; i < st.colors.length; i++) { if (st.colors[i] !== -1) { colored++; } }
+  var lCnt = 0, rCnt = 0;
+  for (i = 0; i < st.colors.length; i++) {
+    if (st.colors[i] === 0) { lCnt++; } else if (st.colors[i] === 1) { rCnt++; }
+  }
+  var curComp = -1;
+  if (st.cur !== null && st.cur >= 0 && st.cur < st.comp.length) { curComp = st.comp[st.cur]; }
+  var bip = (st.conflicts.length === 0);
+
+  var chips = [];
+  chips.push('<span class="chip">顶点数 |V| <b>' + G.n + '</b></span>');
+  chips.push('<span class="chip">边数 |E| <b>' + G.edges.length + '</b></span>');
+  chips.push('<span class="chip">BFS 队列 |Q| <b>' + st.queue.length + '</b></span>');
+  chips.push('<span class="chip">已染色顶点 <b>' + colored + ' / ' + G.n + '</b></span>');
+  chips.push('<span class="chip ' + (st.conflicts.length ? 'cbad' : 'cok') + '">发现冲突 <b>' +
+    st.conflicts.length + '</b></span>');
+  chips.push('<span class="chip">当前分量编号 <b>' + (curComp >= 0 ? ('#' + (curComp + 1)) : '—') + '</b></span>');
+  chips.push('<span class="chip cx">匹配数 m <b>' + (bip ? st.size : '—') + '</b> / |U| = <b>' +
+    (bip ? lCnt : '—') + '</b></span>');
+  if (st.mode === 'match') {
+    chips.push('<span class="chip ci">交替路径长度 <b>' + st.path.length + '</b></span>');
+  }
+  $('chips').innerHTML = chips.join('');
+
+  /* 横幅 */
+  var b = $('banner');
+  if (bip) {
+    b.innerHTML = '<b>✓ 是二分图</b>：二染色全程没有冲突。' +
+      '两部划分 —— L 部（红）= [' + st.colors.map(function (c, idx) { return c === 0 ? (idx + 1) : -1; })
+        .filter(function (x) { return x > 0; }).join(', ') +
+      ']，R 部（蓝）= [' + st.colors.map(function (c, idx) { return c === 1 ? (idx + 1) : -1; })
+        .filter(function (x) { return x > 0; }).join(', ') + ']。';
+    b.className = 'banner show good';
+  } else {
+    var cyc = st.odd;
+    b.innerHTML = '<b>⚠ 不是二分图</b>：发现 ' + st.conflicts.length + ' 条冲突边（两端同色）。' +
+      (cyc ? '冲突边必然落在奇环上 —— 这里给出的奇环长度为 <b>' + cyc.length + '</b>，顶点顺序：<b>' +
+        cyc.verts.map(function (x) { return x + 1; }).join(' → ') + ' → ' + (cyc.verts[0] + 1) +
+        '</b>（沿环走一圈回到起点，环长为奇数 ⇒ 不可能是二分图）。' : '');
+    b.className = 'banner show';
+  }
+}
+
+/* ===== 渲染：面板 ===== */
+function renderPanes(st) {
+  var i;
+
+  /* 判定模式面板 */
+  var qh = '';
+  for (i = 0; i < st.queue.length; i++) {
+    qh += '<span class="qchip' + (i === 0 ? ' head' : '') + (i === st.queue.length - 1 ? ' fresh' : '') +
+      '">' + (st.queue[i] + 1) + '</span>';
+  }
+  if (st.queue.length === 0) { qh = '<span class="ph">（空）</span>'; }
+  $('qBar').innerHTML = qh;
+  $('curU').textContent = '当前 u = ' + (st.cur === null ? '—' : (st.cur + 1));
+
+  var cb = '';
+  for (i = 0; i < st.colors.length; i++) {
+    if (st.colors[i] === -1) { continue; }
+    cb += '<span class="vchip ' + (st.colors[i] === 0 ? 'vl' : 'vr') + '">' + (i + 1) + '</span>';
+  }
+  if (cb === '') { cb = '<span class="ph">（还没有顶点被染色）</span>'; }
+  $('coloredBar').innerHTML = cb;
+  var colored = 0;
+  for (i = 0; i < st.colors.length; i++) { if (st.colors[i] !== -1) { colored++; } }
+  $('coloredN').textContent = colored + ' / ' + st.colors.length;
+
+  /* 增广路模式面板 */
+  var ph = '';
+  for (i = 0; i < st.path.length; i++) {
+    if (i > 0) { ph += '<span class="arrow">→</span>'; }
+    ph += '<span class="fr' + (i === st.path.length - 1 ? ' top' : '') + '">' +
+      (st.path[i].u + 1) + '→' + (st.path[i].v + 1) + '</span>';
+  }
+  if (st.path.length === 0) { ph = '<span class="arrow">（空）</span>'; }
+  $('pathBar').innerHTML = ph;
+  $('augU').textContent = '当前 u = ' + (st.cur === null ? '—' : (st.cur + 1));
+
+  var tb = '';
+  if (st.curEdge) {
+    tb = '<span class="mchip new">' + (st.curEdge.u + 1) + ' — ' + (st.curEdge.v + 1) + '</span>';
+  } else {
+    tb = '<span class="ph">（当前没有正在尝试的边）</span>';
+  }
+  $('tryBar').innerHTML = tb;
+
+  var fb = '';
+  if (st.flip) {
+    if (st.flip.oldV >= 0 && st.flip.oldV !== st.flip.newV) {
+      fb += '<span class="vchip cj">' + (st.flip.u + 1) + ' — ' + (st.flip.oldV + 1) + ' 被释放</span>';
+    }
+    fb += '<span class="mchip new">' + (st.flip.u + 1) + ' — ' + (st.flip.newV + 1) + ' 成为匹配边</span>';
+  } else {
+    fb = '<span class="ph">（还没有发生翻转）</span>';
+  }
+  $('flipBar').innerHTML = fb;
+
+  /* 两部划分 */
+  var lh = '', rh = '', lCnt = 0, rCnt = 0;
+  for (i = 0; i < st.colors.length; i++) {
+    if (st.colors[i] === 0) { lh += '<span class="vchip vl">' + (i + 1) + '</span>'; lCnt++; }
+    else if (st.colors[i] === 1) { rh += '<span class="vchip vr">' + (i + 1) + '</span>'; rCnt++; }
+  }
+  if (lh === '') { lh = '<span class="ph">（空）</span>'; }
+  if (rh === '') { rh = '<span class="ph">（空）</span>'; }
+  $('lBar').innerHTML = lh;
+  $('rBar').innerHTML = rh;
+  $('lN').textContent = lCnt + ' 个';
+  $('rN').textContent = rCnt + ' 个';
+
+  /* 奇环 */
+  var cy = '';
+  if (st.odd) {
+    for (i = 0; i < st.odd.verts.length; i++) {
+      if (i > 0) { cy += '<span class="arrow">→</span>'; }
+      cy += '<span class="vchip vo">' + (st.odd.verts[i] + 1) + '</span>';
+    }
+    cy += '<span class="arrow">→</span><span class="vchip vo">' + (st.odd.verts[0] + 1) + '</span>';
+    cy += '<span class="ph">环长 ' + st.odd.length + '（奇数）</span>';
+  } else {
+    cy = '<span class="ph">（暂无冲突，图中没有奇环）</span>';
+  }
+  $('cycleBar').innerHTML = cy;
+
+  /* 匹配边列表 */
+  var mb = '';
+  for (i = 0; i < st.matchL.length; i++) {
+    if (st.matchL[i] >= 0) {
+      mb += '<span class="mchip">' + (i + 1) + ' — ' + (st.matchL[i] + 1) + '</span>';
+    }
+  }
+  if (mb === '') { mb = '<span class="ph">（暂无匹配边）</span>'; }
+  $('matchBar').innerHTML = mb;
+  var uCnt = 0;
+  for (i = 0; i < st.colors.length; i++) { if (st.colors[i] === 0) { uCnt++; } }
+  $('matchStat').textContent = st.size + ' 条 / |U| = ' + uCnt;
+}
+
+/* ===== 渲染：对照表 + 结论 ===== */
+function renderTable(st) {
+  var n = CURRENT.n, i, html = '';
+  for (i = 0; i < n; i++) {
+    var c = st.colors[i];
+    var ctxt = (c === -1) ? '未染色' : (c === 0 ? '红 · L' : '蓝 · R');
+    var ccls = (c === -1) ? 'na' : (c === 0 ? 'cl' : 'cr');
+    var partner = -1;
+    if (st.matchL[i] >= 0) { partner = st.matchL[i]; }
+    else if (st.matchR[i] >= 0) { partner = st.matchR[i]; }
+    var mcls = (partner >= 0) ? 'ok' : 'na';
+    html += '<tr><td>' + (i + 1) + '</td><td class="' + ccls + '">' + ctxt + '</td><td>' +
+      (st.comp[i] >= 0 ? ('#' + (st.comp[i] + 1)) : '—') + '</td><td class="' + mcls + '">' +
+      (partner >= 0 ? '是' : '否') + '</td><td class="' + mcls + '">' +
+      (partner >= 0 ? (partner + 1) : '—') + '</td></tr>';
+  }
+  var bip = (st.conflicts.length === 0);
+  html += '<tr class="sum"><td>汇总</td><td class="' + (bip ? 'ok' : 'bad') + '">' +
+    (bip ? '是二分图' : '不是二分图') + '</td><td>' + st.compCount + ' 个分量</td><td>' +
+    (bip ? (st.size + ' 条匹配边') : '—（非二分图无二分图匹配）') + '</td><td>' +
+    (st.odd ? ('奇环长 ' + st.odd.length) : '无奇环') + '</td></tr>';
+  $('vBody').innerHTML = html;
+
+  var uCnt = 0, rCnt = 0;
+  for (i = 0; i < st.colors.length; i++) {
+    if (st.colors[i] === 0) { uCnt++; } else if (st.colors[i] === 1) { rCnt++; }
+  }
+  var v = '';
+  v += '<span class="vt ' + (bip ? 'ok' : 'bad') + '">二分图判定 <b>' + (bip ? '是' : '否') + '</b></span>';
+  v += '<span class="vt ' + (st.odd ? 'warn' : '') + '">奇环长度 <b>' + (st.odd ? st.odd.length : '—') + '</b></span>';
+  v += '<span class="vt">最大匹配数 <b>' + (bip ? st.size : '—') + '</b> / |U| = <b>' +
+    (bip ? uCnt : '—') + '</b></span>';
+  v += '<span class="vt">连通分量 <b>' + st.compCount + '</b></span>';
+  v += '<span class="vt">L 部 <b>' + uCnt + '</b> · R 部 <b>' + rCnt + '</b></span>';
+  $('verdict').innerHTML = v;
+
+  var head;
+  if (st.mode === 'match' && st.phase === 'match') {
+    head = '当前处于<b>阶段 2 · 增广路求最大匹配</b>：表中「已匹配 / 匹配对象」是<b>当前</b>的匹配状态，' +
+      '会随着增广路的翻转不断变化；最后一次增广完成后即得到最大匹配。';
+  } else if (st.mode === 'match') {
+    head = '当前处于<b>阶段 1 · 二染色定部</b>：先用 COLOR-BIPARTITE 把图分成 L / R 两部，' +
+      '再进入阶段 2 求最大匹配。';
+  } else {
+    head = '表中「已匹配 / 匹配对象」列给出的是<b>最终最大匹配</b>（由最大匹配算法单独算出，用于对照），' +
+      '判定过程本身不涉及匹配。';
+  }
+  $('cmpHead').innerHTML = head;
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line, st.mode);
+  renderStatus(st);
+  renderPanes(st);
+  renderTable(st);
+  $('paneCheck').classList.toggle('hide', !(MODE === 'check' || (MODE === 'match' && st.phase === 'color')));
+  $('paneMatch').classList.toggle('hide', !(MODE === 'match' && st.phase === 'match'));
+  $('paneList').classList.toggle('hide', MODE !== 'match');
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成与装载 ===== */
+function regenerate() {
+  var n = parseInt($('sizeSel').value, 10);
+  var kind = $('kindSel').value;
+  var seed = (Math.floor(Math.random() * 2147483646) + 1);
+  applyDataset(genByKind(kind, n, seed));
+}
+
+function applyDataset(G) {
+  pause();
+  buildSteps(G);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 对外测试接口 ===== */
+var BIP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  isBipartite: isBipartite,
+  maxMatching: maxMatching,
+  /* 以下为便于外部独立验证的辅助接口 */
+  renderAt: function (i) { cur = i; render(); },
+  setMode: function (m) { MODE = m; },
+  getMode: function () { return MODE; },
+  genByKind: genByKind,
+  generalMaxMatching: generalMaxMatching
+};
+if (typeof globalThis !== 'undefined') { globalThis.BIP_API = BIP_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('modeSel').addEventListener('change', function () {
+    MODE = $('modeSel').value;
+    if (CURRENT) { applyDataset(CURRENT); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+</script>
+</body>
+</html>

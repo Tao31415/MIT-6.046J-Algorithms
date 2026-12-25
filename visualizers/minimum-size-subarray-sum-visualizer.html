@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长度最小的子数组 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px} .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7} .sub b{color:#b9ccea;font-weight:600} .sub a{color:var(--accent);text-decoration:none} .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)} .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267} .btn:disabled{opacity:.35;cursor:not-allowed} .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none} .txtinput{width:350px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px} .grid>*{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto} .blk{margin-bottom:14px;transition:opacity .22s} .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)} .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284} .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff} .ln.active .no{color:var(--accent)}
+  .note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7} .note b{color:#9fc0e4;font-weight:600}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px} .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right} .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75} .banner.show{display:block} .banner b{color:#fff}
+  .stage{margin-top:10px;padding:10px 12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px} .node{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:40px;padding:0 10px;border-radius:9px;background:#14223a;border:1px solid #2b3f5e;color:#cfe0f5;font-family:ui-monospace,monospace;font-size:14px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+  .node.in{background:#0d2b3a;border-color:#1e6a86;color:#8fd8ff} .node.cur{background:#332709;border-color:var(--amber);color:#ffe6a1} .node.win{background:#0d251f;border-color:#1f5f51;color:#7defd6} .arrow{color:#42556f;font-size:13px;padding:0 3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:46px} .panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px} .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea} .mini ul{margin:0;padding-left:18px;font-size:11.5px;line-height:1.75;color:#8ea6c5}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb} .desc.t-expand{border-left-color:var(--amber)} .desc.t-shrink{border-left-color:var(--purple)} .desc.t-done{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px} .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd} .chip b{font-weight:700;color:#eaf3ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524} .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px} .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea} .ph-s{font-size:11.5px;color:#6b82a3} .hnote{font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291} kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>长度最小的子数组 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 209 · <b>滑动窗口</b> · 用左右指针维护和不小于目标的最短窗口，满足条件时左指针收缩<br>
+      配套笔记：<a href="../notes/60_链表栈与双指针专题.md"><code>notes/60_链表栈与双指针专题.md</code></a>（滑动窗口模板）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0" selected>默认样例</option><option value="1">无解</option><option value="2">单元素</option></select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="minsub">
+        <div class="fn">MIN-SUBARRAY-LEN(target, nums)</div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>left ← 0，sum ← 0，ans ← ∞</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>right 从 0 到 n-1：</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>    sum += nums[right]</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>    若 sum ≥ target，尝试收缩左指针</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>    更新 ans = min(ans, right - left + 1)</span></div>
+      </div>
+      <div class="note"><b>核心思想</b>：右指针负责扩展窗口，左指针负责收缩。只要当前和达到目标，就尝试把左边界向右移动，同时记录更短的合法窗口；收缩后仍满足条件时继续收缩。</div>
+      <div class="note"><b>复杂度</b>：左右指针都只前进不回退，时间 <span style="color:#ffd76a">O(n)</span>；只需维护当前和，空间 <span style="color:#63dcc2">O(1)</span>。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn wide" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay">▶ 播放</button>
+        <button class="btn wide" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">当前数组、滑动窗口与累计和</div>
+        <div class="chain" id="array"></div>
+        <div class="panels">
+          <div class="mini"><h4>状态</h4><ul><li>窗口：<b id="window">-</b></li><li>当前和：<b id="sum">0</b></li><li>目标：<b id="target">0</b></li><li>最短长度：<b id="ans">-</b></li></ul></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel">
+        <div class="ph"><span class="ph-t">状态</span><span class="ph-s">左指针 · 右指针 · 窗口和 · 最短长度</span></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　·　拖动进度条可任意跳转</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var target=0,nums=[],left=0,right=0,sum=0,ans=Infinity,opCount=0;
+function snap(st){steps.push(st);}
+function search(){
+  steps=[];opCount=0;left=0;right=0;sum=0;ans=Infinity;
+  snap({type:'init',line:'m1',tag:'expand',op:opCount,array:nums.slice(),left:left,right:right,windowSum:sum,ans:ans,target:target,desc:'初始化左指针、右指针和当前和，准备从右指针开始扩展窗口。'});
+  for(right=0;right<nums.length;right++){
+    opCount++;
+    sum+=nums[right];
+    snap({type:'expand',line:'m3',tag:'expand',op:opCount,array:nums.slice(),left:left,right:right,windowSum:sum,ans:ans,target:target,desc:'右指针移动到 <b>'+(right+1)+'</b>，把 <b>'+nums[right]+'</b> 加入窗口，当前和为 <b>'+sum+'</b>。'});
+    while(sum>=target){
+      opCount++;
+      var len=right-left+1;
+      if(len<ans){ans=len;}
+      snap({type:'shrink',line:'m5',tag:'shrink',op:opCount,array:nums.slice(),left:left,right:right,windowSum:sum,ans:ans,target:target,desc:'窗口和 <b>'+sum+'</b> 已达到目标，当前窗口长度 <b>'+len+'</b>，更新最短长度为 <b>'+ans+'</b>。'});
+      sum-=nums[left];
+      left++;
+      snap({type:'shrink',line:'m4',tag:'shrink',op:opCount,array:nums.slice(),left:left,right:right,windowSum:sum,ans:ans,target:target,desc:'左指针右移，从窗口中移除 <b>'+nums[left-1]+'</b>，当前和变为 <b>'+sum+'</b>，继续检查是否仍满足条件。'});
+    }
+  }
+  snap({type:'done',line:'m5',tag:'done',op:opCount,array:nums.slice(),left:left,right:right,windowSum:sum,ans:ans,target:target,desc:'扫描完成，最短长度为 <b>'+(ans===Infinity?'无解':ans)+'</b>。'});
+}
+function verify(){var best=Infinity;for(var i=0;i<nums.length;i++){var s=0;for(var j=i;j<nums.length;j++){s+=nums[j];if(s>=target){best=Math.min(best,j-i+1);break;}}}return ans===best?{ok:true,ans:ans===Infinity?0:ans}:{ok:false,expected:best===Infinity?0:best,actual:ans===Infinity?0:ans};}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',line&&lines[i].getAttribute('data-line')===line);var blks=document.querySelectorAll('.blk');for(var b=0;blks[b];b++)blks[b].classList.toggle('dim',line&&!blks[b].querySelector('.ln.active'));}
+function renderArray(st){var arr=st.array||nums;var html='';for(var i=0;i<arr.length;i++){var cls='node';if(i>=st.left&&i<=st.right)cls+=' win';if(i===st.left||i===st.right)cls+=' cur';html+='<span class="'+cls+'">'+arr[i]+'</span>';if(i<arr.length-1)html+='<span class="arrow">→</span>';}$('array').innerHTML=html;}
+function renderStatus(st){$('window').textContent='['+(st.left+1)+', '+(st.right+1)+']';$('sum').textContent=st.windowSum;$('target').textContent=target;$('ans').textContent=st.ans===Infinity?'无解':st.ans;$('desc').innerHTML=st.desc;$('desc').className='desc t-'+(st.tag||'expand');var chips=[];chips.push('<span class="chip">步骤 <b>'+(st.op||0)+'</b></span>');chips.push('<span class="chip">left <b>'+(st.left+1)+'</b></span>');chips.push('<span class="chip">right <b>'+(st.right+1)+'</b></span>');chips.push('<span class="chip">窗口和 <b>'+st.windowSum+'</b></span>');$('chips').innerHTML=chips.join('');}
+function render(){var st=steps[cur];if(!st)return;renderCode(st.line);renderArray(st);renderStatus(st);var ok=verify();$('verifyBanner').className='banner show';$('verifyBanner').innerHTML=ok.ok?'<b>✓ 独立校验通过</b>：滑动窗口最短长度与暴力枚举一致。':'<b>✗ 独立校验失败</b>：'+JSON.stringify(ok);$('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnFirst').disabled=cur===0;$('btnLast').disabled=cur===steps.length-1;}
+function go(i){var last=steps.length-1;cur=Math.max(0,Math.min(last,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},520/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function sample(n){if(String(n)==='0')return{target:7,nums:[2,3,1,2,4,3]};if(String(n)==='1')return{target:11,nums:[1,2,3]};return{target:4,nums:[4]};}
+function regen(){var s=sample($('sampleSel').value);target=s.target;nums=s.nums.slice();search();cur=0;render();}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};$('btnNew').onclick=regen;$('sampleSel').onchange=regen;$('scrub').oninput=function(){go(parseInt(this.value,10));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var MINSUB_API={buildSteps:function(targetInput,numsInput){target=targetInput;nums=numsInput.slice();search();return steps;},getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:regen};
+if(typeof globalThis!=='undefined')globalThis.MINSUB_API=MINSUB_API;
+regen();
+</script>
+</body>
+</html>

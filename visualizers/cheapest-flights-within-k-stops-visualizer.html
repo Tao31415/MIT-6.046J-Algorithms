@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K 站中转内最便宜的航班 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:196px}.txtinput.wide{width:300px}.txtinput.tiny{width:62px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.roundline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:9px}.roundbadge{padding:5px 9px;border-radius:8px;border:1px solid #2a4163;background:#11213a;font-family:ui-monospace,monospace;font-size:11px;color:#b9d0ec}.roundbadge b{color:#ffe08b}
+  .flights{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}.flight{padding:5px 8px;border-radius:8px;border:1px solid #243958;background:#0f1d32;font-family:ui-monospace,monospace;font-size:11px;color:#9fb7d4}.flight .price{color:#f7cd6e}.flight.scanned{opacity:.62}.flight.applied{border-color:#2b755e;background:#0e2a23;color:#a2f0dc}.flight.current{border-color:var(--amber);background:#332709;color:#ffe6a1;box-shadow:0 0 0 2px rgba(251,191,36,.12)}
+  .dist-title{font-size:10.5px;color:#6f86a5;margin:11px 0 6px}.distrow{display:grid;gap:6px;margin-bottom:7px}.distcell{position:relative;padding:8px 6px 7px;border:1px solid #273b59;border-radius:9px;background:#101d32;text-align:center;font-family:ui-monospace,monospace}.distcell small{display:block;font-size:9px;color:#6d83a2}.distcell b{font-size:14px;color:#dcecff}.distcell.inf b{color:#637998}.distcell.read{border-color:var(--accent);background:#102d40}.distcell.target{border-color:var(--purple);background:#211b3a}.distcell.write{border-color:var(--amber);background:#332709}.distcell.write b{color:#ffe5a0}.distcell.final{border-color:#2c8068;background:#0e2b24}.distcell.final b{color:#8af0d8}
+  .relax{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:10px}.relaxbox{padding:8px 9px;border:1px solid #1d304d;border-radius:9px;background:#0b1628;font-size:10.5px;color:#778dab}.relaxbox b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:13px;color:#dbeaff}.relaxbox.hot{border-color:#806320;background:#2a210e}.relaxbox.hot b{color:#ffe6a2}.relaxbox.ok{border-color:#2c755f;background:#0d2821}.relaxbox.ok b{color:#8ef0d8}
+  .desc{min-height:68px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-relax{border-left-color:var(--amber)}.desc.t-skip{border-left-color:#667b98}.desc.t-done{border-left-color:var(--green)}.desc.t-round{border-left-color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:620px){.txtinput{width:150px}.txtinput.wide{width:200px}.relax{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>K 站中转内最便宜的航班 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 787 · <b>Bellman–Ford 分层松弛</b> · 最多经过 k 个中转站（即至多 k+1 条边），求 src 到 dst 的最低总票价<br>
+      配套笔记：<a href="../notes/16_负权最短路.md"><code>notes/16_负权最短路.md</code></a>（Bellman–Ford 与分层最短路）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认中转</option><option value="1">禁止中转</option><option value="2">两站省钱</option><option value="3">不可达</option><option value="4">重复航班</option></select>
+    <span class="lbl">n</span>
+    <input class="txtinput tiny" id="nInput" value="4" aria-label="城市数量">
+    <span class="lbl">src</span>
+    <input class="txtinput tiny" id="srcInput" value="0" aria-label="起点">
+    <span class="lbl">dst</span>
+    <input class="txtinput tiny" id="dstInput" value="3" aria-label="终点">
+    <span class="lbl">k</span>
+    <input class="txtinput tiny" id="kInput" value="1" aria-label="最多中转站数">
+    <span class="lbl">航班 u,v,price</span>
+    <input class="txtinput wide" id="flightsInput" value="0,1,100;1,2,100;2,0,100;1,3,600;2,3,200" aria-label="航班列表">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="flight">
+        <div class="fn">FIND-CHEAPEST-PRICE(n, flights, src, dst, k)</div>
+        <div class="ln" data-line="f1"><span class="no">1</span><span>prev ← 全 ∞；prev[src] ← 0</span></div>
+        <div class="ln" data-line="f2"><span class="no">2</span><span>for round ← 1 to k + 1：</span></div>
+        <div class="ln" data-line="f3"><span class="no">3</span><span>    curr ← prev 的副本</span></div>
+        <div class="ln" data-line="f4"><span class="no">4</span><span>    for 每条航班 (u, v, price)：</span></div>
+        <div class="ln" data-line="f5"><span class="no">5</span><span>        candidate ← prev[u] + price</span></div>
+        <div class="ln" data-line="f6"><span class="no">6</span><span>        if candidate &lt; curr[v]：curr[v] ← candidate</span></div>
+        <div class="ln" data-line="f7"><span class="no">7</span><span>    若 curr 未变化：提前停止</span></div>
+        <div class="ln" data-line="f8"><span class="no">8</span><span>    prev ← curr</span></div>
+        <div class="ln" data-line="f9"><span class="no">9</span><span>return prev[dst] = ∞ ? −1 : prev[dst]</span></div>
+      </div>
+      <div class="note"><b>为什么读 prev 而不读 curr？</b> 第 r 轮只允许从“至多 r−1 条边”的旧表扩张一条边。若边 u→v 刚更新后又从 curr[u] 出发，同一轮就可能串起两条边，破坏“轮数 = 边数上限”的分层含义。</div>
+      <div class="note"><b>复杂度</b>：最多 k+1 轮，每轮扫描全部 E 条航班，时间 <span style="color:#ffd76a">O((k+1)E)</span>；只保留 prev/curr 等长度 n 的表，空间 <span style="color:#63dcc2">O(n)</span>。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">分层最短距离（prev 是上一轮旧表，curr 是本轮正在写的表）</div>
+        <div class="roundline">
+          <span class="roundbadge">第 <b id="roundText">0</b> / <span id="maxRoundText">1</span> 轮</span>
+          <span class="roundbadge">最多使用 <b id="edgeLimitText">0</b> 条边</span>
+          <span class="roundbadge">本轮更新 <b id="changedText">0</b> 次</span>
+        </div>
+        <div class="flights" id="flightView"></div>
+        <div class="dist-title">prev：上一轮（本轮只从这里读取）</div>
+        <div class="distrow" id="prevView"></div>
+        <div class="dist-title">curr：本轮（复制 prev 后只写这里）</div>
+        <div class="distrow" id="currView"></div>
+        <div class="relax">
+          <div class="relaxbox" id="boxEdge">当前航班<b>—</b></div>
+          <div class="relaxbox" id="boxRead">读取 prev[u]<b>—</b></div>
+          <div class="relaxbox" id="boxCandidate">候选费用<b>—</b></div>
+          <div class="relaxbox" id="boxOld">curr[v] 旧值<b>—</b></div>
+          <div class="relaxbox" id="boxNew">curr[v] 新值<b>—</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1,seed=787787;
+var cityCount=0,flightsValue=[],srcValue=0,dstValue=0,kValue=0,finalAnswer=0,finalDist=[];
+var samples=[
+  {n:4,flights:[[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]],src:0,dst:3,k:1},
+  {n:3,flights:[[0,1,100],[0,2,500],[1,2,100]],src:0,dst:2,k:0},
+  {n:4,flights:[[0,1,10],[1,2,10],[2,3,10],[0,3,100]],src:0,dst:3,k:2},
+  {n:3,flights:[[0,1,50],[1,2,50]],src:0,dst:2,k:0},
+  {n:2,flights:[[0,1,10],[0,1,5]],src:1,dst:1,k:0}
+];
+function copyFlights(list){return list.map(function(item){return[Number(item[0]),Number(item[1]),Number(item[2])];});}
+function copyDist(list){return list.map(function(value){return value;});}
+function formatMoney(value){
+  if(value===null||value===undefined)return '—';
+  if(!Number.isFinite(value))return '∞';
+  return String(value);
+}
+function buildSteps(n,flights,src,dst,k){
+  cityCount=Number(n);flightsValue=copyFlights(flights||[]);srcValue=Number(src);dstValue=Number(dst);kValue=Number(k);
+  steps=[];finalAnswer=0;finalDist=[];
+  var maxEdges=kValue+1,initial=[];
+  for(var c=0;c<cityCount;c++)initial.push(c===srcValue?0:Infinity);
+  var prev=initial.slice(),curr=null,round=0,changed=0,applied=[],edgeIndex=-1;
+  function snap(extra){
+    var st={
+      n:cityCount,flights:copyFlights(flightsValue),src:srcValue,dst:dstValue,k:kValue,maxEdges:maxEdges,
+      prev:copyDist(prev),curr:curr===null?null:copyDist(curr),round:round,
+      changed:changed,applied:applied.slice(),edgeIndex:edgeIndex,
+      u:null,v:null,price:null,prevU:null,candidate:null,oldTarget:null,afterTarget:null,canRelax:false,
+      phase:'init',line:'f1',tag:'build',answer:null,final:false,desc:''
+    };
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'f1',phase:'init',tag:'build',desc:'初始化：prev['+srcValue+'] = 0，其余城市距离为 ∞。此时最多使用 0 条边。'});
+  for(round=1;round<=maxEdges;round++){
+    curr=prev.slice();changed=0;applied=[];edgeIndex=-1;
+    snap({line:'f3',phase:'round-start',tag:'round',desc:'第 <b>'+round+'</b> 轮开始：允许最多 '+round+' 条边。curr 先复制 prev；这一轮只从 prev 读取、只向 curr 写入。'});
+    for(var ei=0;ei<flightsValue.length;ei++){
+      edgeIndex=ei;
+      var flight=flightsValue[ei],u=flight[0],v=flight[1],price=flight[2];
+      var prevU=prev[u],candidate=Number.isFinite(prevU)?prevU+price:Infinity,oldTarget=curr[v];
+      var canRelax=Number.isFinite(candidate)&&candidate<oldTarget;
+      var skipReason=!Number.isFinite(prevU)?'prev['+u+'] 为 ∞，这条航班无法从上一轮状态出发。':candidate<oldTarget?'候选值严格更小，可以松弛。':'候选值不小于 curr['+v+']，本边不更新。';
+      snap({line:'f5',edgeIndex:ei,u:u,v:v,price:price,prevU:prevU,candidate:candidate,oldTarget:oldTarget,afterTarget:oldTarget,canRelax:canRelax,phase:'scan',tag:'skip',desc:'检查航班 <b>'+u+' → '+v+'（票价 '+price+'）</b>：candidate = prev['+u+'] + '+price+' = '+formatMoney(prevU)+' + '+price+' = <b>'+formatMoney(candidate)+'</b>；curr['+v+'] 旧值为 '+formatMoney(oldTarget)+'。'+skipReason});
+      if(canRelax){
+        curr[v]=candidate;changed++;applied.push(ei);
+        snap({line:'f6',edgeIndex:ei,u:u,v:v,price:price,prevU:prevU,candidate:candidate,oldTarget:oldTarget,afterTarget:candidate,canRelax:true,phase:'relax',tag:'relax',desc:'松弛成功：写入本轮副本，curr['+v+'] 从 <b>'+formatMoney(oldTarget)+'</b> 更新为 <b>'+candidate+'</b>。右侧 curr 变化不会影响本轮的 prev 读取。'});
+      }
+    }
+    edgeIndex=-1;
+    snap({line:'f7',phase:'round-end',tag:'commit',desc:'第 <b>'+round+'</b> 轮航班全部检查完：本轮共更新 <b>'+changed+'</b> 个距离。curr 是允许至多 '+round+' 条边时得到的新表，下一步准备写回 prev。'});
+    prev=curr.slice();
+    if(changed===0||round===maxEdges){
+      finalDist=prev.slice();finalAnswer=Number.isFinite(prev[dstValue])?prev[dstValue]:-1;
+      snap({line:'f9',phase:'done',tag:'done',answer:finalAnswer,final:true,desc:(changed===0?'本轮没有任何距离改变，后续轮次也不会再变化，提前停止。':'已经用满 k+1 = '+maxEdges+' 条边的额度。')+'最终 prev['+dstValue+'] = '+formatMoney(prev[dstValue])+'，答案为 <b>'+finalAnswer+'</b>。'});
+      break;
+    }
+  }
+  return steps;
+}
+function independentBestCost(n,flights,src,dst,k){
+  if(src===dst)return 0;
+  var adj={};for(var i=0;i<n;i++)adj[i]=[];
+  for(var e=0;e<flights.length;e++)adj[flights[e][0]].push([flights[e][1],flights[e][2]]);
+  var memo={};
+  function solve(city,remainingEdges){
+    if(city===dst)return 0;
+    if(remainingEdges===0)return Infinity;
+    var key=city+'|'+remainingEdges;
+    if(key in memo)return memo[key];
+    var best=Infinity,edges=adj[city]||[];
+    for(var i=0;i<edges.length;i++){
+      var tail=solve(edges[i][0],remainingEdges-1);
+      if(Number.isFinite(tail))best=Math.min(best,edges[i][1]+tail);
+    }
+    memo[key]=best;return best;
+  }
+  var answer=solve(src,k+1);
+  return Number.isFinite(answer)?answer:-1;
+}
+function verify(){
+  var expected=independentBestCost(cityCount,flightsValue,srcValue,dstValue,kValue);
+  var last=steps.length?steps[steps.length-1]:null;
+  if(!last||!last.final)return{ok:false,reason:'缺少终局快照'};
+  if(finalAnswer!==expected||last.answer!==expected)return{ok:false,reason:'分层松弛与独立记忆化搜索不一致',expected:expected,actual:finalAnswer};
+  if(finalDist.length!==cityCount)return{ok:false,reason:'终局距离表长度不匹配'};
+  return{ok:true,answer:finalAnswer,expected:expected};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderFlights(st){
+  var html='';
+  for(var i=0;i<st.flights.length;i++){
+    var f=st.flights[i],cls='flight';
+    if(i===st.edgeIndex)cls+=' current';else if(i<st.edgeIndex)cls+=' scanned';
+    if(st.applied.indexOf(i)>=0)cls+=' applied';
+    html+='<span class="'+cls+'">'+f[0]+' → '+f[1]+' <span class="price">'+f[2]+'</span></span>';
+  }
+  $('flightView').innerHTML=html||'<span class="empty">没有航班</span>';
+}
+function renderDist(id,dist,st,isCurr){
+  if(!dist){$(id).style.gridTemplateColumns='repeat('+Math.max(1,st.n)+',minmax(0,1fr))';$(id).innerHTML='<div class="distcell inf"><small>curr 尚未创建</small><b>—</b></div>';return;}
+  $(id).style.gridTemplateColumns='repeat('+dist.length+',minmax(0,1fr))';
+  var html='';
+  for(var i=0;i<dist.length;i++){
+    var cls='distcell'+(Number.isFinite(dist[i])?'':' inf');
+    if(isCurr&&!st.final&&st.edgeIndex>=0&&i===st.v&&st.canRelax)cls+=' write';
+    if(st.src===i&&st.phase==='init')cls+=' read';
+    if(st.u===i&&!isCurr&&st.edgeIndex>=0)cls+=' read';
+    if(st.v===i&&isCurr&&st.edgeIndex>=0&&!st.final)cls+=' target';
+    if(st.final&&i===st.dst)cls+=' final';
+    html+='<div class="'+cls+'"><small>城市 '+i+'</small><b>'+formatMoney(dist[i])+'</b></div>';
+  }
+  $(id).innerHTML=html;
+}
+function setBox(id,title,value,cls){
+  $(id).className='relaxbox'+(cls?' '+cls:'');
+  $(id).innerHTML=title+'<b>'+value+'</b>';
+}
+function renderRelax(st){
+  if(st.edgeIndex<0||st.u===null){
+    setBox('boxEdge','当前航班','—');setBox('boxRead','读取 prev[u]','—');setBox('boxCandidate','候选费用','—');setBox('boxOld','curr[v] 旧值','—');setBox('boxNew','curr[v] 新值','—');
+    return;
+  }
+  setBox('boxEdge','航班 '+st.u+' → '+st.v,'票价 '+st.price,'hot');
+  setBox('boxRead','读取 prev['+st.u+']',formatMoney(st.prevU),Number.isFinite(st.prevU)?'':'hot');
+  setBox('boxCandidate','候选费用',formatMoney(st.candidate),Number.isFinite(st.candidate)?'':'hot');
+  setBox('boxOld','curr['+st.v+'] 旧值',formatMoney(st.oldTarget));
+  setBox('boxNew','curr['+st.v+'] 新值',formatMoney(st.afterTarget),st.canRelax?'ok':'');
+}
+function renderFormula(st){
+  $('formulaBox').innerHTML='本轮到上轮<br>dist<sub>r</sub>[v] = min( dist<sub>r−1</sub>[v], min<sub>u→v</sub>(dist<sub>r−1</sub>[u] + price) )<br>最多边数：k + 1 = <strong>'+st.maxEdges+'</strong><br>当前轮：<strong>'+st.round+'</strong>，终局答案：<strong>'+finalAnswer+'</strong>';
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderFlights(st);renderDist('prevView',st.prev,st,false);renderDist('currView',st.curr,st,true);renderRelax(st);renderFormula(st);
+  $('roundText').textContent=st.round;$('maxRoundText').textContent=st.maxEdges;$('edgeLimitText').textContent=st.round;$('changedText').textContent=st.changed;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var chips=[];chips.push('<span class="chip">src <b>'+st.src+'</b></span>');chips.push('<span class="chip">dst <b>'+st.dst+'</b></span>');chips.push('<span class="chip">k <b>'+st.k+'</b></span>');chips.push('<span class="chip">本轮更新 <b>'+st.changed+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：分层松弛答案 '+result.answer+' 与记忆化搜索最优值 '+result.expected+' 一致。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},560/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(n,flights,src,dst,k){buildSteps(n,flights,src,dst,k);cur=0;pause();render();}
+function setFields(item){
+  $('nInput').value=String(item.n);$('srcInput').value=String(item.src);$('dstInput').value=String(item.dst);$('kInput').value=String(item.k);
+  $('flightsInput').value=item.flights.map(function(f){return f.join(',');}).join(';');$('inputMsg').textContent='';
+}
+function regenSample(){
+  var item=samples[Number($('sampleSel').value)||0];setFields(item);load(item.n,item.flights,item.src,item.dst,item.k);
+}
+function parseFlights(text){
+  var pieces=String(text||'').trim().split(/[;；]+/).filter(Boolean),out=[];
+  if(pieces.length>10)return{error:'航班数量上限为 10'};
+  for(var i=0;i<pieces.length;i++){
+    var p=pieces[i].trim().split(/[\s,，]+/).filter(Boolean);
+    if(p.length!==3||p.some(function(x){return !/^\d+$/.test(x);}))return{error:'每条航班必须写成 u,v,price 三个非负整数'};
+    var u=Number(p[0]),v=Number(p[1]),price=Number(p[2]);
+    if(price>999)return{error:'单张票价上限为 999'};out.push([u,v,price]);
+  }
+  return{flights:out};
+}
+function parseIntegerField(id,name,min,max){
+  var text=String($(id).value||'').trim();
+  if(!/^\d+$/.test(text))return{error:name+' 必须是非负整数'};
+  var value=Number(text);if(value<min||value>max)return{error:name+' 范围应为 '+min+'–'+max};return{value:value};
+}
+function applyCustom(){
+  var n=parseIntegerField('nInput','城市数 n',1,7),src=parseIntegerField('srcInput','起点 src',0,6),dst=parseIntegerField('dstInput','终点 dst',0,6),k=parseIntegerField('kInput','中转数 k',0,5);
+  var parsed=parseFlights($('flightsInput').value);
+  if(n.error||src.error||dst.error||k.error||parsed.error){$('inputMsg').textContent=n.error||src.error||dst.error||k.error||parsed.error;return;}
+  if(src.value>=n.value||dst.value>=n.value){$('inputMsg').textContent='src 与 dst 必须小于城市数 n';return;}
+  for(var i=0;i<parsed.flights.length;i++){
+    if(parsed.flights[i][0]>=n.value||parsed.flights[i][1]>=n.value){$('inputMsg').textContent='航班城市编号必须小于 n';return;}
+  }
+  $('inputMsg').textContent='';load(n.value,parsed.flights,src.value,dst.value,k.value);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=3+(seed%4),src=0,dst=n-1,k=seed%3,flights=[];
+  for(var i=1;i<n;i++){seed=(seed*1664525+1013904223)>>>0;flights.push([i-1,i,5+seed%30]);}
+  for(var e=0;e<2;e++){seed=(seed*1664525+1013904223)>>>0;var u=seed%n;seed=(seed*1664525+1013904223)>>>0;var v=seed%n;seed=(seed*1664525+1013904223)>>>0;if(u!==v)flights.push([u,v,10+seed%40]);}
+  var item={n:n,flights:flights,src:src,dst:dst,k:k};setFields(item);load(n,flights,src,dst,k);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var CHEAPFLIGHT_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(n,flights,src,dst,k){load(n,flights,src,dst,k);}};
+if(typeof globalThis!=='undefined')globalThis.CHEAPFLIGHT_API=CHEAPFLIGHT_API;
+regenSample();
+</script>
+</body>
+</html>

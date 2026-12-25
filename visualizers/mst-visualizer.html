@@ -1,0 +1,1693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小生成树 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  select:disabled{opacity:.4}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .col-right{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  /* 算法模式：隐藏与当前算法无关的代码块 */
+  .code-card.m-kruskal .blk[data-blk="prim"]{display:none}
+  .code-card.m-prim .blk[data-blk="kruskal"],.code-card.m-prim .blk[data-blk="uf"]{display:none}
+  .code-card.d-directed .blk[data-blk="prim"]{display:none}
+
+  /* ---------- 知识点卡 ---------- */
+  .note-card{padding:12px 14px}
+  .note-card h3{margin:0 0 8px;font-size:13px;color:#b9ccea;font-weight:600}
+  .note-card ol{margin:0;padding-left:18px;font-size:12px;color:#8ea6c5;line-height:1.85}
+  .note-card ol b{color:#dbe8fb}
+  .note-card code{font-family:ui-monospace,monospace;color:#7defd6;font-size:11.5px}
+  .note-card .warn{color:#ffd76a}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .panes{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  .pane{flex:1 1 380px;min-width:0}
+  .pane.hide{display:none}
+  .pane-head{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+  .pane-badge{
+    font-family:ui-monospace,monospace;font-size:11px;font-weight:700;letter-spacing:.6px;
+    padding:3px 9px;border-radius:7px;border:1px solid transparent;
+  }
+  .pb-k{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .pb-p{background:#13233c;border-color:#2c4267;color:#8ec9f0}
+  .pane.focus .pane-badge{box-shadow:0 0 0 2px rgba(56,189,248,.32)}
+  .pane-sub{font-size:11.5px;color:#6b82a3}
+
+  /* 图视图 */
+  .graph{
+    position:relative;width:100%;height:400px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .panes.both .graph{height:350px}
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .nodes{z-index:2}
+  .edge{
+    position:absolute;height:2px;background:#24354f;color:#24354f;
+    border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s;
+  }
+  .edge.e-mst,.edge.e-tree{background:var(--leftc);color:var(--leftc);height:4px;box-shadow:0 0 10px rgba(45,212,191,.55)}
+  .edge.e-cand{background:#2b6f9b;color:#2b6f9b;height:3px;opacity:.9}
+  .edge.e-cur{background:var(--pivot);color:var(--pivot);height:4px;box-shadow:0 0 12px rgba(251,191,36,.75)}
+  .edge.e-rej{background:var(--rightc);color:var(--rightc);height:4px;box-shadow:0 0 12px rgba(251,113,133,.6)}
+  .edge.e-path{background:var(--accent);color:var(--accent);height:3px;box-shadow:0 0 10px rgba(56,189,248,.7)}
+  .edge.e-non{background:var(--pending);color:var(--pending);opacity:.5}
+  .edge.e-diff{box-shadow:0 0 0 1px rgba(251,191,36,.75),0 0 12px rgba(251,191,36,.45)}
+  .edge.e-dir::after{
+    content:'';position:absolute;right:-1px;top:-4px;width:0;height:0;
+    border-left:9px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;
+  }
+  .ew{
+    position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:10.5px;line-height:1;
+    padding:2px 5px;border-radius:6px;background:#0b1524;border:1px solid #24354f;color:#8ea6c5;
+  }
+  .ew.w-mst{color:#7defd6;border-color:#1d5f57;background:#0b211f}
+  .ew.w-cur{color:#ffe08f;border-color:#6b5113;background:#2a2008}
+  .ew.w-path{color:#b7ecff;border-color:#1e6a86;background:#0b2231}
+  .ew.w-cand{color:#9fd6f5;border-color:#2b6f9b;background:#0b1a26}
+  .ew.w-diff{border-color:var(--pivot);color:#ffe08f;font-weight:700}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s;
+  }
+  .node.n-tree{background:linear-gradient(180deg,#5fe3c6,#22b39a);color:#04231f;border-color:#7defd6;box-shadow:0 0 0 3px rgba(45,212,191,.25)}
+  .node.n-cand{border-color:#3f7ba6;color:#9fd6f5}
+  .node.n-cur{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#ffe08f;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .node.n-find{border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.28);color:#b7ecff}
+
+  /* 侧栏：排序列表 / 并查集 / 优先队列 */
+  .side{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0b1524;padding:8px 10px}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .srow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px}
+  .srow .sl{font-size:10.5px;color:#5f7799;flex:none;width:56px}
+  .echip{
+    font-family:ui-monospace,monospace;font-size:10.5px;padding:2px 6px;border-radius:6px;
+    background:#13203a;border:1px solid #1e2e49;color:#8fa6c6;white-space:nowrap;
+  }
+  .echip.ec-done{background:#0e2b28;border-color:#1d5f57;color:#7defd6}
+  .echip.ec-cur{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .echip.ec-pick{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .setchip{
+    font-family:ui-monospace,monospace;font-size:10.5px;padding:3px 8px;border-radius:7px;
+    background:#111d31;border:1px solid #1d2c44;color:#a9c0dd;
+  }
+  .setchip .sn{color:#6b82a3;margin-right:4px}
+  .mono{font-family:ui-monospace,monospace;font-size:10.5px;color:#7e94b4;line-height:1.7;word-break:break-all}
+  .mono b{color:#b7ecff;font-weight:600}
+
+  .heaprow{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+  .hcell{
+    min-width:60px;padding:4px 7px;border-radius:9px;text-align:center;
+    background:#13203a;border:1px solid #1e2e49;
+    font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;
+    transition:background .2s,border-color .2s;
+  }
+  .hcell .hi{font-size:9px;color:#4a6284}
+  .hcell .hv{font-size:14px;font-weight:700;color:#eaf3ff;line-height:1.3}
+  .hcell .hk{font-size:10px;color:#8fa6c6}
+  .hcell .he{font-size:9px;color:#5f7799}
+  .hcell.h-min{background:#103040;border-color:#1e6a86}
+  .hcell.h-min .hv{color:#c8f0ff}
+  .hcell.h-change{background:#2a2008;border-color:#6b5113}
+  .hcell.h-change .hv{color:#ffd76a}
+  .hcell.h-path{box-shadow:0 0 0 2px rgba(251,191,36,.45)}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-sort{border-left-color:#a78bfa}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-find{border-left-color:#60a5fa}
+  .desc.t-accept,.desc.t-add{border-left-color:var(--leftc)}
+  .desc.t-reject{border-left-color:var(--rightc)}
+  .desc.t-union{border-left-color:var(--placed)}
+  .desc.t-push{border-left-color:var(--accent)}
+  .desc.t-decrease,.desc.t-extract{border-left-color:var(--pivot)}
+  .desc.t-finish{border-left-color:#34d399}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+
+  .nowarn{
+    display:none;margin-top:10px;padding:12px 14px;border-radius:10px;
+    background:#2a2008;border:1px solid #6b5113;color:#ffd76a;font-size:12.5px;line-height:1.8;
+  }
+  .pane.nw .graph,.pane.nw .side,.pane.nw .legend{display:none}
+  .pane.nw .nowarn{display:block}
+
+  /* ---------- 对比表 ---------- */
+  .cmp-card h3{margin:0 0 10px;font-size:13px;color:#b9ccea;font-weight:600}
+  table.cmp{width:100%;border-collapse:collapse;font-size:12px}
+  table.cmp th,table.cmp td{padding:6px 9px;border-bottom:1px solid #17243c;text-align:left;vertical-align:top}
+  table.cmp th{color:#8ea6c5;font-weight:600;font-size:11.5px}
+  table.cmp td:first-child{color:#7e94b4;width:30%}
+  table.cmp td.v{font-family:ui-monospace,monospace;color:#dbe8fb}
+  table.cmp td.na{font-family:ui-monospace,monospace;color:#6b82a3}
+  table.cmp tr.hi td.v{color:#7defd6}
+  .cmp-note{margin-top:10px;font-size:11.5px;color:#8ea6c5;line-height:1.8;border-top:1px dashed #1c2a41;padding-top:9px}
+  .cmp-note b{color:#dbe8fb}
+  .cmp-note .warn{color:#ffd76a}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panes{flex-direction:column}
+    .panes .pane{flex:1 1 auto;width:100%}
+    .graph,.panes.both .graph{height:320px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>最小生成树 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 23 章 · <b>最小生成树 Minimum Spanning Tree</b> · Kruskal 与 Prim 双算法对照 · 本页属 <b>L16 讲次</b>补充材料
+      <b>配套笔记</b>：<a class="notelink" href="../notes/56_最小生成树.md"><code>notes/56_最小生成树.md</code></a>（CLRS 第 3 版 §23.1–§23.2 · 讲义 L16 Greedy-and-MST）
+    <br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">图类型</span>
+    <select id="dirSel">
+      <option value="undirected" selected>无向图</option>
+      <option value="directed">有向图</option>
+    </select>
+    <span class="lbl">顶点数 n</span>
+    <select id="sizeSel">
+      <option value="5">5</option>
+      <option value="6">6</option>
+      <option value="7" selected>7</option>
+      <option value="8">8</option>
+      <option value="10">10</option>
+      <option value="12">12</option>
+    </select>
+    <span class="lbl">边密度</span>
+    <select id="densSel">
+      <option value="0.2">稀疏</option>
+      <option value="0.4" selected>中等</option>
+      <option value="0.65">稠密</option>
+      <option value="1">完全图</option>
+    </select>
+    <span class="lbl">算法</span>
+    <select id="algoSel">
+      <option value="kruskal" selected>Kruskal</option>
+      <option value="prim">Prim</option>
+      <option value="both">两者同屏对比</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+    <button class="btn" id="btnSync" style="display:none">▶ 同步播放</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card m-kruskal" id="codeCard">
+      <div class="blk" data-blk="mst">
+        <div class="fn">MST(G) <span>← §23.1 生长最小生成树</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>T = ∅</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>while T 还不是 G 的生成树</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>    选一条跨越割 (T, V − T) 的最小边 e</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>    T = T ∪ {e}</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>return T</span></div>
+      </div>
+
+      <div class="blk" data-blk="kruskal">
+        <div class="fn">MST-KRUSKAL(G) <span>← §23.2</span></div>
+        <div class="ln" data-line="k1"><span class="no">1</span><span>for 每个顶点 v ∈ V[G]</span></div>
+        <div class="ln" data-line="k2"><span class="no">2</span><span>    MAKE-SET(v)</span></div>
+        <div class="ln" data-line="k3"><span class="no">3</span><span>A = ∅</span></div>
+        <div class="ln" data-line="k4"><span class="no">4</span><span>for 每条边 e ∈ E[G]，按权值非降序</span></div>
+        <div class="ln" data-line="k5"><span class="no">5</span><span>    if FIND(e.u) ≠ FIND(e.v)</span></div>
+        <div class="ln" data-line="k6"><span class="no">6</span><span>        A = A ∪ {e}</span></div>
+        <div class="ln" data-line="k7"><span class="no">7</span><span>        UNION(e.u, e.v)</span></div>
+        <div class="ln" data-line="k8"><span class="no">8</span><span>return A</span></div>
+      </div>
+
+      <div class="blk" data-blk="uf">
+        <div class="fn">MAKE-SET / FIND / UNION <span>← 并查集</span></div>
+        <div class="ln" data-line="u1"><span class="no">1</span><span>MAKE-SET(x)  parent[x] = x, rank[x] = 0</span></div>
+        <div class="ln" data-line="u2"><span class="no">2</span><span>FIND(x)      沿 parent 上溯到根</span></div>
+        <div class="ln" data-line="u3"><span class="no">3</span><span>              途中做路径压缩</span></div>
+        <div class="ln" data-line="u4"><span class="no">4</span><span>UNION(x, y)  rx = FIND(x), ry = FIND(y)</span></div>
+        <div class="ln" data-line="u5"><span class="no">5</span><span>              若 rx = ry 说明会成环，什么都不做</span></div>
+        <div class="ln" data-line="u6"><span class="no">6</span><span>              否则按秩合并：小秩挂到大秩下</span></div>
+      </div>
+
+      <div class="blk" data-blk="prim">
+        <div class="fn">MST-PRIM(G, r) <span>← §23.2</span></div>
+        <div class="ln" data-line="p1"><span class="no">1</span><span>for 每个顶点 v ∈ V[G]</span></div>
+        <div class="ln" data-line="p2"><span class="no">2</span><span>    key[v] = +∞</span></div>
+        <div class="ln" data-line="p3"><span class="no">3</span><span>    parent[v] = NIL</span></div>
+        <div class="ln" data-line="p4"><span class="no">4</span><span>key[r] = 0</span></div>
+        <div class="ln" data-line="p5"><span class="no">5</span><span>Q = V[G] 的最小优先队列（键为 key）</span></div>
+        <div class="ln" data-line="p6"><span class="no">6</span><span>while Q ≠ ∅</span></div>
+        <div class="ln" data-line="p7"><span class="no">7</span><span>    u = EXTRACT-MIN(Q)</span></div>
+        <div class="ln" data-line="p8"><span class="no">8</span><span>    for 每个 v ∈ Adj[u]</span></div>
+        <div class="ln" data-line="p9"><span class="no">9</span><span>        if v ∈ Q 且 key[v] &gt; w(u, v)</span></div>
+        <div class="ln" data-line="p10"><span class="no">10</span><span>            key[v] = w(u, v)   ← decrease-key</span></div>
+        <div class="ln" data-line="p11"><span class="no">11</span><span>            parent[v] = u</span></div>
+        <div class="ln" data-line="p12"><span class="no">12</span><span>return {(parent[v], v) | v ≠ r}</span></div>
+      </div>
+
+      <div class="code-note">
+        两种算法都在做同一件事：<b>不断把跨越割的最小边加进 T</b>。<br>
+        区别只在"候选边从哪来"：<br>
+        · Kruskal：候选边 = <b>排序后还没考察的边</b>，需要并查集判断成环<br>
+        · Prim：候选边 = <b>已选集合与未选集合之间的边</b>，用最小优先队列维护
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <div class="col-right">
+      <section class="card">
+        <div class="panes" id="panes">
+
+          <!-- ---------- KRUSKAL 面板 ---------- -->
+          <div class="pane" id="kPane">
+            <div class="pane-head">
+              <span class="pane-badge pb-k">KRUSKAL</span>
+              <span class="pane-sub">先排序边 → 再用并查集判环</span>
+            </div>
+            <div class="transport">
+              <button class="btn" id="kFirst" title="回到开头">⏮</button>
+              <button class="btn wide" id="kPrev" title="上一步（←）">◀ 上一步</button>
+              <button class="btn primary wide" id="kPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+              <button class="btn wide" id="kNext" title="下一步（→）">下一步 ▶</button>
+              <button class="btn" id="kLast" title="跳到结尾">⏭</button>
+              <input class="scrub" id="kScrub" type="range" min="0" max="0" value="0" step="1">
+              <span class="counter" id="kCounter">1 / 1</span>
+            </div>
+
+            <div class="graph" id="kGraph">
+              <div class="edges" id="kEdges"></div>
+              <div class="nodes" id="kNodes"></div>
+            </div>
+
+            <div class="side" id="kSide">
+              <div class="sbox">
+                <div class="st"><b>边序对比</b><span>原始顺序 → 排序后（非降序）</span></div>
+                <div class="srow"><span class="sl">原始</span><span id="kOrig"></span></div>
+                <div class="srow"><span class="sl">当前</span><span id="kOrder"></span></div>
+              </div>
+              <div class="sbox">
+                <div class="st"><b>并查集</b><span id="kComp"></span></div>
+                <div class="srow" id="kSets" style="margin-bottom:6px"></div>
+                <div class="mono" id="kParent"></div>
+                <div class="mono" id="kPath"></div>
+              </div>
+            </div>
+
+            <div class="legend">
+              <span class="lg"><i class="dot" style="background:#22b39a"></i>已选边（树边）</span>
+              <span class="lg"><i class="dot" style="background:#42556f"></i>非树边</span>
+              <span class="lg"><i class="dot" style="background:#f0a91c"></i>当前考察的边</span>
+              <span class="lg"><i class="dot" style="background:#e85c6d"></i>拒绝（会成环）</span>
+              <span class="lg"><i class="dot" style="background:#38bdf8"></i>成环路径</span>
+              <span class="lg"><i class="dot" style="background:#8298b8"></i>顶点边框色 = 所属连通分量</span>
+            </div>
+
+            <div class="desc" id="kDesc">准备开始…</div>
+            <div class="chips" id="kChips"></div>
+          </div>
+
+          <!-- ---------- PRIM 面板 ---------- -->
+          <div class="pane hide" id="pPane">
+            <div class="pane-head">
+              <span class="pane-badge pb-p">PRIM</span>
+              <span class="pane-sub">邻接表 + 最小优先队列</span>
+            </div>
+            <div class="transport">
+              <button class="btn" id="pFirst" title="回到开头">⏮</button>
+              <button class="btn wide" id="pPrev" title="上一步（←）">◀ 上一步</button>
+              <button class="btn primary wide" id="pPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+              <button class="btn wide" id="pNext" title="下一步（→）">下一步 ▶</button>
+              <button class="btn" id="pLast" title="跳到结尾">⏭</button>
+              <input class="scrub" id="pScrub" type="range" min="0" max="0" value="0" step="1">
+              <span class="counter" id="pCounter">1 / 1</span>
+            </div>
+
+            <div class="graph" id="pGraph">
+              <div class="edges" id="pEdges"></div>
+              <div class="nodes" id="pNodes"></div>
+            </div>
+
+            <div class="side" id="pSide">
+              <div class="sbox">
+                <div class="st"><b>最小优先队列（候选边堆）</b><span id="pHeapInfo"></span></div>
+                <div class="heaprow" id="pHeap"></div>
+              </div>
+              <div class="sbox">
+                <div class="st"><b>树集合 S 与键值</b><span id="pTreeInfo"></span></div>
+                <div class="srow" id="pTree" style="margin-bottom:6px"></div>
+                <div class="mono" id="pKey"></div>
+              </div>
+            </div>
+
+            <div class="legend">
+              <span class="lg"><i class="dot" style="background:#22b39a"></i>树边（已选）</span>
+              <span class="lg"><i class="dot" style="background:#2b6f9b"></i>候选边（在堆里）</span>
+              <span class="lg"><i class="dot" style="background:#42556f"></i>非树边</span>
+              <span class="lg"><i class="dot" style="background:#f0a91c"></i>本轮取出的边</span>
+              <span class="lg"><i class="dot" style="background:#ffd76a"></i>键值刚被 decrease-key</span>
+            </div>
+
+            <div class="desc" id="pDesc">准备开始…</div>
+            <div class="chips" id="pChips"></div>
+
+            <div class="nowarn">
+              <b>Prim 只适用于无向图。</b><br>
+              有向图上的"最小生成树"是<b>最小树形图</b>：每条边都有方向，要为每个非根顶点选一条入边且不能成环，
+              需要 Chu–Liu/Edmonds 之类的算法，割性质也要改成"入边割"版本。
+              本页在有向图模式下让 Kruskal 作用于<b>底层无向图</b>（同一对顶点取权值较小的弧），
+              并在对比表里把 Prim 标为「不适用」。
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="card cmp-card">
+        <h3>两算法对比（实测数据）</h3>
+        <table class="cmp" id="cmpTable"></table>
+        <div class="cmp-note" id="cmpNote"></div>
+      </section>
+
+      <section class="card note-card">
+        <h3>教学要点</h3>
+        <ol>
+          <li><b>割性质（cut property）</b>：对任意割 (S, V−S)，跨越该割的<b>最小权边</b>一定属于某棵 MST。Kruskal 与 Prim 每一步都在挑这样的边，所以安全。</li>
+          <li><b>环性质（cycle property）</b>：任意环上<b>权值最大</b>的边一定不在任何 MST 中。Kruskal 拒绝一条边时，正是在用环性质。</li>
+          <li><b>为什么 Kruskal 要排序、Prim 不用</b>：Kruskal 的候选边来自"还没考察的全部边"，只有把边排好序才能保证每次拿到的都是当前最小的那条，代价 O(m log m)；Prim 的候选边只来自"树与非树之间"，用一个最小优先队列就够，扫描邻接表 O(m) 即可。</li>
+          <li><b>并查集为什么能高效判环</b>：FIND 沿 parent 上溯到根，<b>路径压缩</b>让沿途结点直接挂到根上；<b>按秩合并</b>让树高保持在 O(log n)，因此一次 FIND 近似 O(1)，整趟 Kruskal 近似 O(m)。</li>
+          <li><b>MST 总权值最小 ≠ 最短路径</b>：MST 最小化的是<b>整棵树的总权值</b>，最短路径最小化的是<b>单条路径的权值</b>。例如 A−B=1、A−C=10、B−C=10，MST 取 A−B 与 B−C（总权 11），但 A 到 C 的最短路径是直连边 A−C（权 10），比 MST 上那条路径（1+10=11）更短 —— <b>MST 上不保证存在最短路径</b>。</li>
+          <li><b>MST 可能不唯一</b>：当某条边的权值与环上其它边并列时，可以换掉它得到另一棵<b>总权值相同</b>的树。因此 Kruskal 与 Prim 可能给出不同的树，但总权值一定相同。</li>
+          <li><b>适用场景</b>：Kruskal 适合稀疏图、边集独立给出的场景；Prim 适合稠密图、邻接表已经就绪的场景。</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   最小生成树可视化器
+   架构：先跑一遍带仪器的算法，把每一步做成不可变快照存进 steps[]，
+        再由 render(cur) 画到 DOM —— 这样才能单步前进/后退/拖进度条/自动播放。
+   ========================================================================== */
+
+/* ==CORE-BEGIN== */
+/* --------------------------------------------------------------------------
+   以下是「核心算法区」：纯逻辑，不触碰任何 DOM，可以被 Node 直接抽取做对拍。
+   -------------------------------------------------------------------------- */
+
+/* ---------- 线性同余随机数：同一个 seed 必然生成同一张图（可复现） ---------- */
+function lcg(seed) {
+  var s = (seed >>> 0) || 1;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/* ---------- 只读地求 parent 数组里的根（不做路径压缩，避免污染状态） ---------- */
+function rootOf(parent, x) {
+  while (parent[x] !== x) { x = parent[x]; }
+  return x;
+}
+
+/* ---------- 连通性修复：保证图至少存在一棵生成树 ---------- */
+function groupOf(n, find) {
+  var map = {}, list = [], i;
+  for (i = 0; i < n; i++) {
+    var r = find(i);
+    if (!map[r]) { map[r] = []; list.push(map[r]); }
+    map[r].push(i);
+  }
+  return list;
+}
+
+function ensureConnected(n, edges, directed, rnd) {
+  var parent = [], i;
+  for (i = 0; i < n; i++) { parent[i] = i; }
+  function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+  function unite(a, b) { var ra = find(a), rb = find(b); if (ra !== rb) { parent[ra] = rb; } }
+
+  for (i = 0; i < edges.length; i++) { unite(edges[i].u, edges[i].v); }
+  var groups = groupOf(n, find);
+  while (groups.length > 1) {
+    var A = groups.shift();
+    var B = groups[0];
+    var u = A[0], v = B[0];
+    var w = 1 + Math.floor(rnd() * 9);
+    edges.push({ id: edges.length, u: u, v: v, w: w });
+    unite(u, v);
+    groups = groupOf(n, find);
+  }
+}
+
+/* ---------- 生成随机图（固定坐标由布局函数负责，这里只管边集） ---------- */
+function genGraph(n, density, directed, seed) {
+  var rnd = lcg(seed);
+  var edges = [], i, j;
+  if (directed) {
+    for (i = 0; i < n; i++) {
+      for (j = 0; j < n; j++) {
+        if (i === j) { continue; }
+        if (rnd() < density) {
+          edges.push({ id: edges.length, u: i, v: j, w: 1 + Math.floor(rnd() * 9) });
+        }
+      }
+    }
+  } else {
+    for (i = 0; i < n; i++) {
+      for (j = i + 1; j < n; j++) {
+        if (rnd() < density) {
+          edges.push({ id: edges.length, u: i, v: j, w: 1 + Math.floor(rnd() * 9) });
+        }
+      }
+    }
+  }
+  ensureConnected(n, edges, directed, rnd);
+  return { n: n, directed: !!directed, edges: edges, density: density };
+}
+
+/* ---------- 有向图 → 底层无向边：同一对顶点只保留权值较小的弧 ---------- */
+function toUndirectedPairs(G) {
+  var map = {}, list = [], i;
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var a = e.u < e.v ? e.u : e.v;
+    var b = e.u < e.v ? e.v : e.u;
+    var key = a + '-' + b;
+    if (!map[key]) {
+      map[key] = { pid: list.length, u: a, v: b, w: e.w, src: e.id, ord: list.length };
+      list.push(map[key]);
+    } else if (e.w < map[key].w) {
+      map[key].w = e.w;
+      map[key].src = e.id;
+    }
+  }
+  return list;
+}
+
+/* ---------- 无论向/有向，统一成「Kruskal 能吃的一组无向边」 ---------- */
+function getPairs(G) {
+  var out = [], i;
+  if (!G.directed) {
+    for (i = 0; i < G.edges.length; i++) {
+      var e = G.edges[i];
+      out.push({ pid: i, u: e.u, v: e.v, w: e.w, src: e.id, ord: i });
+    }
+    return out;
+  }
+  return toUndirectedPairs(G);
+}
+
+/* ---------- 并查集：路径压缩 + 按秩合并 ---------- */
+function ufMake(n) {
+  var uf = { parent: [], rank: [], n: n };
+  for (var i = 0; i < n; i++) { uf.parent[i] = i; uf.rank[i] = 0; }
+  return uf;
+}
+
+/* FIND：沿 parent 上溯到根，同时把沿途结点直接挂到根上（路径压缩）。
+   path 数组会记录 结点 → ... → 根 的完整访问链，用于可视化。 */
+function ufFind(uf, x, path) {
+  var root = x;
+  if (path) { path.push(x); }
+  while (uf.parent[root] !== root) {
+    root = uf.parent[root];
+    if (path) { path.push(root); }
+  }
+  var v = x;
+  while (uf.parent[v] !== v) {
+    var nxt = uf.parent[v];
+    uf.parent[v] = root;
+    v = nxt;
+  }
+  return root;
+}
+
+/* UNION：按秩合并；同根说明成环，什么都不做。 */
+function ufUnion(uf, a, b) {
+  var ra = ufFind(uf, a), rb = ufFind(uf, b);
+  if (ra === rb) { return { merged: false, root: ra }; }
+  if (uf.rank[ra] < uf.rank[rb]) {
+    uf.parent[ra] = rb;
+  } else if (uf.rank[ra] > uf.rank[rb]) {
+    uf.parent[rb] = ra;
+  } else {
+    uf.parent[rb] = ra;
+    uf.rank[ra]++;
+  }
+  return { merged: true, root: ufFind(uf, a) };
+}
+
+/* ---------- 在已选边构成的森林里找 u→v 的路径（用来把「成环」画出来） ---------- */
+function findPathInForest(forest, u, v) {
+  var adj = {}, i;
+  for (i = 0; i < forest.length; i++) {
+    var e = forest[i];
+    if (!adj[e.u]) { adj[e.u] = []; }
+    if (!adj[e.v]) { adj[e.v] = []; }
+    adj[e.u].push({ to: e.v, e: e });
+    adj[e.v].push({ to: e.u, e: e });
+  }
+  var prev = {}, seen = {}, q = [u], guard = 0;
+  seen[u] = true;
+  while (q.length && guard < 100000) {
+    guard++;
+    var x = q.shift();
+    if (x === v) { break; }
+    var lst = adj[x] || [];
+    for (i = 0; i < lst.length; i++) {
+      var y = lst[i].to;
+      if (!seen[y]) {
+        seen[y] = true;
+        prev[y] = { from: x, e: lst[i].e };
+        q.push(y);
+      }
+    }
+  }
+  var res = [], cur = v;
+  while (cur !== u && prev[cur]) {
+    res.push(prev[cur].e);
+    cur = prev[cur].from;
+  }
+  res.reverse();
+  return res;
+}
+
+/* ---------- 二叉最小堆（Prim 的候选边堆） ---------- */
+function heapSwap(h, a, b) {
+  var t = h.items[a];
+  h.items[a] = h.items[b];
+  h.items[b] = t;
+  h.pos[h.items[a].v] = a;
+  h.pos[h.items[b].v] = b;
+}
+function heapSiftUp(h, i, trace) {
+  while (i > 0) {
+    var p = Math.floor((i - 1) / 2);
+    if (trace) { trace.push(p); }
+    if (h.items[p].key <= h.items[i].key) { break; }
+    heapSwap(h, p, i);
+    i = p;
+  }
+}
+function heapSiftDown(h, i, trace) {
+  var n = h.items.length;
+  for (;;) {
+    var l = 2 * i + 1, r = 2 * i + 2, s = i;
+    if (l < n && h.items[l].key < h.items[s].key) { s = l; }
+    if (r < n && h.items[r].key < h.items[s].key) { s = r; }
+    if (s === i) { break; }
+    if (trace) { trace.push(s); }
+    heapSwap(h, s, i);
+    i = s;
+  }
+}
+function heapInsert(h, ent, trace) {
+  h.items.push(ent);
+  h.pos[ent.v] = h.items.length - 1;
+  heapSiftUp(h, h.items.length - 1, trace);
+}
+function heapExtractMin(h, trace) {
+  if (!h.items.length) { return null; }
+  var top = h.items[0];
+  var last = h.items.pop();
+  delete h.pos[top.v];
+  if (h.items.length) {
+    h.items[0] = last;
+    h.pos[last.v] = 0;
+    heapSiftDown(h, 0, trace);
+  }
+  return top;
+}
+function heapDecrease(h, v, newKey, trace) {
+  if (!Object.prototype.hasOwnProperty.call(h.pos, v)) { return false; }
+  var i = h.pos[v];
+  h.items[i].key = newKey;
+  heapSiftUp(h, i, trace);
+  return true;
+}
+
+/* ---------- 把一条访问链格式化成 “3 → 5 → 1” ---------- */
+function pathText(path) {
+  if (!path || !path.length) { return '—'; }
+  var s = '';
+  for (var i = 0; i < path.length; i++) {
+    if (i > 0) { s += ' → '; }
+    s += String(path[i] + 1);
+  }
+  return s;
+}
+
+/* ==========================================================================
+   KRUSKAL：排序 → 逐条考察 → 并查集判环
+   ========================================================================== */
+function buildKruskal(G) {
+  var steps = [];
+  var pairs = getPairs(G);
+  var m = pairs.length;
+  var order = pairs.slice();
+  var uf = ufMake(G.n);
+  var mst = [], forest = [];
+  var total = 0, considered = 0, ops = 0, finds = 0;
+
+  function compCount() {
+    var seen = {}, c = 0, i;
+    for (i = 0; i < G.n; i++) {
+      var r = rootOf(uf.parent, i);
+      if (!seen[r]) { seen[r] = true; c++; }
+    }
+    return c;
+  }
+
+  function snap(o) {
+    o = o || {};
+    steps.push({
+      phase: o.phase || 'run',
+      line: o.line || null,
+      desc: o.desc || '',
+      tag: o.tag || 'init',
+      order: order.slice(),
+      sortedCnt: (o.sortedCnt === undefined ? 0 : o.sortedCnt),
+      scan: (o.scan === undefined ? null : o.scan),
+      mstSrc: mst.map(function (p) { return p.src; }),
+      ufParent: uf.parent.slice(),
+      ufRank: uf.rank.slice(),
+      comps: compCount(),
+      total: total,
+      considered: considered,
+      m: m,
+      curEdge: o.curEdge || null,
+      curKind: o.curKind || null,
+      findPath: o.findPath ? o.findPath.slice() : null,
+      pathSrc: o.pathSrc ? o.pathSrc.slice() : [],
+      ops: ops
+    });
+  }
+
+  /* ---- 阶段 0：初始化 ---- */
+  snap({
+    phase: 'init', line: 'k1', tag: 'init',
+    desc: '图 G 有 ' + G.n + ' 个顶点、' + m + ' 条边。Kruskal 分两步：① 把所有边按权值升序排序（它<b>不需要邻接表</b>，只要边集）；② 从小到大逐条考察，能连接两个不同连通分量的边就收进 T。'
+  });
+
+  /* ---- 阶段 1：排序（用「每轮挑出当前最小」把排序过程可视化） ---- */
+  snap({
+    phase: 'sort', line: 'k4', tag: 'sort', sortedCnt: 0,
+    desc: '排序前：边的原始顺序是随机生成的，毫无规律。下面用「每轮挑出当前最小」的方式排序，每一步都看得清 Kruskal 之后的考察顺序。'
+  });
+  var i, j;
+  for (i = 0; i < m; i++) {
+    var mi = i;
+    for (j = i + 1; j < m; j++) {
+      if (order[j].w < order[mi].w) { mi = j; }
+    }
+    snap({
+      phase: 'sort', line: 'k4', tag: 'sort', sortedCnt: i, scan: mi,
+      desc: '第 ' + (i + 1) + ' 轮：在未排序区里扫一遍，找到权值最小的边 (' + (order[mi].u + 1) + ',' + (order[mi].v + 1) + ')，权值 ' + order[mi].w + ' —— 它是剩余边里最轻的一条。'
+    });
+    var tmp = order[i]; order[i] = order[mi]; order[mi] = tmp;
+    snap({
+      phase: 'sort', line: 'k4', tag: 'sort', sortedCnt: i + 1, scan: null,
+      desc: '把它换到有序区末尾（第 ' + (i + 1) + ' 位）。有序区越长，说明 Kruskal 接下来考察的边越"确定"——排序这一步是 Kruskal 必须付出的代价。'
+    });
+  }
+  snap({
+    phase: 'sort', line: 'k4', tag: 'sort', sortedCnt: m,
+    desc: '排序完成，得到非降序边序：' + order.map(function (e) { return e.w; }).join(' ≤ ') + '。接下来按这个顺序逐条考察；这就是"为什么 Kruskal 要排序而 Prim 不用"的根源。'
+  });
+
+  /* ---- 阶段 2：逐条考察 ---- */
+  for (var k = 0; k < m; k++) {
+    var e = order[k];
+    considered++;
+    ops++;
+    snap({
+      phase: 'run', line: 'k4', tag: 'compare', sortedCnt: m, scan: k, curEdge: e, curKind: 'exam',
+      desc: '考察第 ' + (k + 1) + ' / ' + m + ' 条边 (' + (e.u + 1) + ',' + (e.v + 1) + ')，权值 ' + e.w + '。它排在排序后的最前面，说明它不比后面任何一条还没考察的边更重。'
+    });
+
+    var pathU = [];
+    var ru = ufFind(uf, e.u, pathU);
+    finds++; ops++;
+    snap({
+      phase: 'run', line: 'u2', tag: 'find', sortedCnt: m, scan: k, curEdge: e, curKind: 'exam', findPath: pathU,
+      desc: 'FIND(' + (e.u + 1) + ')：沿 parent 上溯 ' + pathText(pathU) + '，根是顶点 ' + (ru + 1) + '。' + (pathU.length > 2 ? '顺手做了路径压缩：把沿途结点直接挂到根上，下次查找更快。' : '它本身已经是根了。')
+    });
+
+    var pathV = [];
+    var rv = ufFind(uf, e.v, pathV);
+    finds++; ops++;
+    snap({
+      phase: 'run', line: 'u2', tag: 'find', sortedCnt: m, scan: k, curEdge: e, curKind: 'exam', findPath: pathV,
+      desc: 'FIND(' + (e.v + 1) + ')：沿 parent 上溯 ' + pathText(pathV) + '，根是顶点 ' + (rv + 1) + '。' + (pathV.length > 2 ? '同样做了路径压缩。' : '它本身就是根。')
+    });
+
+    if (ru === rv) {
+      var pathEdges = findPathInForest(forest, e.u, e.v);
+      snap({
+        phase: 'run', line: 'k5', tag: 'reject', sortedCnt: m, scan: k, curEdge: e, curKind: 'reject',
+        pathSrc: pathEdges.map(function (pe) { return pe.src; }),
+        desc: '两个根相同（都是顶点 ' + (ru + 1) + '），说明 ' + (e.u + 1) + ' 与 ' + (e.v + 1) + ' 已经在同一棵已选的树里了，接受它就会形成环 → <b>拒绝</b>。图中蓝色高亮的路径就是它们之间已有的连接，加上这条边就闭合成环。'
+      });
+    } else {
+      mst.push(e);
+      total += e.w;
+      forest.push(e);
+      ufUnion(uf, e.u, e.v);
+      ops++;
+      snap({
+        phase: 'run', line: 'k7', tag: 'accept', sortedCnt: m, scan: k, curEdge: e, curKind: 'accept',
+        desc: '两个根不同（顶点 ' + (ru + 1) + ' 与 ' + (rv + 1) + '）→ <b>接受</b>这条边：T 的总权值 +' + e.w + ' = ' + total + '，连通分量数降到 ' + compCount() + '。由<b>割性质</b>：它是跨越割 (顶点 ' + (e.u + 1) + ' 所在分量, 其余顶点) 的最小权边，加入 T 是安全的。'
+      });
+    }
+  }
+
+  snap({
+    phase: 'done', line: 'k8', tag: 'finish', sortedCnt: m,
+    desc: '考察完全部 ' + m + ' 条边。MST 共 ' + mst.length + ' 条边（应为 n−1 = ' + (G.n - 1) + '），总权值 <b>' + total + '</b>。全程做了 ' + considered + ' 次边判定、' + finds + ' 次 FIND、' + ops + ' 次基本操作。'
+  });
+
+  return {
+    steps: steps,
+    orig: pairs.slice(),
+    res: {
+      edges: mst.map(function (p) { return p.src; }),
+      weight: total,
+      considered: considered,
+      finds: finds,
+      ops: ops,
+      m: m
+    }
+  };
+}
+
+/* ==========================================================================
+   PRIM：邻接表 + 最小优先队列（候选边堆）
+   ========================================================================== */
+function buildPrim(G) {
+  /* Prim 只适用于无向图 */
+  if (G.directed) { return null; }
+
+  var steps = [];
+  var adj = [], i, j;
+  for (i = 0; i < G.n; i++) { adj.push([]); }
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    adj[e.u].push({ to: e.v, w: e.w, eid: e.id });
+    adj[e.v].push({ to: e.u, w: e.w, eid: e.id });
+  }
+
+  var inTree = [], keyArr = [], parent = [];
+  for (i = 0; i < G.n; i++) { inTree[i] = false; keyArr[i] = null; parent[i] = -1; }
+
+  var treeEdges = [], total = 0;
+  var pops = 0, edgePops = 0, relax = 0, scanned = 0, ops = 0;
+  var heap = { items: [], pos: {} };
+  var root = 0;
+
+  function snap(o) {
+    o = o || {};
+    steps.push({
+      phase: o.phase || 'run',
+      line: o.line || null,
+      desc: o.desc || '',
+      tag: o.tag || 'init',
+      inTree: inTree.slice(),
+      keyArr: keyArr.slice(),
+      parent: parent.slice(),
+      treeSrc: treeEdges.map(function (te) { return te.id; }),
+      candSrc: heap.items.map(function (en) { return en.eid; }),
+      heap: heap.items.map(function (en) {
+        return { v: en.v, key: en.key, from: en.from, eid: en.eid };
+      }),
+      heapPath: o.heapPath ? o.heapPath.slice() : [],
+      changedV: (o.changedV === undefined ? null : o.changedV),
+      total: total,
+      pops: pops,
+      edgePops: edgePops,
+      relax: relax,
+      scanned: scanned,
+      curEdge: o.curEdge || null,
+      curKind: o.curKind || null,
+      ops: ops
+    });
+  }
+
+  heapInsert(heap, { v: root, key: 0, from: -1, eid: -1 });
+  snap({
+    phase: 'init', line: 'p1', tag: 'init',
+    desc: '图 G 有 ' + G.n + ' 个顶点、' + G.edges.length + ' 条边。Prim 从顶点 ' + (root + 1) + ' 出发：维护一个最小优先队列存放<b>候选边</b>（一端在树 S 里、另一端不在），每轮从堆里取出键值最小的候选边。Prim 用的是<b>邻接表</b>，全程不需要排序。'
+  });
+
+  while (heap.items.length > 0) {
+    var trace = [];
+    var u = heapExtractMin(heap, trace);
+    pops++; ops++;
+    var picked = null;
+    if (u.from >= 0) {
+      picked = G.edges[u.eid];
+      treeEdges.push(picked);
+      total += u.key;
+      edgePops++;
+    }
+    inTree[u.v] = true;
+
+    snap({
+      phase: 'run', line: 'p7', tag: 'extract', heapPath: trace,
+      curEdge: picked, curKind: 'accept',
+      desc: (u.from >= 0)
+        ? 'EXTRACT-MIN：堆顶键值最小的候选边是 (' + (u.from + 1) + ',' + (u.v + 1) + ')，键值 ' + u.key + '。它跨越割 (S, V−S)，而且是这条割上最轻的边 → 由<b>割性质</b>可以安全加入 T。'
+        : 'EXTRACT-MIN：取出起点顶点 ' + (u.v + 1) + '（键值 0），它是这棵树的根，此时 S 还是空的。'
+    });
+
+    snap({
+      phase: 'run', line: 'p7', tag: 'add',
+      curEdge: picked, curKind: 'accept',
+      desc: (u.from >= 0)
+        ? '把顶点 ' + (u.v + 1) + ' 加入树集合 S，这条候选边升级为<b>树边</b>，T 的总权值 +' + u.key + ' = ' + total + '。'
+        : '把起点 ' + (u.v + 1) + ' 加入树集合 S，S = {' + (u.v + 1) + '}。'
+    });
+
+    /* 扫描新顶点的邻接表，更新候选键 */
+    var list = adj[u.v];
+    for (j = 0; j < list.length; j++) {
+      var it = list[j];
+      scanned++; ops++;
+      if (inTree[it.to]) {
+        snap({
+          phase: 'run', line: 'p8', tag: 'compare',
+          desc: '扫描顶点 ' + (u.v + 1) + ' 的邻接表：邻居 ' + (it.to + 1) + ' 已经在树 S 里，这条边不必再考虑（它迟早会因为成环而被丢弃）。'
+        });
+        continue;
+      }
+      var have = Object.prototype.hasOwnProperty.call(heap.pos, it.to);
+      if (!have) {
+        heapInsert(heap, { v: it.to, key: it.w, from: u.v, eid: it.eid });
+        keyArr[it.to] = it.w;
+        parent[it.to] = u.v;
+        snap({
+          phase: 'run', line: 'p9', tag: 'push',
+          desc: '邻居 ' + (it.to + 1) + ' 还没进树、也不在堆里 → 把候选边 (' + (u.v + 1) + ',' + (it.to + 1) + ')（权值 ' + it.w + '）插入堆，它的键值就是 ' + it.w + '。'
+        });
+      } else if (it.w < heap.items[heap.pos[it.to]].key) {
+        var oldKey = heap.items[heap.pos[it.to]].key;
+        var tr = [];
+        heap.items[heap.pos[it.to]].from = u.v;
+        heap.items[heap.pos[it.to]].eid = it.eid;
+        heapDecrease(heap, it.to, it.w, tr);
+        keyArr[it.to] = it.w;
+        parent[it.to] = u.v;
+        relax++; ops++;
+        snap({
+          phase: 'run', line: 'p10', tag: 'decrease', heapPath: tr, changedV: it.to,
+          desc: '候选边 (' + (u.v + 1) + ',' + (it.to + 1) + ') 权值 ' + it.w + ' 比堆中顶点 ' + (it.to + 1) + ' 原来的键 ' + oldKey + ' 更小 → 执行 <b>decrease-key</b>，键值 ' + oldKey + ' → ' + it.w + '，并向上调整堆（图中黄色圈出的就是调整路径）。这就是 Prim 的精髓：树越长，很多候选键会变得越小。'
+        });
+      } else {
+        snap({
+          phase: 'run', line: 'p9', tag: 'compare',
+          desc: '候选边 (' + (u.v + 1) + ',' + (it.to + 1) + ') 权值 ' + it.w + ' 不小于堆中顶点 ' + (it.to + 1) + ' 的当前键 ' + heap.items[heap.pos[it.to]].key + '，键值不变，堆无需调整。'
+        });
+      }
+    }
+  }
+
+  snap({
+    phase: 'done', line: 'p12', tag: 'finish',
+    desc: '所有顶点都已加入 S，MST 共 ' + treeEdges.length + ' 条边（n−1 = ' + (G.n - 1) + '），总权值 <b>' + total + '</b>。Prim 从堆里取出 ' + edgePops + ' 条候选边（每轮只取 1 条），做了 ' + relax + ' 次 decrease-key、' + scanned + ' 次邻接表检查。'
+  });
+
+  return {
+    steps: steps,
+    res: {
+      edges: treeEdges.map(function (te) { return te.id; }),
+      weight: total,
+      pops: pops,
+      examined: edgePops,
+      relax: relax,
+      scanned: scanned,
+      ops: ops
+    }
+  };
+}
+
+/* ==CORE-END== */
+
+/* ==========================================================================
+   渲染层：把 steps[] 里的快照画到 DOM
+   ========================================================================== */
+var $ = function (id) { return document.getElementById(id); };
+
+var speed = 1;
+var CURRENT = { n: 0, edges: [], directed: false };
+var RES = { kruskal: null, prim: null };
+var LAYOUT_CACHE = {};
+
+/* 每种算法一条独立的时间线（可以各自单步、拖动、播放） */
+var TL = {
+  k: { key: 'k', algo: 'kruskal', steps: [], cur: 0, playing: false, tick: null, orig: [] },
+  p: { key: 'p', algo: 'prim', steps: [], cur: 0, playing: false, tick: null, orig: [] }
+};
+var FOCUS = 'k';          /* 键盘快捷键作用于哪条时间线 */
+var SYNC = false;         /* 同步播放：两条时间线一起走 */
+var SEED = 20240601;      /* 随机种子：固定它就能复现同一张图 */
+
+var PALETTE = ['#38bdf8', '#fbbf24', '#2dd4bf', '#fb7185', '#a78bfa', '#34d399',
+               '#f472b6', '#fb923c', '#60a5fa', '#818cf8', '#facc15', '#4ade80'];
+
+/* ---------- 顶点的固定坐标：按 n 预先算好，保证每次生成都可复现 ---------- */
+function layoutOf(n) {
+  if (LAYOUT_CACHE[n]) { return LAYOUT_CACHE[n]; }
+  var rnd = lcg(20240517 + n * 977);
+  var pts = [], i;
+  for (i = 0; i < n; i++) {
+    var ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    var rad = 0.86 + (rnd() - 0.5) * 0.22;
+    ang += (rnd() - 0.5) * 0.12;
+    pts.push({ a: ang, r: rad });
+  }
+  LAYOUT_CACHE[n] = pts;
+  return pts;
+}
+
+/* ---------- 两条树的差异：哪些边只有一方选了 ---------- */
+function diffSets() {
+  if (!RES.kruskal || !RES.prim) { return null; }
+  var kset = {}, pset = {}, i;
+  for (i = 0; i < RES.kruskal.edges.length; i++) { kset[RES.kruskal.edges[i]] = 1; }
+  for (i = 0; i < RES.prim.edges.length; i++) { pset[RES.prim.edges[i]] = 1; }
+  var onlyK = [], onlyP = [];
+  for (i = 0; i < RES.kruskal.edges.length; i++) {
+    if (!pset[RES.kruskal.edges[i]]) { onlyK.push(RES.kruskal.edges[i]); }
+  }
+  for (i = 0; i < RES.prim.edges.length; i++) {
+    if (!kset[RES.prim.edges[i]]) { onlyP.push(RES.prim.edges[i]); }
+  }
+  return { onlyK: onlyK, onlyP: onlyP };
+}
+
+/* ---------- 一条边当前的显示状态 ---------- */
+function edgeClassK(st, id) {
+  if (st.curEdge) {
+    var cid = (st.curEdge.src !== undefined) ? st.curEdge.src : st.curEdge.id;
+    if (cid === id) { return (st.curKind === 'reject') ? 'e-rej' : 'e-cur'; }
+  }
+  if (st.pathSrc && st.pathSrc.indexOf(id) >= 0) { return 'e-path'; }
+  if (st.mstSrc && st.mstSrc.indexOf(id) >= 0) { return 'e-mst'; }
+  return 'e-non';
+}
+function edgeClassP(st, id, candSet) {
+  if (st.curEdge && st.curEdge.id === id) { return 'e-cur'; }
+  if (st.treeSrc && st.treeSrc.indexOf(id) >= 0) { return 'e-tree'; }
+  if (candSet && candSet[id]) { return 'e-cand'; }
+  return 'e-non';
+}
+function weightClass(c) {
+  if (c === 'e-mst' || c === 'e-tree') { return 'w-mst'; }
+  if (c === 'e-cur' || c === 'e-rej') { return 'w-cur'; }
+  if (c === 'e-path') { return 'w-path'; }
+  if (c === 'e-cand') { return 'w-cand'; }
+  return '';
+}
+
+/* ---------- 画图：旋转的 div 画边，圆形 div 画顶点 ---------- */
+function renderGraph(tl, st) {
+  var G = CURRENT;
+  var k = tl.key;
+  var box = $(k + 'Graph');
+  var w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) { return; }          /* 面板被隐藏时跳过 */
+
+  var cx = w / 2, cy = h / 2;
+  var R = Math.min(w, h) / 2 - 34;
+  var lay = layoutOf(G.n), pos = [], i;
+  for (i = 0; i < G.n; i++) {
+    pos.push({
+      x: cx + Math.cos(lay[i].a) * lay[i].r * R,
+      y: cy + Math.sin(lay[i].a) * lay[i].r * R
+    });
+  }
+
+  var diff = diffSets();
+  var diffOf = {};
+  if (diff) {
+    var lst = (k === 'k') ? diff.onlyK : diff.onlyP;
+    for (i = 0; i < lst.length; i++) { diffOf[lst[i]] = 1; }
+  }
+
+  /* Prim：先算出「树边」与「候选边」，好给边着色 */
+  var inTree = st.inTree || [];
+  var treeSet = {}, candSet = {};
+  if (tl.algo === 'prim') {
+    for (i = 0; i < G.edges.length; i++) {
+      var ee = G.edges[i];
+      var a1 = !!inTree[ee.u], a2 = !!inTree[ee.v];
+      if (a1 && a2) { treeSet[ee.id] = 1; }
+      else if (a1 !== a2) { candSet[ee.id] = 1; }
+    }
+  }
+
+  /* ---- 边 ---- */
+  var ehtml = '', whtml = '';
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var cls = (tl.algo === 'kruskal') ? edgeClassK(st, e.id) : edgeClassP(st, e.id, candSet);
+    var th = (cls === 'e-mst' || cls === 'e-tree' || cls === 'e-cur' || cls === 'e-rej') ? 4
+      : (cls === 'e-path' || cls === 'e-cand') ? 3 : 2;
+
+    var p1 = pos[e.u], p2 = pos[e.v];
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 18;
+    /* 有向图里同一对顶点可能有正反两条弧，错开一点才看得见 */
+    var side = 0;
+    if (G.directed) { side = (e.u < e.v) ? -5 : 5; }
+    var sx = p1.x + ux * pad - uy * side, sy = p1.y + uy * pad + ux * side;
+    var ex = p2.x - ux * (pad + (G.directed ? 7 : 0)) - uy * side;
+    var ey = p2.y - uy * (pad + (G.directed ? 7 : 0)) + ux * side;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+
+    var ecls = 'edge ' + cls + (G.directed ? ' e-dir' : '');
+    if (diffOf[e.id]) { ecls += ' e-diff'; }
+    ehtml += '<div class="' + ecls + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      (sy - th / 2).toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang.toFixed(2) + 'deg)"></div>';
+
+    /* 权值标在边中点，垂直方向让开一点 */
+    var mx = (sx + ex) / 2 - uy * (12 + side), my = (sy + ey) / 2 + ux * (12 + side);
+    var wcls = 'ew ' + weightClass(cls);
+    if (diffOf[e.id]) { wcls += ' w-diff'; }
+    whtml += '<div class="' + wcls + '" style="left:' + mx.toFixed(1) + 'px;top:' +
+      my.toFixed(1) + 'px">' + e.w + '</div>';
+  }
+  $(k + 'Edges').innerHTML = ehtml + whtml;
+
+  /* ---- 顶点 ---- */
+  var nhtml = '';
+  var compColor = null;
+  if (tl.algo === 'kruskal') {
+    /* 按连通分量给顶点描边，颜色不同 = 不同分量 */
+    var rootIdx = {}, order = [];
+    for (i = 0; i < G.n; i++) {
+      var r = rootOf(st.ufParent, i);
+      if (rootIdx[r] === undefined) { rootIdx[r] = order.length; order.push(r); }
+    }
+    compColor = [];
+    for (i = 0; i < G.n; i++) { compColor[i] = PALETTE[rootIdx[rootOf(st.ufParent, i)] % PALETTE.length]; }
+  }
+
+  var inTree2 = st.inTree || [];
+  for (i = 0; i < G.n; i++) {
+    var ncls = 'node';
+    if (tl.algo === 'prim' && inTree2[i]) { ncls += ' n-tree'; }
+    if (tl.algo === 'prim' && !inTree2[i] && st.heap) {
+      for (var h = 0; h < st.heap.length; h++) {
+        if (st.heap[h].v === i) { ncls += ' n-cand'; break; }
+      }
+    }
+    if (st.findPath && st.findPath.indexOf(i) >= 0) { ncls += ' n-find'; }
+    if (st.curEdge) {
+      var cu = (st.curEdge.u !== undefined) ? st.curEdge.u : -1;
+      var cv = (st.curEdge.v !== undefined) ? st.curEdge.v : -1;
+      if (i === cu || i === cv) { ncls += ' n-cur'; }
+    }
+    var sty = '';
+    if (compColor) { sty = 'border-color:' + compColor[i] + ';'; }
+    nhtml += '<div class="' + ncls + '" style="left:' + pos[i].x.toFixed(1) + 'px;top:' +
+      pos[i].y.toFixed(1) + 'px;' + sty + '">' + (i + 1) + '</div>';
+  }
+  $(k + 'Nodes').innerHTML = nhtml;
+}
+
+/* ---------- 侧栏：Kruskal 看排序与并查集，Prim 看堆与键值 ---------- */
+function renderSideK(tl, st) {
+  var i;
+  /* 原始顺序（排序之前） */
+  var orig = tl.orig, oh = '';
+  for (i = 0; i < orig.length; i++) {
+    oh += '<span class="echip">' + (orig[i].u + 1) + '-' + (orig[i].v + 1) + ':' + orig[i].w + '</span>';
+  }
+  $('kOrig').innerHTML = oh;
+
+  /* 当前顺序 */
+  var ch = '';
+  var order = st.order || [];
+  for (i = 0; i < order.length; i++) {
+    var cls = '';
+    if (st.phase === 'run') {
+      if (i < st.scan) { cls = 'ec-done'; }
+      else if (i === st.scan) { cls = 'ec-cur'; }
+    } else {
+      if (i < st.sortedCnt) { cls = 'ec-done'; }
+      else if (i === st.scan) { cls = 'ec-cur'; }
+    }
+    ch += '<span class="echip ' + cls + '">' + (order[i].u + 1) + '-' + (order[i].v + 1) + ':' + order[i].w + '</span>';
+  }
+  $('kOrder').innerHTML = ch;
+
+  /* 并查集：集合、parent 数组、FIND 路径 */
+  $('kComp').innerHTML = '连通分量数 = <b>' + st.comps + '</b>';
+  var groups = {}, gorder = [];
+  for (i = 0; i < st.ufParent.length; i++) {
+    var r = rootOf(st.ufParent, i);
+    if (!groups[r]) { groups[r] = []; gorder.push(r); }
+    groups[r].push(i + 1);
+  }
+  var sh = '';
+  for (i = 0; i < gorder.length; i++) {
+    sh += '<span class="setchip"><span class="sn">S' + (i + 1) + '</span>' + groups[gorder[i]].join(' · ') + '</span>';
+  }
+  $('kSets').innerHTML = sh;
+
+  var ph = 'parent = [' + st.ufParent.map(function (p) { return p + 1; }).join(', ') + ']　rank = [' +
+    st.ufRank.join(', ') + ']';
+  $('kParent').innerHTML = ph;
+
+  $('kPath').innerHTML = st.findPath
+    ? 'FIND 路径：<b>' + pathText(st.findPath) + '</b>（已路径压缩）'
+    : 'FIND 路径：<span style="color:#4a6284">—</span>';
+}
+
+/* ---------- 侧栏：Prim 看最小优先队列 ---------- */
+function renderSideP(tl, st) {
+  var i;
+  var hhtml = '';
+  for (i = 0; i < st.heap.length; i++) {
+    var en = st.heap[i];
+    var cls = 'hcell';
+    if (i === 0) { cls += ' h-min'; }
+    if (st.changedV !== null && st.changedV === en.v) { cls += ' h-change'; }
+    if (st.heapPath && st.heapPath.indexOf(i) >= 0) { cls += ' h-path'; }
+    hhtml += '<div class="' + cls + '"><div class="hi">#' + i + '</div><div class="hv">v' + (en.v + 1) +
+      '</div><div class="hk">键 ' + en.key + '</div><div class="he">' +
+      (en.from >= 0 ? (en.from + 1) + '-' + (en.v + 1) : '起点') + '</div></div>';
+  }
+  $('pHeap').innerHTML = hhtml;
+  var mn = st.heap.length ? st.heap[0] : null;
+  $('pHeapInfo').innerHTML = '堆大小 = <b>' + st.heap.length + '</b>' +
+    (mn ? '，堆顶 = 顶点 ' + (mn.v + 1) + '（键 ' + mn.key + '）' : '');
+
+  var th = '';
+  for (i = 0; i < st.inTree.length; i++) {
+    if (st.inTree[i]) { th += '<span class="echip ec-done">v' + (i + 1) + '</span>'; }
+  }
+  $('pTree').innerHTML = th;
+  var cnt = 0;
+  for (i = 0; i < st.inTree.length; i++) { if (st.inTree[i]) { cnt++; } }
+  $('pTreeInfo').innerHTML = '|S| = <b>' + cnt + '</b>';
+
+  var kk = st.keyArr.map(function (v) { return (v === null) ? '∞' : v; }).join(', ');
+  var pp = st.parent.map(function (v) { return (v < 0) ? '—' : (v + 1); }).join(', ');
+  $('pKey').innerHTML = 'key = [' + kk + ']　parent = [' + pp + ']';
+}
+
+/* ---------- 信息片 ---------- */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function renderStatus(tl, st) {
+  var d = $(tl.key + 'Desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [], i;
+  if (tl.algo === 'kruskal') {
+    var cur = st.curEdge ? ('(' + (st.curEdge.u + 1) + ',' + (st.curEdge.v + 1) + ') w=' + st.curEdge.w) : '—';
+    chips.push(pill('', '算法', 'KRUSKAL'));
+    chips.push(pill('ci', '已选边', st.mstSrc.length + ' / ' + (CURRENT.n - 1)));
+    chips.push(pill('cx', '总权值', st.total));
+    chips.push(pill('cj', '当前考察边', cur));
+    chips.push(pill('', '连通分量数', st.comps));
+    chips.push(pill('', '考察边数', st.considered + ' / ' + st.m + '（全部排过序）'));
+    chips.push(pill('', '操作计数', st.ops));
+  } else {
+    var ce = st.curEdge ? ('(' + (st.curEdge.u + 1) + ',' + (st.curEdge.v + 1) + ') w=' + st.curEdge.w) : '—';
+    var cnt = 0;
+    for (i = 0; i < st.inTree.length; i++) { if (st.inTree[i]) { cnt++; } }
+    chips.push(pill('', '算法', 'PRIM'));
+    chips.push(pill('ci', '已选边', st.treeSrc.length + ' / ' + (CURRENT.n - 1)));
+    chips.push(pill('cx', '总权值', st.total));
+    chips.push(pill('cj', '当前候选边', ce));
+    chips.push(pill('', '树外顶点', (CURRENT.n - cnt) + '（连通分量数）'));
+    chips.push(pill('', '堆大小', st.heap.length));
+    chips.push(pill('', '取出边数', st.edgePops + ' / ' + CURRENT.edges.length));
+    chips.push(pill('', '键值下降', st.relax + ' 次'));
+    chips.push(pill('', '操作计数', st.ops));
+  }
+  $(tl.key + 'Chips').innerHTML = chips.join('');
+}
+
+/* ---------- 伪代码高亮 ---------- */
+function renderCode(tl) {
+  var st = tl.steps[tl.cur];
+  var line = st ? st.line : null;
+  var relevant = (tl.algo === 'kruskal') ? { mst: 1, kruskal: 1, uf: 1 } : { mst: 1, prim: 1 };
+  var lines = document.querySelectorAll('.ln');
+  var i;
+  for (i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var b = blks[i].getAttribute('data-blk');
+    if (b === 'mst') { blks[i].classList.remove('dim'); continue; }
+    if (!relevant[b]) { blks[i].classList.add('dim'); continue; }
+    blks[i].classList.toggle('dim', line !== null && blks[i].querySelector('.ln.active') === null);
+  }
+}
+
+/* ---------- 渲染一条时间线 ---------- */
+function renderTL(tl) {
+  var st = tl.steps[tl.cur];
+  if (!st) {
+    /* 该算法当前不适用（例如有向图下的 Prim）：清掉面板，交给警告框 */
+    tl.els.desc.innerHTML = '本模式下该算法不适用。';
+    tl.els.desc.className = 'desc t-init';
+    tl.els.chips.innerHTML = '';
+    tl.els.counter.textContent = '— / —';
+    tl.els.scrub.max = '0';
+    tl.els.scrub.value = '0';
+    tl.els.prev.disabled = true;
+    tl.els.next.disabled = true;
+    tl.els.first.disabled = true;
+    tl.els.last.disabled = true;
+    tl.els.play.disabled = true;
+    return;
+  }
+  tl.els.play.disabled = false;
+  renderGraph(tl, st);
+  if (tl.algo === 'kruskal') { renderSideK(tl, st); } else { renderSideP(tl, st); }
+  renderStatus(tl, st);
+  tl.els.scrub.max = String(Math.max(0, tl.steps.length - 1));
+  tl.els.scrub.value = String(tl.cur);
+  tl.els.counter.textContent = (tl.cur + 1) + ' / ' + tl.steps.length;
+  tl.els.prev.disabled = (tl.cur === 0);
+  tl.els.next.disabled = (tl.cur === tl.steps.length - 1);
+  tl.els.first.disabled = (tl.cur === 0);
+  tl.els.last.disabled = (tl.cur === tl.steps.length - 1);
+}
+function renderAll() {
+  renderTL(TL.k);
+  renderTL(TL.p);
+  renderCode(TL[FOCUS]);
+  var kp = $('kPane'), pp = $('pPane');
+  kp.classList.toggle('focus', FOCUS === 'k');
+  pp.classList.toggle('focus', FOCUS === 'p');
+}
+
+/* ==========================================================================
+   对比表
+   ========================================================================== */
+function edgeListTxt(ids) {
+  if (!ids || !ids.length) { return '（无）'; }
+  var s = [], i;
+  for (i = 0; i < ids.length; i++) {
+    var e = CURRENT.edges[ids[i]];
+    s.push('(' + (e.u + 1) + ',' + (e.v + 1) + ' w=' + e.w + ')');
+  }
+  return s.join('、');
+}
+
+function renderCmp() {
+  var K = RES.kruskal, P = RES.prim;
+  var html = '<tr><th>指标</th><th>KRUSKAL</th><th>PRIM</th></tr>';
+
+  if (K && P) {
+    html += '<tr><td>最终 MST 边数</td><td class="v">' + K.edges.length + '</td><td class="v">' + P.edges.length + '</td></tr>';
+    html += '<tr><td>MST 总权值</td><td class="v hi">' + K.weight + '</td><td class="v hi">' + P.weight + '</td></tr>';
+    html += '<tr><td>考察（判定）的边数</td><td class="v">' + K.considered + ' / ' + K.m + ' 条（全部排过序）</td>' +
+      '<td class="v">' + P.examined + ' / ' + K.m + ' 条（每轮只取 1 条）</td></tr>';
+    html += '<tr><td>键值松弛 / 邻接表扫描</td><td class="v">0 次（不需要邻接表）</td><td class="v">' +
+      P.scanned + ' 次扫描，其中 ' + P.relax + ' 次键值下降</td></tr>';
+    html += '<tr><td>并查集操作</td><td class="v">' + K.finds + ' 次 FIND</td><td class="v">不需要并查集</td></tr>';
+    html += '<tr><td>是否需要预排序</td><td class="v">需要（比较排序）</td><td class="v">不需要</td></tr>';
+    html += '<tr><td>适用场景</td><td>稀疏图、边集独立给出、边数 ≫ 顶点数</td><td>稠密图、邻接表已构建、顶点少边多</td></tr>';
+  } else if (K) {
+    html += '<tr><td>最终 MST 边数</td><td class="v">' + K.edges.length + '</td><td class="na">不适用（有向图）</td></tr>';
+    html += '<tr><td>MST 总权值</td><td class="v hi">' + K.weight + '</td><td class="na">不适用</td></tr>';
+    html += '<tr><td>考察（判定）的边数</td><td class="v">' + K.considered + ' / ' + K.m + ' 条（底层无向边）</td><td class="na">—</td></tr>';
+    html += '<tr><td>键值松弛 / 邻接表扫描</td><td class="v">0 次</td><td class="na">—</td></tr>';
+    html += '<tr><td>并查集操作</td><td class="v">' + K.finds + ' 次 FIND</td><td class="na">—</td></tr>';
+    html += '<tr><td>是否需要预排序</td><td class="v">需要</td><td class="na">—</td></tr>';
+    html += '<tr><td>适用场景</td><td>稀疏图、边集独立给出</td><td class="na">Prim 只适用于无向图</td></tr>';
+  }
+  $('cmpTable').innerHTML = html;
+
+  /* ---- 说明文字 ---- */
+  var notes = [];
+  var d = diffSets();
+  if (d) {
+    if (d.onlyK.length === 0 && d.onlyP.length === 0) {
+      notes.push('本图里两种算法选出的边<b>完全一致</b>：' + edgeListTxt(K.edges) + '。');
+    } else {
+      notes.push('本图里两种算法选出的边<b>并不相同</b>：Kruskal 独有 ' + edgeListTxt(d.onlyK) +
+        '，Prim 独有 ' + edgeListTxt(d.onlyP) + '，但两者总权值都是 <b>' + K.weight + '</b>。' +
+        '这说明<b>最小生成树可能不唯一</b>：当某条边的权值与环上其它边并列时，可以换掉它得到另一棵同样最优的树。' +
+        '（图中带 ★ 的边就是两边不一致的边。）');
+    }
+  }
+  notes.push('<b>割性质</b>保证每次选中的最小边是安全的；<b>环性质</b>保证 Kruskal 拒绝的那条边一定可以丢弃。' +
+    '两者合起来说明：只要按权值从小到大、每次只加"不会成环"的边，最后得到的树一定是 MST。');
+  if (!P) {
+    notes.push('<span class="warn">有向图下 Prim 不适用</span>：有向图的"最小生成树"是最小树形图，' +
+      '每条边都有方向，需要 Chu–Liu/Edmonds 之类的算法。此处 Kruskal 作用在<b>底层无向图</b>上' +
+      '（同一对顶点之间若有多条弧，取权值最小的那条）。');
+  }
+  $('cmpNote').innerHTML = notes.join('<br><br>');
+}
+
+/* ==========================================================================
+   播放控制
+   ========================================================================== */
+function go(tl, idx) {
+  var last = tl.steps.length - 1;
+  tl.cur = Math.max(0, Math.min(last, idx));
+  renderTL(tl);
+  if (tl.key === FOCUS) { renderCode(tl); }
+}
+function pause(tl) {
+  tl.playing = false;
+  if (tl.tick) { clearTimeout(tl.tick); tl.tick = null; }
+  tl.els.play.textContent = '▶ 播放';
+}
+function schedule(tl) {
+  if (tl.tick) { clearTimeout(tl.tick); }
+  tl.tick = setTimeout(function () {
+    if (!tl.playing) { return; }
+    if (tl.cur >= tl.steps.length - 1) { pause(tl); return; }
+    go(tl, tl.cur + 1);
+    schedule(tl);
+  }, 900 / speed);
+}
+function play(tl) {
+  if (tl.playing) { pause(tl); return; }
+  if (!tl.steps.length) { return; }
+  if (tl.cur >= tl.steps.length - 1) { go(tl, 0); }
+  tl.playing = true;
+  tl.els.play.textContent = '⏸ 暂停';
+  schedule(tl);
+}
+function stepBy(tl, d) {
+  pause(tl);
+  go(tl, tl.cur + d);
+}
+
+/* ---------- 同步播放：两条时间线一起走 ---------- */
+function syncPlay() {
+  if (SYNC) {
+    SYNC = false;
+    pause(TL.k); pause(TL.p);
+    $('btnSync').textContent = '▶ 同步播放';
+    return;
+  }
+  if (!TL.k.steps.length || !TL.p.steps.length) { return; }
+  if (TL.k.cur >= TL.k.steps.length - 1) { go(TL.k, 0); }
+  if (TL.p.cur >= TL.p.steps.length - 1) { go(TL.p, 0); }
+  SYNC = true;
+  $('btnSync').textContent = '⏸ 同步暂停';
+  syncTick();
+}
+function syncTick() {
+  var any = false;
+  if (TL.k.playing && TL.k.cur < TL.k.steps.length - 1) { go(TL.k, TL.k.cur + 1); any = true; }
+  if (TL.p.playing && TL.p.cur < TL.p.steps.length - 1) { go(TL.p, TL.p.cur + 1); any = true; }
+  if (!any) {
+    pause(TL.k); pause(TL.p);
+    SYNC = false;
+    $('btnSync').textContent = '▶ 同步播放';
+    return;
+  }
+  setTimeout(syncTick, 900 / speed);
+}
+
+/* ==========================================================================
+   重建整个可视化
+   ========================================================================== */
+function rebuild(bumpSeed) {
+  var n = parseInt($('sizeSel').value, 10);
+  var density = parseFloat($('densSel').value);
+  var directed = $('dirSel').value === 'directed';
+  var mode = $('algoSel').value;
+  if (directed && mode === 'prim') { mode = 'both'; $('algoSel').value = 'both'; }
+
+  pause(TL.k); pause(TL.p);
+  SYNC = false;
+  $('btnSync').textContent = '▶ 同步播放';
+
+  if (bumpSeed) { SEED = (SEED * 1103515245 + 12345) >>> 0; }
+  var G = genGraph(n, density, directed, SEED);
+  CURRENT = { n: G.n, edges: G.edges, directed: G.directed };
+
+  var kr = buildKruskal(G);
+  var pr = buildPrim(G);
+  RES.kruskal = kr.res;
+  RES.prim = pr ? pr.res : null;
+
+  TL.k.steps = kr.steps;
+  TL.k.orig = kr.orig;
+  TL.k.cur = 0;
+  TL.p.steps = pr ? pr.steps : [];
+  TL.p.orig = [];
+  TL.p.cur = 0;
+
+  /* 面板显隐 + 伪代码块显隐 */
+  $('kPane').classList.toggle('hide', mode === 'prim');
+  $('pPane').classList.toggle('hide', mode === 'kruskal');
+  $('panes').classList.toggle('both', mode === 'both');
+  $('btnSync').style.display = (mode === 'both') ? '' : 'none';
+  var cc = $('codeCard');
+  cc.className = 'card code-card' + (mode === 'kruskal' ? ' m-kruskal' : '') + (mode === 'prim' ? ' m-prim' : '') +
+    (directed ? ' d-directed' : '');
+  $('pPane').classList.toggle('nw', directed);
+  $('algoSel').options[1].disabled = directed;
+
+  FOCUS = (mode === 'prim') ? 'p' : 'k';
+  renderCmp();
+  renderAll();
+}
+
+/* ==========================================================================
+   事件绑定
+   ========================================================================== */
+document.addEventListener('DOMContentLoaded', function () {
+  TL.k.els = {
+    scrub: $('kScrub'), counter: $('kCounter'), play: $('kPlay'),
+    prev: $('kPrev'), next: $('kNext'), first: $('kFirst'), last: $('kLast'),
+    desc: $('kDesc'), chips: $('kChips')
+  };
+  TL.p.els = {
+    scrub: $('pScrub'), counter: $('pCounter'), play: $('pPlay'),
+    prev: $('pPrev'), next: $('pNext'), first: $('pFirst'), last: $('pLast'),
+    desc: $('pDesc'), chips: $('pChips')
+  };
+
+  function focusTL(tl) {
+    FOCUS = tl.key;
+    renderCode(tl);
+    $('kPane').classList.toggle('focus', FOCUS === 'k');
+    $('pPane').classList.toggle('focus', FOCUS === 'p');
+  }
+
+  function bind(tl, pre) {
+    $(pre + 'First').addEventListener('click', function () { focusTL(tl); pause(tl); go(tl, 0); });
+    $(pre + 'Prev').addEventListener('click', function () { focusTL(tl); stepBy(tl, -1); });
+    $(pre + 'Next').addEventListener('click', function () { focusTL(tl); stepBy(tl, 1); });
+    $(pre + 'Last').addEventListener('click', function () { focusTL(tl); pause(tl); go(tl, tl.steps.length - 1); });
+    $(pre + 'Play').addEventListener('click', function () { focusTL(tl); play(tl); });
+    $(pre + 'Scrub').addEventListener('input', function () {
+      focusTL(tl); pause(tl); go(tl, parseInt(this.value, 10));
+    });
+  }
+  bind(TL.k, 'k');
+  bind(TL.p, 'p');
+
+  $('kPane').addEventListener('mousedown', function () { focusTL(TL.k); });
+  $('pPane').addEventListener('mousedown', function () { focusTL(TL.p); });
+
+  $('btnNew').addEventListener('click', function () { rebuild(true); });
+  $('sizeSel').addEventListener('change', function () { rebuild(true); });
+  $('densSel').addEventListener('change', function () { rebuild(true); });
+  $('dirSel').addEventListener('change', function () {
+    if ($('dirSel').value === 'directed' && $('algoSel').value === 'prim') { $('algoSel').value = 'both'; }
+    rebuild(true);
+  });
+  $('algoSel').addEventListener('change', function () { rebuild(false); });
+  $('btnSync').addEventListener('click', syncPlay);
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (TL.k.playing) { schedule(TL.k); }
+    if (TL.p.playing) { schedule(TL.p); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    var tl = TL[FOCUS];
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(tl, 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(tl, -1); }
+    else if (e.key === ' ') { e.preventDefault(); play(tl); }
+  });
+
+  window.addEventListener('resize', function () { renderAll(); });
+
+  /* 首次生成 */
+  SEED = 20240601;
+  (function bootstrap() {
+    var n = parseInt($('sizeSel').value, 10);
+    var density = parseFloat($('densSel').value);
+    var directed = $('dirSel').value === 'directed';
+    var G = genGraph(n, density, directed, SEED);
+    CURRENT = { n: G.n, edges: G.edges, directed: G.directed };
+    var kr = buildKruskal(G);
+    var pr = buildPrim(G);
+    RES.kruskal = kr.res;
+    RES.prim = pr ? pr.res : null;
+    TL.k.steps = kr.steps; TL.k.orig = kr.orig;
+    TL.p.steps = pr ? pr.steps : [];
+    renderCmp();
+    renderAll();
+  })();
+});
+
+/* ===== 对外测试接口 ===== */
+var MST_API = {
+  buildSteps: function (G) { return buildKruskal(G).steps; },
+  getSteps: function () { return TL.k.steps; },
+  getPrimSteps: function () { return TL.p.steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.MST_API = MST_API; }
+</script>
+</body>
+</html>

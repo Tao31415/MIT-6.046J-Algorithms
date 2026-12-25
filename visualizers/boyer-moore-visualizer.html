@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boyer-Moore 字符串匹配 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pat:#fbbf24; --hit:#34d399; --bad:#fb7185; --shift:#a78bfa; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .canvas-box{position:relative;background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:16px 14px;margin-bottom:10px;overflow-x:auto}
+  .textrow{display:flex;gap:4px;align-items:flex-end;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:18px;line-height:1.1;white-space:nowrap}
+  .tl{display:flex;flex-direction:column;align-items:center;min-width:26px}
+  .tch{font-size:10px;color:#5f7699;margin-bottom:3px;height:12px}
+  .tc{width:26px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#13203a;border:1px solid #22334f;color:#cfe0f7;transition:background .18s,border-color .18s,color .18s,box-shadow .18s}
+  .tc.pat-window{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .tc.hit{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd;box-shadow:0 0 0 2px rgba(52,211,153,.3)}
+  .tc.bad{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .tc.compare{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .tc.shifted{outline:2px solid rgba(167,139,250,.5);outline-offset:1px}
+  .patrow{display:flex;gap:4px;justify-content:center;margin:6px 0 2px}
+  .pt{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#241a08;border:1px solid #6b5113;color:#ffd76a;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:16px}
+  .pt.on{background:#3a2c08;box-shadow:0 0 0 2px rgba(251,191,36,.4)}
+  .align-note{font-size:11.5px;color:#7e94b4;margin:8px 2px 0;line-height:1.6}
+  .align-note b{color:#c8f0ff}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-build{border-left-color:#8aa3c2}
+  .desc.t-align{border-left-color:var(--pat)}
+  .desc.t-cmp{border-left-color:#38bdf8}
+  .desc.t-bad{border-left-color:var(--bad)}
+  .desc.t-hit{border-left-color:var(--hit)}
+  .desc.t-shift{border-left-color:var(--shift)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.ch{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cb{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cs{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .bcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+  .bc{display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-radius:8px;background:#13203a;border:1px solid #22334f}
+  .bc .ch{font-size:14px;font-weight:700;color:#ffd76a}
+  .bc .v{font-family:ui-monospace,monospace;font-size:10.5px;color:#8ea6c5}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Boyer-Moore 字符串匹配 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 32 章 · <b>字符串匹配</b> · 从右往左比较，命中坏字符 / 好后缀时<b>大跨度跳跃</b>，平均远快于朴素算法<br>
+      配套笔记：<a href="../notes/25_Z函数与扩展KMP.md"><code>notes/25_Z函数与扩展KMP.md</code></a>（字符串匹配延伸）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">文本</span>
+    <select id="textSel">
+      <option value="0" selected>HEUREKA... 内置样例</option>
+      <option value="1">自定义文本</option>
+    </select>
+    <input class="txtinput" id="textInp" placeholder="文本（如 ABACADABRA）" style="display:none">
+    <span class="lbl">模式</span>
+    <input class="txtinput" id="patInp" value="ABRA" maxlength="12">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">BM-SEARCH(T, P) <span>← 坏字符 + 好后缀双规则取大者</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>n = T.length,  m = P.length</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>构建坏字符表 bc[σ]</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>构建好后缀表 gs[0..m]</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>s = 0  ← 对齐偏移</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>while s ≤ n − m</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    j = m − 1  ← 从模式最右端开始</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    while j ≥ 0 and P[j] == T[s+j]</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>        j = j − 1</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>    if j &lt; 0</span></div>
+        <div class="ln" data-line="a10"><span class="no">10</span><span>        return s  ← 完全匹配</span></div>
+        <div class="ln" data-line="a11"><span class="no">11</span><span>    s = s + max(gs[j], bc 位移)</span></div>
+        <div class="ln" data-line="a12"><span class="no">12</span><span>return NIL</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：模式从左到右与文本对齐，但比较从模式的<b>最右端</b>开始。
+        一旦发现不匹配，就利用已比较的信息算出<b>至少能跳过多少位</b>，而不是只挪 1 位。
+      </div>
+      <div class="code-note">
+        <b>坏字符规则（bad-character）</b>：不匹配处 T[s+j] = c 在模式中更靠左出现过，
+        则把模式右移，使模式中那个 c 对齐文本的 c。位移 = <span class="hl">j − last(c)</span>（不小于 1）。
+        若 c 不在模式中，可直接跳 <span class="hl">j + 1</span> 位。
+      </div>
+      <div class="code-note">
+        <b>好后缀规则（good-suffix）</b>：不匹配时，模式中<b>已匹配的右侧后缀</b>若在模式其它位置重现，
+        就跳到让该重现后缀对齐；若没有重现，则跳到让模式的<b>最长前缀</b>等于该后缀。
+        两规则取<span class="hl2">较大位移</span>，保证不漏解。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：最坏 O(nm)（如 P="AAAA"、T="AAAA...B"），
+        但在实际文本上平均 <span class="hl">O(n)</span>，是工程中最常用的单模式匹配算法之一。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="canvas-box">
+        <div class="patrow" id="patRow"></div>
+        <div class="textrow" id="textRow"></div>
+        <div class="align-note" id="alignNote"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#ffd76a"></i>模式窗口 / 正在比较</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>正在比较的字符</span>
+        <span class="lg"><i class="dot" style="background:#ff9dab"></i>坏字符不匹配</span>
+        <span class="lg"><i class="dot" style="background:#8ef0cd"></i>完全匹配</span>
+        <span class="lg"><i class="dot" style="background:#c4b6ff"></i>本次跳跃</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">坏字符表 bc</span>
+          <span class="ph-s">字符 → 在模式中最右出现的位置（0 基）</span>
+        </div>
+        <div class="bcgrid" id="bcGrid"></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var T = [];       /* 文本 */
+var P = [];       /* 模式 */
+var bc = {};      /* 坏字符表：char -> 最右下标 */
+var gs = [];      /* 好后缀表：gs[j] = 不匹配在 j 时的位移 */
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    offset: o.offset === undefined ? null : o.offset,
+    compare: o.compare === undefined ? null : o.compare,  /* 正在比较的文本下标 */
+    j: o.j === undefined ? null : o.j,                     /* 正在比较的模式下标 */
+    matched: o.matched === undefined ? null : o.matched,   /* 已确认匹配的右侧长度 */
+    badChar: o.badChar === undefined ? null : o.badChar,
+    shift: o.shift === undefined ? null : o.shift,
+    result: o.result === undefined ? null : o.result,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+/* 构建坏字符表：每个字符在模式中最右出现的位置 */
+function buildBC(){
+  bc = {};
+  for (var i = 0; i < P.length; i++){ bc[P[i]] = i; }
+}
+
+/* 构建好后缀表 gs。gs[j]：当不匹配发生在模式下标 j 时，好后缀规则给出的位移。 */
+function buildGS(){
+  var m = P.length;
+  gs = new Array(m + 1);
+  /* 1) 后缀重现：gs[j] = m - k，其中 P[k..m-1] 是 P[j+1..m-1] 在模式中更靠左的重现 */
+  var last = -1;
+  /* 先找 P[1..m-1] 在模式中作为后缀的最长重现起点 */
+  /* 标准做法：对每个 j，找最大的 k<j 使 P[k..k+(m-1-j)] == P[j+1..m-1] */
+  for (var j = 0; j <= m; j++){
+    var sufLen = m - 1 - j;   /* 已匹配后缀长度 */
+    if (sufLen <= 0){ gs[j] = m; continue; }
+    var best = -1;
+    /* 在 [0, j-1] 中找 P[k..k+sufLen-1] == P[j+1..m-1] 的最大 k */
+    for (var k = 0; k + sufLen <= j; k++){
+      var ok = true;
+      for (var d = 0; d < sufLen; d++){ if (P[k+d] !== P[j+1+d]){ ok = false; break; } }
+      if (ok){ best = k; }
+    }
+    if (best >= 0){ gs[j] = m - best; }
+    else { gs[j] = m; }   /* 无重现，退化为整长（实际会用前缀规则补，这里取 m 由前缀规则覆盖） */
+  }
+  /* 2) 前缀规则：当无后缀重现时，让模式前缀等于该后缀。gs[m] 单独处理。 */
+  /* 对无重现的 j，用最长前缀匹配后缀 P[j+1..m-1] */
+  for (var j2 = 0; j2 < m; j2++){
+    var sufLen2 = m - 1 - j2;
+    if (sufLen2 <= 0) continue;
+    /* 检查是否已有重现（gs[j2] < m 表示有重现） */
+    if (gs[j2] < m) continue;
+    /* 找最长 len 使 P[0..len-1] == P[m-len..m-1] 且 len <= sufLen2 */
+    var maxLen = 0;
+    for (var len = 1; len <= sufLen2; len++){
+      var ok2 = true;
+      for (var d2 = 0; d2 < len; d2++){ if (P[d2] !== P[m-len+d2]){ ok2 = false; break; } }
+      if (ok2){ maxLen = len; }
+    }
+    gs[j2] = m - maxLen;
+  }
+  gs[m] = m;   /* 整个模式匹配失败时（不应发生，因为会先返回），给整长 */
+}
+
+/* 坏字符规则在偏移 s、不匹配下标 j 时的位移 */
+function bcShift(s, j){
+  var c = T[s + j];
+  if (bc.hasOwnProperty(c)){
+    var d = j - bc[c];
+    return d > 0 ? d : 1;
+  }
+  return j + 1;
+}
+
+/* 仪器化 BM 主循环 */
+function bmSearch(){
+  var n = T.length, m = P.length;
+  if (m === 0 || m > n){
+    snap({offset:0, line:'a12', tag:'miss', done:true, desc:'模式为空或比文本长，直接返回 <b>NIL</b>。'});
+    return;
+  }
+  buildBC();
+  buildGS();
+
+  /* 构建表步骤 */
+  snap({offset:0, line:'a2', tag:'build', desc:'构建<b>坏字符表 bc</b>：记录每个字符在模式 P 中最右出现的位置。比较时若文本字符 c 在模式中更靠左出现，就跳过去对齐它。'});
+  snap({offset:0, line:'a3', tag:'build', desc:'构建<b>好后缀表 gs</b>：记录不匹配发生时，已匹配的右侧后缀能在模式中重现的位置，从而算出位移。两规则最终取较大者。'});
+
+  var s = 0;
+  snap({offset:s, line:'a4', tag:'init', desc:'初始化对齐偏移 s = 0：模式 P 的左端对齐文本 T 的下标 0。循环不变式：所有比 s 更靠左的对齐位置都已排除，答案若存在必在当前或更右的对齐中。'});
+
+  while (s <= n - m){
+    var j = m - 1;
+    snap({offset:s, j:j, matched:0, line:'a6', tag:'align', desc:'对齐偏移 s = ' + s + '：模式 P 覆盖 T[' + s + '..' + (s+m-1) + ']。比较从模式<b>最右端</b> j = m−1 = ' + j + ' 开始。'});
+
+    var matched = 0;
+    var mism = null;
+    while (j >= 0){
+      snap({offset:s, j:j, matched:matched, line:'a7', tag:'cmp',
+        desc:'比较 P[' + j + '] = <b>' + P[j] + '</b> 与 T[' + (s+j) + '] = <b>' + T[s+j] + '</b>：' +
+          (P[j] === T[s+j] ? '两者<b>相等</b>，继续向左比较。' : '两者<b>不等</b>，出现不匹配。')});
+      if (P[j] !== T[s+j]){
+        mism = j;
+        break;
+      }
+      matched++;
+      j--;
+      snap({offset:s, j:j, matched:matched, line:'a8', tag:'cmp',
+        desc:'P[' + (j+1) + '] 与 T[' + (s+j+1) + '] 相等，已确认匹配右侧 ' + matched + ' 个字符。j 左移到 ' + j + '。'});
+    }
+
+    if (j < 0){
+      snap({offset:s, j:null, matched:m, line:'a9', tag:'hit', done:true, result:s,
+        desc:'j 一路减到 −1，模式 P 与 T[' + s + '..' + (s+m-1) + '] <b>完全匹配</b>！返回起始下标 <b>' + s + '</b>。'});
+      return;
+    }
+
+    /* 不匹配发生在 mism = j。计算两规则位移 */
+    var bcs = bcShift(s, mism);
+    var gss = gs[mism];
+    var shift = Math.max(bcs, gss);
+    if (shift < 1) shift = 1;
+
+    snap({offset:s, j:mism, matched:matched, badChar:T[s+mism], line:'a11', tag:'bad',
+      desc:'不匹配在 j = ' + mism + '：P[' + mism + '] = ' + P[mism] + '，T[' + (s+mism) + '] = ' + T[s+mism] +
+        '。坏字符位移 = <b>' + bcs + '</b>，好后缀位移 = <b>' + gss + '</b>，取较大者 <b>shift = ' + shift + '</b>。'});
+
+    var oldS = s;
+    s += shift;
+    snap({offset:s, j:null, matched:0, shift:shift, line:'a11', tag:'shift',
+      desc:'模式从偏移 ' + oldS + ' 跳到 <b>' + s + '</b>（右移 ' + shift + ' 位）。跳过的所有对齐位置都不可能匹配，不丢解。'});
+  }
+
+  snap({offset:s, line:'a12', tag:'miss', done:true,
+    desc:'s = ' + s + ' 已超过 n − m = ' + (n-m) + '，所有对齐位置都已排除：文本中<b>不存在</b>模式 P，返回 <b>NIL</b>。'});
+}
+
+function buildSteps(text, pat){
+  steps = [];
+  T = text.split('');
+  P = pat.split('');
+  bmSearch();
+}
+
+/* ---- 渲染 ---- */
+function renderPatRow(st){
+  var row = $('patRow');
+  row.innerHTML = '';
+  var off = st.offset === null ? 0 : st.offset;
+  for (var i = 0; i < P.length; i++){
+    var d = document.createElement('div');
+    d.className = 'pt' + ((st.j !== null && i === st.j) ? ' on' : '');
+    d.textContent = P[i];
+    row.appendChild(d);
+  }
+}
+
+function renderTextRow(st){
+  var row = $('textRow');
+  row.innerHTML = '';
+  var off = st.offset === null ? 0 : st.offset;
+  var comp = st.compare !== null ? st.compare : (st.j !== null ? off + st.j : null);
+  var isHit = st.done && st.result !== null && st.result === off;
+  for (var i = 0; i < T.length; i++){
+    var d = document.createElement('div');
+    d.className = 'tl';
+    var idxInWin = i - off;
+    var cls = 'tc';
+    if (isHit && idxInWin >= 0 && idxInWin < P.length){ cls += ' hit'; }
+    else if (comp !== null && i === comp){ cls += ' compare'; }
+    else if (st.badChar !== null && i === off + (st.j === null ? 0 : st.j) && st.tag === 'bad'){ cls += ' bad'; }
+    else if (idxInWin >= 0 && idxInWin < P.length){ cls += ' pat-window'; }
+    if (st.shift !== null && i === off){ cls += ' shifted'; }
+    d.className = cls;
+    var c = document.createElement('div');
+    c.className = 'tc ' + cls.replace('tc ','');
+    c.textContent = T[i];
+    var h = document.createElement('div');
+    h.className = 'tch';
+    h.textContent = String(i);
+    d.appendChild(h);
+    d.appendChild(c);
+    row.appendChild(d);
+  }
+}
+
+function renderBC(st){
+  var g = $('bcGrid');
+  g.innerHTML = '';
+  var keys = Object.keys(bc).sort();
+  if (!keys.length){
+    g.innerHTML = '<div style="color:#6b82a3;font-size:11.5px">（空模式）</div>';
+    return;
+  }
+  for (var i = 0; i < keys.length; i++){
+    var k = keys[i];
+    var d = document.createElement('div');
+    d.className = 'bc';
+    d.innerHTML = '<span class="ch">' + k + '</span><span class="v">→ ' + bc[k] + '</span>';
+    g.appendChild(d);
+  }
+}
+
+function renderAlign(st){
+  var off = st.offset === null ? 0 : st.offset;
+  var m = P.length, n = T.length;
+  var txt;
+  if (st.done && st.result !== null){
+    txt = '匹配位置：<b>T[' + st.result + '..' + (st.result+m-1) + ']</b> 与 P 完全相等。';
+  } else if (st.done){
+    txt = '未找到匹配，扫描结束于偏移 s = ' + off + '（n − m = ' + (n-m) + '）。';
+  } else {
+    txt = '当前对齐：模式覆盖 <b>T[' + off + '..' + (off+m-1) + ']</b>，偏移 s = <b>' + off + '</b>。';
+    if (st.j !== null) txt += ' 正在比较 P[' + st.j + '] 与 T[' + (off+st.j) + ']。';
+    if (st.shift !== null) txt += ' 本次右移 <b>' + st.shift + '</b> 位。';
+  }
+  $('alignNote').innerHTML = txt;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip ci">s = <b>' + (st.offset === null ? '—' : st.offset) + '</b></span>');
+  if (st.j !== null) chips.push('<span class="chip ci">j = <b>' + st.j + '</b></span>');
+  if (st.matched !== null && st.matched > 0) chips.push('<span class="chip">已匹配 <b>' + st.matched + '</b></span>');
+  if (st.badChar !== null) chips.push('<span class="chip cb">坏字符 <b>' + st.badChar + '</b></span>');
+  if (st.shift !== null) chips.push('<span class="chip cs">shift = <b>' + st.shift + '</b></span>');
+  if (st.done){
+    chips.push(st.result !== null
+      ? '<span class="chip ch">匹配 · 下标 <b>' + st.result + '</b></span>'
+      : '<span class="chip cb">未匹配 · NIL</span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  var n = T.length, m = P.length;
+  $('hnote').innerHTML = '文本长度 n = <b>' + n + '</b>，模式长度 m = <b>' + m + '</b>。' +
+    'BM 在真实文本上平均 <b>O(n)</b>；最坏 O(nm)（如 P 全相同且文本几乎全同）。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderPatRow(st);
+  renderTextRow(st);
+  renderBC(st);
+  renderAlign(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var text;
+  if ($('textSel').value === '1'){
+    text = $('textInp').value.trim() || 'ABACADABRAE';
+  } else {
+    text = 'HEUREKAHEUREKAHEUREKA';
+  }
+  var pat = $('patInp').value.trim() || 'EUREKA';
+  /* 简单清洗：只保留字母，避免空模式 */
+  text = text.replace(/[^A-Za-z]/g,'').toUpperCase();
+  pat = pat.replace(/[^A-Za-z]/g,'').toUpperCase();
+  if (!pat){ pat = 'ABRA'; }
+  if (pat.length > text.length){ text = text + 'XXXXXXXXXX'; }
+  buildSteps(text, pat);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('textSel').onchange = function(){
+  $('textInp').style.display = (this.value === '1') ? '' : 'none';
+  if (this.value === '1' && !$('textInp').value) $('textInp').value = 'ABACADABRAE';
+};
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

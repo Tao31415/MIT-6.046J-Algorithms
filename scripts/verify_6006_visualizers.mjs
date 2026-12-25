@@ -5,12 +5,12 @@ import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
-  '08_算法可视化/srtbot-dp-visualizer.html',
-  '08_算法可视化/alternating-coin-game-visualizer.html',
-  '08_算法可视化/arithmetic-parenthesization-visualizer.html',
-  '08_算法可视化/piano-fingering-visualizer.html',
-  '08_算法可视化/pseudopolynomial-dp-visualizer.html',
-  '08_算法可视化/complexity-reduction-visualizer.html',
+  'visualizers/srtbot-dp-visualizer.html',
+  'visualizers/alternating-coin-game-visualizer.html',
+  'visualizers/arithmetic-parenthesization-visualizer.html',
+  'visualizers/piano-fingering-visualizer.html',
+  'visualizers/pseudopolynomial-dp-visualizer.html',
+  'visualizers/complexity-reduction-visualizer.html',
 ];
 
 const voidTags = new Set([

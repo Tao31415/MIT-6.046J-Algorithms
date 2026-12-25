@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岛屿数量（DFS）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --land:#34d399; --water:#1e293b; --cur:#fbbf24; --visited:#a78bfa; --island:#2dd4bf; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .mapbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;display:flex;justify-content:center;overflow-x:auto}
+  .map{display:grid;gap:3px}
+  .cell{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:13px;font-weight:700;transition:background .18s,box-shadow .18s;position:relative}
+  .c-water{background:#1e293b;color:#475569;border:1px solid #263345}
+  .c-land{background:linear-gradient(180deg,#34d399,#15803d);color:#04240f}
+  .c-cur{background:#fbbf24;color:#402700;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .c-visited{background:#1c1530;color:#c4b6ff;border:1px solid #4c3a7a}
+  .c-island{background:linear-gradient(180deg,#2dd4bf,#0f766e);color:#04240f}
+  .cell .pos{position:absolute;top:1px;left:3px;font-size:7px;color:rgba(255,255,255,.5)}
+  .statbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .srow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sp{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4}
+  .sp.count{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .sp.cur{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-dfs{border-left-color:var(--cur)}
+  .desc.t-island{border-left-color:var(--island)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cc{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>岛屿数量（DFS）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 200 · <b>DFS 连通分量</b> · 上下左右相邻的 1 连成一片即一个岛屿，数出岛屿个数<br>
+      配套笔记：<a href="../notes/15_图的遍历.md"><code>notes/15_图的遍历.md</code></a>（图的遍历）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">网格</span>
+    <select id="mapSel">
+      <option value="0" selected>内置样例</option>
+      <option value="1">密集网格</option>
+      <option value="2">稀疏网格</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">NUM-ISLANDS(grid) <span>← DFS</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>count = 0</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>for 每个格子 (r, c)</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    if grid[r][c] == 1</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>        count++，DFS 标记整片岛屿</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>DFS(r, c):</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    if 越界 or grid[r][c] == 0: return</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    grid[r][c] = 0  ← 标记已访问</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    DFS 上下左右四个邻居</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return count</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：网格中 <span class="hl">1</span> 表示陆地，<span class="hl2">0</span> 表示水。上下左右相邻的陆地连成一片就是一个<b>岛屿</b>。
+        遍历所有格子，遇到未访问的陆地就 <b>DFS</b> 把它整片连通区域标记掉，同时岛屿计数 +1。
+      </div>
+      <div class="code-note">
+        <b>DFS 标记</b>：进入一个陆地格子后，把它置为 0（已访问），再递归四个方向。
+        这样同一片岛屿只会被计数一次，不会重复。DFS、BFS 均可，本质是求<b>连通分量个数</b>。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个格子最多访问一次，时间 <span class="hl">O(RC)</span>，递归栈空间最坏 <span class="hl2">O(RC)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="mapbox">
+        <div class="map" id="map"></div>
+      </div>
+
+      <div class="statbox">
+        <div class="srow" id="srow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#34d399"></i>陆地（未访问）</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前 DFS 格子</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>DFS 已访问</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>整片岛屿</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前格子 · DFS 深度 · 岛屿计数</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var grid = [];
+var R = 0, C = 0;
+var count = 0;
+var visited = {};     /* "r,c" -> true */
+var islandCells = []; /* 当前岛屿的格子 */
+var curRC = null;
+var dfsDepth = 0;
+
+function key(r, c){ return r + ',' + c; }
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    cur: o.cur === undefined ? null : o.cur,
+    visited: o.visited === undefined ? null : o.visited,
+    island: o.island === undefined ? null : o.island,
+    count: o.count === undefined ? 0 : o.count,
+    depth: o.depth === undefined ? 0 : o.depth,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function dfs(r, c){
+  dfsDepth++;
+  curRC = [r, c];
+  snap({cur:[r,c], visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a5', tag:'dfs',
+    desc:'DFS(' + r + ', ' + c + ')：检查格子是否越界或已访问（值为 0）。'});
+  if (r < 0 || r >= R || c < 0 || c >= C || grid[r][c] === 0 || visited[key(r,c)]) {
+    dfsDepth--;
+    snap({cur:null, visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a6', tag:'dfs',
+      desc:'DFS(' + r + ', ' + c + ') 越界或该格是水/已访问，回溯。'});
+    return;
+  }
+  visited[key(r,c)] = true;
+  islandCells.push([r, c]);
+  snap({cur:[r,c], visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a7', tag:'dfs',
+    desc:'标记格子 (' + r + ', ' + c + ') 为已访问，加入当前岛屿。接着向<b>上下左右</b>四个邻居递归。'});
+  var dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (var d = 0; d < dirs.length; d++){
+    dfs(r + dirs[d][0], c + dirs[d][1]);
+  }
+  dfsDepth--;
+}
+
+function numIslands(){
+  count = 0;
+  visited = {};
+  islandCells = [];
+  curRC = null;
+  dfsDepth = 0;
+  snap({cur:null, visited:{}, island:[], count:0, depth:0, line:'a1', tag:'init',
+    desc:'初始化：岛屿计数 count = 0。开始遍历网格中的每一个格子。'});
+
+  for (var r = 0; r < R; r++){
+    for (var c = 0; c < C; c++){
+      snap({cur:[r,c], visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a2', tag:'init',
+        desc:'检查格子 (' + r + ', ' + c + ')，值 = ' + grid[r][c] + '。'});
+      if (grid[r][c] === 1 && !visited[key(r,c)]){
+        count++;
+        snap({cur:[r,c], visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a4', tag:'island',
+          desc:'发现未访问的陆地！<b>岛屿计数 +1 = ' + count + '</b>，启动 DFS 标记整片岛屿。'});
+        islandCells = [];
+        dfsDepth = 0;
+        dfs(r, c);
+        snap({cur:null, visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:dfsDepth, line:'a4', tag:'island',
+          desc:'该岛屿 DFS 完成，共标记 ' + islandCells.length + ' 个格子：' + islandCells.map(function(p){return '('+p[0]+','+p[1]+')';}).join(' ') + '。继续扫描。'});
+      }
+    }
+  }
+
+  snap({cur:null, visited:Object.assign({}, visited), island:islandCells.slice(), count:count, depth:0, line:'a9', tag:'done', done:true,
+    desc:'网格扫描完成。岛屿总数 = <b>' + count + '</b>。'});
+}
+
+function buildSteps(g){
+  steps = [];
+  grid = g.map(function(row){ return row.slice(); });
+  R = grid.length;
+  C = grid[0].length;
+  numIslands();
+}
+
+function renderMap(st){
+  var map = $('map');
+  map.style.gridTemplateColumns = 'repeat(' + C + ', 40px)';
+  var html = '';
+  for (var r = 0; r < R; r++){
+    for (var c = 0; c < C; c++){
+      var k = key(r,c);
+      var cls = 'cell';
+      if (grid[r][c] === 0) cls += ' c-water';
+      else if (st.island && st.island.some(function(p){return p[0]===r&&p[1]===c;})) cls += ' c-island';
+      else if (st.visited && st.visited[k]) cls += ' c-visited';
+      else cls += ' c-land';
+      if (st.cur && st.cur[0]===r && st.cur[1]===c) cls += ' c-cur';
+      html += '<div class="' + cls + '">' + grid[r][c] + '<span class="pos">' + r + ',' + c + '</span></div>';
+    }
+  }
+  map.innerHTML = html;
+}
+
+function renderStat(st){
+  var box = $('srow');
+  var html = '<span class="sp count">岛屿数 = <b>' + st.count + '</b></span>';
+  if (st.cur) html += '<span class="sp cur">当前 (' + st.cur[0] + ', ' + st.cur[1] + ')</span>';
+  html += '<span class="sp">DFS 深度 = ' + st.depth + '</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip ci">岛屿数 = <b>' + st.count + '</b></span>');
+  if (st.cur) chips.push('<span class="chip cc">当前 (' + st.cur[0] + ',' + st.cur[1] + ')</span>');
+  chips.push('<span class="chip">DFS 深度 = <b>' + st.depth + '</b></span>');
+  if (st.done) chips.push('<span class="chip ci">完成 · ' + st.count + ' 个岛屿</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '岛屿计数 = <b>' + st.count + '</b>，当前 DFS 深度 = <b>' + st.depth + '</b>。' +
+    (st.cur ? '正在探索 (' + st.cur[0] + ', ' + st.cur[1] + ')。' : 'DFS 每个格子最多访问一次，O(RC)。');
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderMap(st);
+  renderStat(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function makeMap(kind){
+  if (kind === 0){
+    return [
+      [1,1,0,0,0],
+      [1,1,0,0,1],
+      [1,1,0,1,1],
+      [0,0,0,0,0],
+      [1,0,0,1,1]
+    ];
+  }
+  if (kind === 1){
+    var g = [];
+    for (var r = 0; r < 6; r++){
+      var row = [];
+      for (var c = 0; c < 6; c++){ row.push(Math.random() < 0.7 ? 1 : 0); }
+      g.push(row);
+    }
+    return g;
+  }
+  var g2 = [];
+  for (var r2 = 0; r2 < 6; r2++){
+    var row2 = [];
+    for (var c2 = 0; c2 < 6; c2++){ row2.push(Math.random() < 0.25 ? 1 : 0); }
+    g2.push(row2);
+  }
+  return g2;
+}
+
+function regen(){
+  var kind = parseInt($('mapSel').value, 10);
+  buildSteps(makeMap(kind));
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('mapSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

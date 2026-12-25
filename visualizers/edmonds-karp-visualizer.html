@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edmonds-Karp 最大流 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --src:#fbbf24; --snk:#fb7185; --path:#34d399; --aug:#a78bfa; --bfs:#38bdf8; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  .graphbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:8px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:520px}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-bfs{border-left-color:var(--bfs)}
+  .desc.t-path{border-left-color:var(--path)}
+  .desc.t-aug{border-left-color:var(--aug)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cf{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cp{border-color:#1e6a86;background:#0d2b3a;color:#8fd8ff}
+  .chip.cc{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .distgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+  .dc{display:flex;flex-direction:column;align-items:center;padding:5px 4px;border-radius:8px;background:#13203a;border:1px solid #22334f}
+  .dc .nm{font-size:12px;font-weight:700;color:#cfe0f7}
+  .dc .dv{font-family:ui-monospace,monospace;font-size:11px;color:#8fd8ff}
+  .dc.s{border-color:#6b5113;background:#2a2008}
+  .dc.t{border-color:#6a2f38;background:#2a1119}
+  .dc.visited{border-color:#1e6a86;background:#0d2b3a}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Edmonds-Karp 最大流 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 26 章 §26.1 · <b>最大流</b> · 每轮用 <b>BFS</b> 找<b>最短</b>增广路，反复增广直到无法增广<br>
+      配套笔记：<a href="../notes/58_最大流与最小割.md"><code>notes/58_最大流与最小割.md</code></a>（Edmonds–Karp 最短增广路）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">规模</span>
+    <select id="sizeSel">
+      <option value="4">4 顶点</option>
+      <option value="5" selected>5 顶点</option>
+      <option value="6">6 顶点</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid" style="display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px">
+    <section class="card code-card" style="background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)">
+      <div class="blk" data-blk="a" style="margin-bottom:14px;transition:opacity .22s">
+        <div class="fn" style="margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px">EDMONDS-KARP(G, s, t) <span style="color:#5f7799;font-weight:400">← BFS 找最短路</span></div>
+        <div class="ln" data-line="a1" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">1</span><span>flow = 0</span></div>
+        <div class="ln" data-line="a2" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">2</span><span>while 存在 s→t 的增广路</span></div>
+        <div class="ln" data-line="a3" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">3</span><span>    用 BFS 在残量网络找最短路</span></div>
+        <div class="ln" data-line="a4" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">4</span><span>    Δ = 路径上的最小残量</span></div>
+        <div class="ln" data-line="a5" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">5</span><span>    沿最短路增广 Δ，flow += Δ</span></div>
+        <div class="ln" data-line="a6" style="display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s"><span class="no" style="flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284">6</span><span>return flow</span></div>
+      </div>
+      <div class="code-note" style="margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75">
+        <b style="color:#9fc0e4;font-weight:600">核心思想</b>：最大流 = 从源到汇能输送的最大流量。Edmonds-Karp 是 Ford-Fulkerson 的<b>具体化</b>：每轮用 <b>BFS</b> 在残量网络上找一条从 s 到 t 的<b>最短路</b>（边数最少），沿它增广。反复进行，直到残量网络中 s 无法到达 t。
+      </div>
+      <div class="code-note" style="margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75">
+        <b style="color:#9fc0e4;font-weight:600">残量网络</b>：每条边有容量，正向边残量 = 剩余容量，反向边残量 = 已流流量。增广时正向减、反向加，允许「退流」。BFS 只走残量 &gt; 0 的边。
+      </div>
+      <div class="code-note" style="margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75">
+        <b style="color:#9fc0e4;font-weight:600">复杂度</b>：每次 BFS O(E)，最多进行 O(VE) 轮增广，故总 <b>O(VE²)</b>。比朴素 Ford-Fulkerson 稳定（不依赖边容量的数值），是经典最大流算法之一。
+      </div>
+    </section>
+
+    <section class="card" style="background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graphbox">
+        <svg id="svg" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>源 s</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>汇 t</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>普通残量边</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>BFS 探索</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>增广路</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">BFS 距离</span>
+          <span class="ph-s">本轮从源出发的层数（最短路径长度）</span>
+        </div>
+        <div class="distgrid" id="distGrid"></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nodes = [];
+var s = 0, t = 1;
+var G = [];
+var initEdges = [];
+
+function addEdge(u, v, cap){
+  G[u].push({to:v, cap:cap, rev:G[v].length});
+  G[v].push({to:u, cap:0, rev:G[u].length-1});
+}
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    g: o.g === undefined ? null : o.g,
+    dist: o.dist === undefined ? null : o.dist,
+    visited: o.visited === undefined ? null : o.visited,
+    exploring: o.exploring === undefined ? null : o.exploring,
+    path: o.path === undefined ? null : o.path,
+    delta: o.delta === undefined ? null : o.delta,
+    flow: o.flow === undefined ? 0 : o.flow,
+    round: o.round === undefined ? 0 : o.round,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function cloneG(){
+  var g = [];
+  for (var u = 0; u < G.length; u++){
+    g[u] = G[u].map(function(e){ return {to:e.to, cap:e.cap, rev:e.rev}; });
+  }
+  return g;
+}
+
+/* BFS 找最短路，逐步记录探索过程到 steps */
+function bfs(){
+  var n = G.length;
+  var dist = new Array(n).fill(-1);
+  var prevv = new Array(n).fill(-1);
+  var preve = new Array(n).fill(-1);
+  dist[s] = 0;
+  var q = [s];
+  while (q.length){
+    var u = q.shift();
+    for (var i = 0; i < G[u].length; i++){
+      var e = G[u][i];
+      if (e.cap > 0 && dist[e.to] === -1){
+        snap({g:cloneG(), dist:dist.slice(), visited:q.concat([u]), exploring:[u, e.to], line:'a3', tag:'bfs',
+          desc:'BFS：从 <b>' + nodes[u] + '</b> 出发，考察出边 → ' + nodes[e.to] + '。残量 = ' + e.cap + ' &gt; 0 且 ' + nodes[e.to] + ' 未访问，将其入队，距离 = ' + (dist[u] + 1) + '。'});
+        dist[e.to] = dist[u] + 1;
+        prevv[e.to] = u; preve[e.to] = i;
+        q.push(e.to);
+        if (e.to === t){
+          /* 到达汇，记录路径 */
+          var path = [];
+          for (var v = t; v !== -1; v = prevv[v]){ path.push(v); }
+          path.reverse();
+          snap({g:cloneG(), dist:dist.slice(), visited:q.slice(), path:path, line:'a3', tag:'path',
+            desc:'BFS 到达汇 <b>' + nodes[t] + '</b>，最短路 = ' + pathLabel(path) + '，长度 ' + dist[t] + '。这就是本轮要增广的路径。'});
+          return {dist:dist, prevv:prevv, preve:preve, path:path};
+        }
+      }
+    }
+  }
+  snap({g:cloneG(), dist:dist.slice(), visited:[], line:'a3', tag:'bfs',
+    desc:'BFS 结束，未能到达汇 <b>' + nodes[t] + '</b>。残量网络中 s 与 t 已不连通，最大流已求出。'});
+  return null;
+}
+
+function pathLabel(p){
+  var s2 = '';
+  for (var i = 0; i < p.length; i++){ if (i) s2 += ' → '; s2 += nodes[p[i]]; }
+  return s2;
+}
+
+function edmondsKarp(){
+  var flow = 0, round = 0;
+  snap({g:cloneG(), flow:0, round:0, line:'a1', tag:'init',
+    desc:'初始化 flow = 0。源 <b>' + nodes[s] + '</b>，汇 <b>' + nodes[t] + '</b>。残量网络已建好，开始反复找增广路。'});
+
+  while (true){
+    round++;
+    snap({g:cloneG(), flow:flow, round:round, line:'a2', tag:'bfs',
+      desc:'第 ' + round + ' 轮：当前 flow = ' + flow + '。在残量网络上用 BFS 找一条从源到汇的<b>最短路</b>（边数最少）。'});
+    var r = bfs();
+    if (!r){
+      snap({g:cloneG(), flow:flow, round:round, line:'a6', tag:'done', done:true,
+        desc:'无法再找到增广路，算法结束。最大流 = <b>' + flow + '</b>。'});
+      break;
+    }
+    /* 求最小残量 */
+    var delta = Infinity;
+    for (var i = 0; i + 1 < r.path.length; i++){
+      var u = r.path[i], v = r.path[i+1];
+      var e = G[u][r.preve[v]];
+      if (e.cap < delta) delta = e.cap;
+    }
+    snap({g:cloneG(), dist:r.dist.slice(), path:r.path.slice(), delta:delta, flow:flow, round:round, line:'a4', tag:'path',
+      desc:'路径 ' + pathLabel(r.path) + ' 上各边残量的最小值 Δ = <b>' + delta + '</b>。沿这条最短路推送 Δ 单位流量。'});
+
+    /* 增广 */
+    for (var j = 0; j + 1 < r.path.length; j++){
+      var uu = r.path[j], vv = r.path[j+1];
+      var ee = G[uu][r.preve[vv]];
+      ee.cap -= delta;
+      G[vv][ee.rev].cap += delta;
+    }
+    flow += delta;
+    snap({g:cloneG(), dist:r.dist.slice(), path:r.path.slice(), delta:delta, flow:flow, round:round, line:'a5', tag:'aug',
+      desc:'沿最短路增广 Δ = ' + delta + '：正向边减容量、反向边加容量。flow = <b>' + flow + '</b>。回到循环，继续找下一条增广路。'});
+  }
+}
+
+function layout(){
+  var pos = {};
+  var mid = nodes.length - 2;
+  pos[s] = {x:70, y:150};
+  pos[t] = {x:490, y:150};
+  for (var i = 2; i < nodes.length; i++){
+    if (i === t) continue;
+    pos[i] = {x:280, y: 40 + (i - 2) * 55};
+  }
+  return pos;
+}
+
+function buildSteps(nn){
+  steps = [];
+  nodes = [];
+  for (var i = 0; i < nn; i++) nodes.push(String.fromCharCode(65 + i));
+  s = 0; t = nn - 1;
+  G = [];
+  for (var i = 0; i < nn; i++) G.push([]);
+  initEdges = [];
+  var midCount = nn - 2;
+  for (var i = 1; i <= midCount; i++){
+    var cap = 2 + Math.floor(Math.random()*4);
+    initEdges.push([s, i, cap]); addEdge(s, i, cap);
+  }
+  for (var j = 1; j <= midCount; j++){
+    var cap2 = 2 + Math.floor(Math.random()*4);
+    initEdges.push([j, t, cap2]); addEdge(j, t, cap2);
+  }
+  for (var k = 0; k < midCount; k++){
+    for (var m = k + 1; m <= midCount; m++){
+      if (Math.random() < 0.5){
+        var dir = Math.random() < 0.5 ? [k+1, m+1] : [m+1, k+1];
+        var cap3 = 1 + Math.floor(Math.random()*3);
+        initEdges.push([dir[0], dir[1], cap3]); addEdge(dir[0], dir[1], cap3);
+      }
+    }
+  }
+  edmondsKarp();
+}
+
+function renderSVG(st){
+  var svg = $('svg');
+  var pos = layout();
+  var html = '';
+  var pathEdges = {};
+  if (st.path){
+    for (var i = 0; i + 1 < st.path.length; i++){
+      var a = st.path[i], b = st.path[i+1];
+      pathEdges[a + '-' + b] = true;
+    }
+  }
+  for (var e = 0; e < initEdges.length; e++){
+    var ue = initEdges[e][0], ve = initEdges[e][1];
+    var pu = pos[ue], pv = pos[ve];
+    if (!pu || !pv) continue;
+    var g = st.g || G;
+    var found = null;
+    for (var kk = 0; kk < g[ue].length; kk++){ if (g[ue][kk].to === ve){ found = g[ue][kk]; break; } }
+    if (!found) continue;
+    var capNow = found.cap;
+    var cls = 'edge-live';
+    if (pathEdges[ue + '-' + ve]) cls = 'edge-path';
+    if (st.exploring && st.exploring[0] === ue && st.exploring[1] === ve) cls = 'edge-bfs';
+    html += '<line class="' + cls + '" x1="' + pu.x + '" y1="' + pu.y + '" x2="' + pv.x + '" y2="' + pv.y + '"/>';
+    var dx = pv.x - pu.x, dy = pv.y - pu.y, len = Math.sqrt(dx*dx+dy*dy);
+    var ux = dx/len, uy = dy/len;
+    var ax = pv.x - ux*9, ay = pv.y - uy*9;
+    html += '<polygon class="arrow ' + cls.replace('edge-','arrow-') + '" points="' +
+      (pv.x + ',' + pv.y) + ' ' + (ax - uy*4) + ',' + (ay + ux*4) + ' ' + (ax + uy*4) + ',' + (ay - ux*4) + '"/>';
+    var mx = (pu.x + pv.x)/2, my = (pu.y + pv.y)/2;
+    html += '<text class="edgelabel" x="' + mx + '" y="' + (my - 6) + '">' + capNow + '/' + initEdges[e][2] + '</text>';
+  }
+  for (var i2 = 0; i2 < nodes.length; i2++){
+    var p = pos[i2];
+    var cls = 'node';
+    if (i2 === s) cls += ' node-s';
+    else if (i2 === t) cls += ' node-t';
+    if (st.path && st.path.indexOf(i2) >= 0) cls += ' node-on';
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + nodes[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip">轮次 = <b>' + st.round + '</b></span>');
+  chips.push('<span class="chip cf">flow = <b>' + st.flow + '</b></span>');
+  if (st.delta !== null) chips.push('<span class="chip cc">Δ = <b>' + st.delta + '</b></span>');
+  if (st.path && st.path.length) chips.push('<span class="chip cp">最短路 ' + pathLabel(st.path) + '</span>');
+  if (st.done) chips.push('<span class="chip cf">最大流 = <b>' + st.flow + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderDist(st){
+  var g = $('distGrid');
+  var html = '';
+  if (!st.dist){ g.innerHTML = '<div style="color:#6b82a3;font-size:11.5px">（尚未 BFS）</div>'; return; }
+  for (var i = 0; i < st.dist.length; i++){
+    var cls = 'dc' + (i === s ? ' s' : (i === t ? ' t' : ''));
+    if (st.dist[i] >= 0) cls += ' visited';
+    html += '<div class="' + cls + '"><span class="nm">' + nodes[i] + '</span><span class="dv">' + (st.dist[i] < 0 ? '—' : st.dist[i]) + '</span></div>';
+  }
+  g.innerHTML = html;
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '当前 flow = <b>' + st.flow + '</b>，第 <b>' + st.round + '</b> 轮。' +
+    '每轮 BFS 找最短路增广，直到 s 无法到达 t。总复杂度 <b>O(VE²)</b>。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderDist(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var nn = parseInt($('sizeSel').value, 10);
+  buildSteps(nn);
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge-live{stroke:#2dd4bf;stroke-width:1.8}\
+    .edge-bfs{stroke:#38bdf8;stroke-width:2.6;stroke-dasharray:5 4}\
+    .edge-path{stroke:#34d399;stroke-width:3.2}\
+    .arrow-live{fill:#2dd4bf}\
+    .arrow-bfs{fill:#38bdf8}\
+    .arrow-path{fill:#34d399}\
+    .node{fill:#0d2b3a;stroke:#2dd4bf;stroke-width:2}\
+    .node-s{fill:#2a2008;stroke:#fbbf24}\
+    .node-t{fill:#2a1119;stroke:#fb7185}\
+    .node-on{fill:#0e2b28;stroke:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}\
+    .nodelabel{fill:#cfe0f7;font-size:13px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+    .edgelabel{fill:#8ea6c5;font-size:9.5px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

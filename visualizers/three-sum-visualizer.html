@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三数之和（双指针）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --fix:#fbbf24; --left:#34d399; --right:#f472b6; --found:#a78bfa; --skip:#fb7185; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .arrbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .arow{display:flex;gap:5px;align-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.3;flex-wrap:nowrap}
+  .ch{width:34px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#cfe0f7;transition:background .18s,border-color .18s,box-shadow .18s;position:relative;flex:none}
+  .ch.fix{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .ch.left{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .ch.right{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .ch.found{background:#1c1530;border-color:#4c3a7a;color:#c4b6ff}
+  .ch.skip{opacity:.4}
+  .ch .idx{position:absolute;bottom:-2px;font-size:7.5px;color:#5f7799}
+  .markrow{display:flex;gap:5px;margin-top:8px;font-size:9px;color:#5f7799;font-family:ui-monospace,monospace}
+  .mk{width:34px;text-align:center}
+  .mk.f{color:#fbbf24}
+  .mk.l{color:#34d399}
+  .mk.r{color:#f472b6}
+  .resultbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .rlabel{font-size:11.5px;color:#6b82a3;margin-bottom:6px}
+  .rlist{display:flex;flex-wrap:wrap;gap:6px}
+  .ritem{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#1c1530;border:1px solid #4c3a7a;color:#c4b6ff}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-fix{border-left-color:var(--fix)}
+  .desc.t-step{border-left-color:#8aa3c2}
+  .desc.t-found{border-left-color:var(--found)}
+  .desc.t-skip{border-left-color:var(--skip)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cf{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cl{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cr{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cg{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>三数之和（双指针）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 15 · <b>排序 + 双指针</b> · 固定一个数，用双指针在剩余部分找两数之和 = −该数<br>
+      配套笔记：<a href="../notes/60_链表栈与双指针专题.md"><code>notes/60_链表栈与双指针专题.md</code></a>（排序 + 对撞双指针）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">数组</span>
+    <select id="arrSel">
+      <option value="0" selected>[-1,0,1,2,-1,-4]</option>
+      <option value="1">[0,0,0,0]</option>
+      <option value="2">[-2,0,1,1,2]</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">THREE-SUM(nums) <span>← 排序 + 双指针</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>排序 nums（升序）</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>for i = 0 to n−3</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    if i&gt;0 and nums[i]==nums[i−1]: continue</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    left = i + 1, right = n − 1</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    while left &lt; right</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        s = nums[i] + nums[left] + nums[right]</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>        if s == 0: 记录，left++, right--（跳重复）</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>        elseif s &lt; 0: left++</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>        else: right--</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：找所有和为 0 的三元组。先<b>排序</b>，再固定第一个数 nums[i]，
+        在 i 右侧用<b>双指针</b>找两个数使三者之和为 0。排序后双指针才能根据和的大小判断移动方向。
+      </div>
+      <div class="code-note">
+        <b>去重</b>：固定 i 时跳过重复值，找到解后 left/right 也要跳过重复，避免产生重复的三元组。
+        和 <span class="hl">s &lt; 0</span> 时 left 右移（增大和），<span class="hl2">s &gt; 0</span> 时 right 左移（减小和）。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：排序 O(n log n)，双指针 O(n²)，总 <span class="hl">O(n²)</span>，空间 <span class="hl2">O(log n)</span>（排序栈）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="arrbox">
+        <div class="arow" id="arow"></div>
+        <div class="markrow" id="markrow"></div>
+      </div>
+
+      <div class="resultbox">
+        <div class="rlabel">找到的三元组</div>
+        <div class="rlist" id="rlist"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>固定的数 i</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>左指针</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>右指针</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>已记录的三元组</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">i / left / right · 当前和 · 已记录数</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nums = [];
+var results = [];
+var i = 0, left = 0, right = -1;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    i: o.i === undefined ? null : o.i,
+    left: o.left === undefined ? null : o.left,
+    right: o.right === undefined ? null : o.right,
+    sum: o.sum === undefined ? null : o.sum,
+    results: o.results === undefined ? null : o.results,
+    skip: o.skip === undefined ? null : o.skip,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function threeSum(){
+  nums.sort(function(a,b){return a-b;});
+  results = [];
+  var n = nums.length;
+  snap({i:null, left:null, right:null, sum:null, results:[], line:'a1', tag:'init',
+    desc:'先将数组排序（升序）：' + nums.join(', ') + '。排序后才能用双指针根据和的大小判断移动方向。'});
+
+  for (i = 0; i < n - 2; i++){
+    if (i > 0 && nums[i] === nums[i-1]){
+      snap({i:i, left:null, right:null, sum:null, results:results.slice(), skip:i, line:'a3', tag:'skip',
+        desc:'nums[' + i + '] = ' + nums[i] + ' 与前一个 nums[' + (i-1) + '] = ' + nums[i-1] + ' 重复，<b>跳过</b>该 i，避免重复三元组。'});
+      continue;
+    }
+    left = i + 1;
+    right = n - 1;
+    snap({i:i, left:left, right:right, sum:null, results:results.slice(), line:'a4', tag:'fix',
+      desc:'固定 i = ' + i + '（nums[' + i + '] = ' + nums[i] + '）。设左指针 left = ' + left + '，右指针 right = ' + right + '，在 [left, right] 内找两数使三者之和为 0。'});
+
+    while (left < right){
+      var sum = nums[i] + nums[left] + nums[right];
+      snap({i:i, left:left, right:right, sum:sum, results:results.slice(), line:'a6', tag:'step',
+        desc:'计算三数之和 s = nums[' + i + '] + nums[' + left + '] + nums[' + right + '] = ' + nums[i] + ' + ' + nums[left] + ' + ' + nums[right] + ' = <b>' + sum + '</b>。'});
+      if (sum === 0){
+        results.push([nums[i], nums[left], nums[right]]);
+        snap({i:i, left:left, right:right, sum:0, results:results.slice(), line:'a7', tag:'found',
+          desc:'和为 0！记录三元组 (' + nums[i] + ', ' + nums[left] + ', ' + nums[right] + ')。为避免重复，left、right 同时向中间移动并跳过重复值。'});
+        left++; right--;
+        while (left < right && nums[left] === nums[left-1]) left++;
+        while (left < right && nums[right] === nums[right+1]) right--;
+        snap({i:i, left:left, right:right, sum:0, results:results.slice(), line:'a7', tag:'found',
+          desc:'跳过重复后：left = ' + left + '，right = ' + right + '，继续寻找其它解。'});
+      } else if (sum < 0){
+        left++;
+        snap({i:i, left:left, right:right, sum:sum, results:results.slice(), line:'a8', tag:'step',
+          desc:'和 s = ' + sum + ' &lt; 0，需要增大和，<b>左指针右移</b>：left = ' + left + '。'});
+      } else {
+        right--;
+        snap({i:i, left:left, right:right, sum:sum, results:results.slice(), line:'a9', tag:'step',
+          desc:'和 s = ' + sum + ' &gt; 0，需要减小和，<b>右指针左移</b>：right = ' + right + '。'});
+      }
+    }
+  }
+
+  snap({i:null, left:null, right:null, sum:null, results:results.slice(), line:'a9', tag:'done', done:true,
+    desc:'遍历完成。共找到 <b>' + results.length + '</b> 个不重复的三元组：' + (results.length ? results.map(function(r){return '(' + r.join(',') + ')';}).join(', ') : '无') + '。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  nums = arr.slice();
+  threeSum();
+}
+
+function renderArr(st){
+  var row = $('arow');
+  var html = '';
+  for (var k = 0; k < nums.length; k++){
+    var cls = 'ch';
+    if (st.i === k) cls += ' fix';
+    else if (st.left === k) cls += ' left';
+    else if (st.right === k) cls += ' right';
+    var inRes = st.results && st.results.some(function(r){ return r.indexOf(nums[k]) >= 0 && (r[0]===nums[k]||r[1]===nums[k]||r[2]===nums[k]); });
+    if (inRes && st.i !== k && st.left !== k && st.right !== k) cls += ' found';
+    html += '<div class="' + cls + '">' + nums[k] + '<span class="idx">' + k + '</span></div>';
+  }
+  row.innerHTML = html;
+  var mk = $('markrow');
+  var mhtml = '';
+  for (var j = 0; j < nums.length; j++){
+    var mcls = 'mk';
+    if (st.i === j) mcls += ' f';
+    if (st.left === j) mcls += ' l';
+    if (st.right === j) mcls += ' r';
+    mhtml += '<div class="' + mcls + '">' + (st.i===j?'i':(st.left===j?'L':(st.right===j?'R':''))) + '</div>';
+  }
+  mk.innerHTML = mhtml;
+}
+
+function renderResults(st){
+  var box = $('rlist');
+  var res = st.results || [];
+  var html = '';
+  for (var k = 0; k < res.length; k++){
+    html += '<span class="ritem">(' + res[k].join(', ') + ')</span>';
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（暂无）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.i !== null && st.i !== undefined) chips.push('<span class="chip cf">i = <b>' + st.i + '</b></span>');
+  if (st.left !== null && st.left !== undefined) chips.push('<span class="chip cl">left = <b>' + st.left + '</b></span>');
+  if (st.right !== null && st.right !== undefined) chips.push('<span class="chip cr">right = <b>' + st.right + '</b></span>');
+  if (st.sum !== null && st.sum !== undefined) chips.push('<span class="chip">s = <b>' + st.sum + '</b></span>');
+  chips.push('<span class="chip cg">已记录 = <b>' + (st.results ? st.results.length : 0) + '</b></span>');
+  if (st.done) chips.push('<span class="chip cg">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '固定 i = ' + (st.i===null?'—':st.i) + '，left = ' + (st.left===null?'—':st.left) + '，right = ' + (st.right===null?'—':st.right) +
+    '，当前和 = <b>' + (st.sum===null?'—':st.sum) + '</b>，已记录 <b>' + (st.results?st.results.length:0) + '</b> 个三元组。排序 + 双指针，O(n²)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderArr(st);
+  renderResults(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [-1,0,1,2,-1,-4];
+  else if ($('arrSel').value === '1') arr = [0,0,0,0];
+  else arr = [-2,0,1,1,2];
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

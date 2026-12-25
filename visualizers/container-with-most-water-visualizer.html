@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>盛最多水的容器（双指针）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --left:#34d399; --right:#f472b6; --water:#38bdf8; --best:#fbbf24; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .histbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .hrow{display:flex;gap:6px;align-items:flex-end;height:240px;padding-bottom:24px;position:relative}
+  .hcol{position:relative;flex:1 1 0;min-width:30px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+  .hbar{width:70%;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#475569,#334155);transition:background .18s;display:flex;align-items:flex-start;justify-content:center;padding-top:3px;font-size:10px;font-weight:700;color:#cbd5e1;font-family:ui-monospace,monospace}
+  .hbar.left{background:linear-gradient(180deg,#34d399,#15803d);color:#04240f}
+  .hbar.right{background:linear-gradient(180deg,#f472b6,#be185d);color:#fff}
+  .hcol .hidx{position:absolute;bottom:-20px;font-size:9px;color:#5f7799;font-family:ui-monospace,monospace}
+  .containerline{position:absolute;border-top:2px dashed var(--water);left:0;right:0;pointer-events:none;opacity:0;transition:opacity .2s,left .2s,right .2s}
+  .containerline.on{opacity:.7}
+  .statebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .srow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sp{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#13203a;border:1px solid #22334f;color:#9fb6d4}
+  .sp.l{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .sp.r{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .sp.b{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-step{border-left-color:#8aa3c2}
+  .desc.t-best{border-left-color:var(--best)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cl{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cr{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cb{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>盛最多水的容器（双指针）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 11 · <b>双指针</b> · 容器面积 = <b>min(左高, 右高) × 宽度</b>，移动较矮的一边寻找最大<br>
+      配套笔记：<a href="../notes/13_动态规划.md"><code>notes/13_动态规划.md</code></a>（双指针思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">高度数组</span>
+    <select id="arrSel">
+      <option value="0" selected>[1,8,6,2,5,4,8,3,7]</option>
+      <option value="1">[1,1]</option>
+      <option value="2">[4,3,2,1,4]</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">MAX-AREA(height) <span>← 双指针</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>left = 0, right = n − 1, best = 0</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while left &lt; right</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    h = min(height[left], height[right])</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    area = h × (right − left)</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    best = max(best, area)</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    if height[left] &lt; height[right]: left++</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    else: right--</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>return best</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：容器由<b>两条竖线</b>和底部构成，面积 = <span class="hl">min(左高, 右高) × 两线间距</span>。
+        用<b>双指针</b>从两端向中间移动。宽度在缩小，所以要让面积变大，必须<b>抬高较矮的那条线</b>——
+        因此每轮移动<b>较矮的一边</b>，保留较高的一边，才能可能找到更大面积。
+      </div>
+      <div class="code-note">
+        <b>为什么移动较矮边</b>：面积受 <span class="hl2">min(左, 右)</span> 限制。移动较矮的边，min 才可能增大（若移动较高的边，min 不变而宽度减小，面积只会变小）。
+        这样每轮都有依据地收缩，最终得到最大面积。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：左右指针各走一遍，时间 <span class="hl">O(n)</span>，额外空间 <span class="hl2">O(1)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="histbox">
+        <div class="hrow" id="hrow"></div>
+      </div>
+
+      <div class="statebox">
+        <div class="srow" id="srow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#34d399"></i>左指针</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>右指针</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前容器</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">left / right · 当前面积 · 最大面积</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var height = [];
+var left = 0, right = -1;
+var best = 0;
+var bestRange = null;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    left: o.left === undefined ? null : o.left,
+    right: o.right === undefined ? null : o.right,
+    area: o.area === undefined ? null : o.area,
+    best: o.best === undefined ? 0 : o.best,
+    bestRange: o.bestRange === undefined ? null : o.bestRange,
+    move: o.move === undefined ? null : o.move,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function maxArea(){
+  var n = height.length;
+  left = 0; right = n - 1;
+  best = 0;
+  bestRange = null;
+  snap({left:0, right:n-1, area:null, best:0, bestRange:null, line:'a1', tag:'init',
+    desc:'初始化：左指针 left = 0，右指针 right = ' + (n-1) + '，从两端向中间寻找最大容器。best = 0。'});
+
+  var guard = 0;
+  while (left < right && guard < 100){
+    guard++;
+    var h = Math.min(height[left], height[right]);
+    var area = h * (right - left);
+    snap({left:left, right:right, area:area, best:best, bestRange:bestRange, line:'a3', tag:'step',
+      desc:'当前容器：左高 height[' + left + '] = ' + height[left] + '，右高 height[' + right + '] = ' + height[right] + '。' +
+        '高度 h = min(' + height[left] + ', ' + height[right] + ') = <b>' + h + '</b>，宽度 = ' + (right - left) + '。'});
+    snap({left:left, right:right, area:area, best:best, bestRange:bestRange, line:'a4', tag:'step',
+      desc:'面积 = h × 宽度 = ' + h + ' × ' + (right - left) + ' = <b>' + area + '</b>。'});
+    if (area > best){
+      best = area;
+      bestRange = [left, right];
+      snap({left:left, right:right, area:area, best:best, bestRange:bestRange, line:'a5', tag:'best',
+        desc:'面积 ' + area + ' &gt; 当前 best = ' + (best - area) + '，<b>更新最大面积</b>为 ' + best + '（左=' + left + '，右=' + right + '）。'});
+    } else {
+      snap({left:left, right:right, area:area, best:best, bestRange:bestRange, line:'a5', tag:'step',
+        desc:'面积 ' + area + ' 未超过 best = ' + best + '，保持。'});
+    }
+    if (height[left] < height[right]){
+      left++;
+      snap({left:left, right:right, area:area, best:best, bestRange:bestRange, move:'left', line:'a6', tag:'step',
+        desc:'height[' + (left-1) + '] = ' + height[left-1] + ' &lt; height[' + right + '] = ' + height[right] + '，左线较矮，<b>左指针右移</b>：left = ' + left + '（移动较矮边才可能增大面积）。'});
+    } else {
+      right--;
+      snap({left:left, right:right, area:area, best:best, bestRange:bestRange, move:'right', line:'a7', tag:'step',
+        desc:'height[' + (right+1) + '] = ' + height[right+1] + ' ≥ height[' + left + '] = ' + height[left] + '，右线较矮，<b>右指针左移</b>：right = ' + right + '。'});
+    }
+  }
+
+  snap({left:left, right:right, area:null, best:best, bestRange:bestRange, line:'a8', tag:'done', done:true,
+    desc:'指针相遇，扫描完成。能盛的最多水面积 = <b>' + best + '</b>。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  height = arr.slice();
+  maxArea();
+}
+
+function renderHist(st){
+  var row = $('hrow');
+  var n = height.length;
+  var max = 1;
+  for (var i = 0; i < n; i++){ if (height[i] > max) max = height[i]; }
+  row.innerHTML = '';
+  for (var i2 = 0; i2 < n; i2++){
+    var col = document.createElement('div');
+    col.className = 'hcol';
+    var barH = (height[i2] / max) * 100;
+    var bar = document.createElement('div');
+    bar.className = 'hbar';
+    if (st.left === i2) bar.className += ' left';
+    if (st.right === i2) bar.className += ' right';
+    bar.style.height = Math.max(barH, 2) + '%';
+    if (height[i2] > 0) bar.textContent = height[i2];
+    col.appendChild(bar);
+    var idx = document.createElement('div');
+    idx.className = 'hidx';
+    idx.textContent = i2;
+    col.appendChild(idx);
+    row.appendChild(col);
+  }
+  /* 容器线 */
+  if (st.left !== null && st.right !== null){
+    var line = document.createElement('div');
+    line.className = 'containerline on';
+    var lPct = (st.left / (n - 1)) * 100;
+    var rPct = (st.right / (n - 1)) * 100;
+    line.style.left = lPct + '%';
+    line.style.width = (rPct - lPct) + '%';
+    var minH = Math.min(height[st.left], height[st.right]);
+    line.style.bottom = ((minH / max) * 100) + '%';
+    row.appendChild(line);
+  }
+}
+
+function renderState(st){
+  var box = $('srow');
+  var html = '';
+  html += '<span class="sp l">left = ' + (st.left===null?'—':st.left) + '</span>';
+  html += '<span class="sp r">right = ' + (st.right===null?'—':st.right) + '</span>';
+  html += '<span class="sp">当前面积 = ' + (st.area===null?'—':st.area) + '</span>';
+  html += '<span class="sp b">best = <b>' + st.best + '</b></span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cl">left = <b>' + (st.left===null?'—':st.left) + '</b></span>');
+  chips.push('<span class="chip cr">right = <b>' + (st.right===null?'—':st.right) + '</b></span>');
+  chips.push('<span class="chip">当前面积 = <b>' + (st.area===null?'—':st.area) + '</b></span>');
+  chips.push('<span class="chip cb">best = <b>' + st.best + '</b></span>');
+  if (st.done) chips.push('<span class="chip cb">完成 · 最大面积 = <b>' + st.best + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = 'left = ' + (st.left===null?'—':st.left) + '，right = ' + (st.right===null?'—':st.right) +
+    '，当前面积 = <b>' + (st.area===null?'—':st.area) + '</b>，最大面积 = <b>' + st.best + '</b>。移动较矮边，O(n)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderHist(st);
+  renderState(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [1,8,6,2,5,4,8,3,7];
+  else if ($('arrSel').value === '1') arr = [1,1];
+  else arr = [4,3,2,1,4];
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

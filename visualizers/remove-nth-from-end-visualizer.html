@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>删除链表倒数第 N 个节点 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --slow:#fbbf24; --fast:#f472b6; --del:#fb7185; --done:#34d399; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .listbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .lrow{display:flex;align-items:center;gap:6px;min-height:44px}
+  .node{width:42px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,monospace;font-size:15px;font-weight:700;flex:none;position:relative;transition:background .18s,border-color .18s,box-shadow .18s,opacity .18s}
+  .node.normal{background:#13203a;border:1px solid #22334f;color:#cfe0f7}
+  .node.slow{box-shadow:0 0 0 3px rgba(251,191,36,.4);outline:2px solid var(--slow)}
+  .node.fast{box-shadow:0 0 0 3px rgba(244,114,182,.4);outline:2px solid var(--fast)}
+  .node.del{background:#2a1119;border:1px solid #6a2f38;color:#ff9dab;opacity:.35}
+  .node.gap{background:transparent;border:1px dashed #6a2f38;color:#ff9dab;font-size:11px}
+  .arrow{color:#42556f;font-size:15px;flex:none;min-width:14px;text-align:center}
+  .ptrrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed #1c2a41}
+  .ptr{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid #22334f;background:#13203a;color:#9fb6d4}
+  .ptr.slow{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .ptr.fast{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-step{border-left-color:var(--fast)}
+  .desc.t-del{border-left-color:var(--del)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cs{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cf{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cd{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>删除链表倒数第 N 个节点 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 19 · <b>快慢指针</b> · fast 先走 N 步，再同步走，fast 到尾时 slow 的下一个即目标<br>
+      配套笔记：<a href="../notes/60_链表栈与双指针专题.md"><code>notes/60_链表栈与双指针专题.md</code></a>（快慢指针模板）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">长度</span>
+    <select id="lenSel">
+      <option value="5" selected>5 节点</option>
+      <option value="6">6 节点</option>
+      <option value="7">7 节点</option>
+    </select>
+    <span class="lbl">删除</span>
+    <input class="txtinput" id="nInp" value="2" style="width:70px">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">REMOVE-NTH-FROM-END(head, n) <span>← 快慢指针</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>dummy = NIL; dummy.next = head</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>fast = head, slow = dummy</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>for i = 1 to n: fast = fast.next</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>while fast ≠ NIL: slow = slow.next; fast = fast.next</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>slow.next = slow.next.next  ← 删除</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>return dummy.next</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：要找倒数第 n 个节点，等价于找<b>正数第 (len − n + 1)</b> 个，但长度未知。
+        用<b>快慢指针</b>：fast 先走 n 步，此时 fast 与 slow 相距 n；之后两者<b>同步</b>前进，
+        当 fast 到达末尾（NIL）时，slow 恰好位于倒数第 n 个节点的<b>前一个</b>，删除 slow.next 即可。
+      </div>
+      <div class="code-note">
+        <b>哑节点技巧</b>：加一个指向 head 的 <b>dummy</b> 节点作为 slow 的初始位置，
+        这样无论删除的是头节点还是中间节点，slow.next = slow.next.next 的删除语句都<b>统一成立</b>，无需特判。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：fast 至多走 len 步，时间 <span class="hl">O(n)</span>，额外空间 <span class="hl2">O(1)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="listbox">
+        <div class="lrow" id="list"></div>
+        <div class="ptrrow" id="ptrs"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>慢指针 slow</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>快指针 fast</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>被删除节点</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>完成</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">slow / fast 位置 · 目标节点</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var list = [];
+var n = 2;
+var slowIdx = -1, fastIdx = 0;   /* slow 从 dummy(-1) 出发，fast 从 head(0) 出发 */
+var deletedIdx = -1;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    slow: o.slow === undefined ? null : o.slow,
+    fast: o.fast === undefined ? null : o.fast,
+    del: o.del === undefined ? null : o.del,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function removeNth(){
+  slowIdx = -1; fastIdx = 0;
+  deletedIdx = -1;
+  snap({slow:-1, fast:0, del:-1, line:'a1', tag:'init',
+    desc:'创建哑节点 dummy，dummy.next 指向链表头。slow 从 dummy 出发，fast 从 head（第 1 个节点）出发。'});
+  snap({slow:-1, fast:0, del:-1, line:'a2', tag:'init',
+    desc:'slow 指向 dummy，fast 指向链表头，二者初始相距 1 个节点。'});
+
+  /* fast 先走 n 步 */
+  for (var i = 1; i <= n; i++){
+    if (fastIdx >= list.length){
+      snap({slow:slowIdx, fast:fastIdx, del:-1, line:'a3', tag:'step',
+        desc:'fast 已走到链表末尾（NIL），n 超过链表长度，无需删除（本页保证 n 合法）。'});
+      return;
+    }
+    fastIdx = fastIdx;   /* 记录移动前 */
+    snap({slow:slowIdx, fast:fastIdx, del:-1, line:'a3', tag:'step',
+      desc:'fast 先走第 ' + i + ' 步：fast 前进到第 ' + (fastIdx + 1) + ' 个节点（值 ' + list[fastIdx] + '），拉开与 slow 的距离。'});
+    fastIdx = fastIdx + 1;
+    if (fastIdx >= list.length){
+      snap({slow:slowIdx, fast:fastIdx, del:-1, line:'a3', tag:'step',
+        desc:'fast 走完第 ' + i + ' 步后到达末尾（NIL）。'});
+      break;
+    }
+  }
+  snap({slow:slowIdx, fast:fastIdx, del:-1, line:'a4', tag:'step',
+    desc:'fast 已领先 slow 共 ' + n + ' 步。现在两者同步前进，直到 fast 到达末尾。'});
+
+  var guard = 0;
+  while (fastIdx < list.length && guard < 50){
+    guard++;
+    snap({slow:slowIdx, fast:fastIdx, del:-1, line:'a4', tag:'step',
+      desc:'同步前进：slow 到第 ' + (slowIdx + 1) + ' 个节点，fast 到第 ' + (fastIdx + 1) + ' 个节点，保持相距 ' + n + ' 步。'});
+    slowIdx = slowIdx + 1;
+    fastIdx = fastIdx + 1;
+  }
+  /* 此时 slow 在倒数第 n 个的前一个，slow.next 是倒数第 n 个 */
+  var targetIdx = slowIdx + 1;
+  deletedIdx = targetIdx;
+  snap({slow:slowIdx, fast:fastIdx, del:targetIdx, line:'a5', tag:'del',
+    desc:'fast 到达末尾，slow 停在倒数第 ' + n + ' 个节点的<b>前一个</b>（第 ' + (slowIdx + 1) + ' 个）。它指向的下一个节点（第 ' + (targetIdx + 1) + ' 个，值 ' + list[targetIdx] + '）就是要删除的倒数第 ' + n + ' 个节点。'});
+  snap({slow:slowIdx, fast:fastIdx, del:targetIdx, line:'a5', tag:'del',
+    desc:'执行 slow.next = slow.next.next：把第 ' + (slowIdx + 1) + ' 个节点的 next 跳过第 ' + (targetIdx + 1) + ' 个节点，删除完成。'});
+
+  snap({slow:slowIdx, fast:fastIdx, del:targetIdx, line:'a6', tag:'done', done:true,
+    desc:'返回 dummy.next，即删除倒数第 ' + n + ' 个节点后的链表。'});
+}
+
+function buildSteps(arr, nn){
+  steps = [];
+  list = arr.slice();
+  n = nn;
+  if (n > list.length) n = list.length;
+  removeNth();
+}
+
+function renderList(st){
+  var box = $('list');
+  var html = '';
+  for (var i = 0; i < list.length; i++){
+    if (i > 0) html += '<span class="arrow">→</span>';
+    var cls = 'node normal';
+    if (st.del === i) cls = 'node del';
+    if (st.slow === i) cls += ' slow';
+    if (st.fast === i) cls += ' fast';
+    html += '<span class="' + cls + '">' + list[i] + '</span>';
+  }
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（空链表）</span>';
+  box.innerHTML = html;
+}
+
+function renderPtrs(st){
+  var box = $('ptrs');
+  var html = '';
+  html += '<span class="ptr slow">slow = ' + (st.slow === -1 ? 'dummy' : (st.slow + 1) + '(' + list[st.slow] + ')') + '</span>';
+  html += '<span class="ptr fast">fast = ' + (st.fast >= list.length ? 'NIL' : (st.fast + 1) + '(' + list[st.fast] + ')') + '</span>';
+  if (st.del !== -1 && st.del !== null && st.del !== undefined) html += '<span class="ptr">删除 = ' + (st.del + 1) + '(' + list[st.del] + ')</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cs">slow = ' + (st.slow === -1 ? 'dummy' : list[st.slow]) + '</span>');
+  chips.push('<span class="chip cf">fast = ' + (st.fast >= list.length ? 'NIL' : list[st.fast]) + '</span>');
+  if (st.del !== -1 && st.del !== null && st.del !== undefined) chips.push('<span class="chip">删除 = <b>' + list[st.del] + '</b></span>');
+  if (st.done) chips.push('<span class="chip cd">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = st.done
+    ? '已删除倒数第 ' + n + ' 个节点（值 ' + list[st.del] + '）。快慢指针相距 ' + n + ' 步，fast 到尾时 slow 恰在目标前一个。'
+    : 'fast 先走 ' + n + ' 步拉开距离，再与 slow 同步前进。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderList(st);
+  renderPtrs(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var len = parseInt($('lenSel').value, 10);
+  var arr = [];
+  for (var i = 0; i < len; i++) arr.push(i + 1);
+  var nn = parseInt($('nInp').value, 10);
+  if (isNaN(nn) || nn < 1) nn = 2;
+  buildSteps(arr, nn);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('lenSel').onchange = regen;
+$('nInp').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

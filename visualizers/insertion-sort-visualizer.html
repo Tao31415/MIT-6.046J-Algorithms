@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插入排序 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:190px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .zones{display:flex;gap:4px;margin:2px 0 4px;font-size:11px}
+  .zl,.zr{
+    flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+    text-align:center;padding:4px 6px;border-radius:7px;transition:flex-grow .3s ease;
+  }
+  .zl{background:#14352a;color:#63dcc2;border:1px solid #1d5f57}
+  .zr{background:#1a2435;color:#7e94b4;border:1px solid #25344a}
+
+  .bars{position:relative;height:298px;display:flex;gap:6px;align-items:stretch;padding-top:18px;margin-bottom:6px}
+  .cell{position:relative;flex:1 1 0;min-width:8px}
+  .markers{position:absolute;top:-16px;left:-2px;right:-2px;display:flex;justify-content:space-between;pointer-events:none}
+  .mk{font-size:10px;font-weight:800;opacity:0;transition:opacity .15s;line-height:1}
+  .mk-i{color:#5eead4}
+  .mk-j{color:#ffd76a}
+  .mk.on{opacity:1}
+  .bar{
+    position:absolute;bottom:0;left:0;right:0;
+    display:flex;align-items:flex-end;justify-content:center;
+    padding-bottom:4px;border-radius:7px 7px 3px 3px;
+    transition:height .32s cubic-bezier(.4,0,.2,1),background .22s,box-shadow .22s;
+    font-weight:700;overflow:hidden;
+  }
+  .bar .val{font-size:11px;font-variant-numeric:tabular-nums;line-height:1}
+  .cell.is-key .bar{outline:2px solid rgba(255,255,255,.45);outline-offset:1px}
+  .cell.is-target .bar{outline:2px solid #34d399;outline-offset:1px}
+
+  .c-pending{background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5}
+  .c-sorted{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2}
+  .c-cmp{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;box-shadow:0 0 0 2px rgba(251,191,36,.35),0 10px 22px -12px rgba(251,191,36,.7)}
+  .c-moved{background:linear-gradient(180deg,#ff9dab,#e85c6d);color:#2a0710}
+  .c-key{background:linear-gradient(180deg,#7dd3fc,#38bdf8);color:#04222f;box-shadow:0 0 0 2px rgba(56,189,248,.4),0 10px 22px -12px rgba(56,189,248,.7)}
+  .c-placed{background:linear-gradient(180deg,#359470,#1d5741);color:#c6f3e2}
+  .c-done{background:linear-gradient(180deg,#34d399,#15803d);color:#eafff4}
+
+  .idx-row{display:flex;gap:6px;margin-bottom:10px}
+  .idx{flex:1 1 0;min-width:8px;text-align:center;font-size:10px;color:#5f7699;font-family:ui-monospace,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-pick{border-left-color:#38bdf8}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-shift{border-left-color:var(--rightc)}
+  .desc.t-dec{border-left-color:#a78bfa}
+  .desc.t-found{border-left-color:#34d399}
+  .desc.t-place{border-left-color:var(--placed)}
+  .desc.t-finish{border-left-color:#34d399}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cg{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+
+  /* ---------- 分析小面板 ---------- */
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:14px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:12px 13px}
+  .mini h4{margin:0 0 9px;font-size:12.5px;color:var(--accent);letter-spacing:.3px;font-weight:700}
+  .inv{font-size:11.5px;line-height:1.85;color:#93a9c8;font-family:ui-monospace,monospace}
+  .inv .t{display:block;color:#7e94b4;margin-top:7px}
+  .inv b{color:#eaf3ff;font-weight:700}
+  .inv em{font-style:normal;color:#ffd76a}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:2px}
+  .mini th,.mini td{padding:4px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.hi td{color:#ffd76a;font-weight:700}
+  .mini tr.hi td:first-child{color:#ffd76a}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .bars{height:250px}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>插入排序 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 2 章 · <b>把待插入元素插进有序区</b> · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放，并实时统计<b>逆序对</b>（CLRS 思考题 2-4）
+      <b>配套笔记</b>：<a class="notelink" href="../notes/51_插入排序与桶排序.md"><code>notes/51_插入排序与桶排序.md</code></a>（CLRS 第 3 版 §2.1、§2.3 思考题 2-4 · 讲义 L01）
+    <br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">长度</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8">8</option>
+      <option value="10">10</option>
+      <option value="12" selected>12</option>
+      <option value="16">16</option>
+      <option value="20">20</option>
+    </select>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="random" selected>随机排列</option>
+      <option value="nearly">接近有序</option>
+      <option value="sorted">已排序（最好）</option>
+      <option value="reverse">逆序（最坏）</option>
+      <option value="equal">全部相等</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <input class="txtinput" id="customInput" placeholder="自定义：5,3,8,1,9（最多 20 个）">
+    <button class="btn" id="btnApply">应用</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="is">
+        <div class="fn">INSERTION-SORT(A)</div>
+        <div class="ln" data-line="is1"><span class="no">1</span><span>for j = 2 to A.length</span></div>
+        <div class="ln" data-line="is2"><span class="no">2</span><span>    key = A[j]</span></div>
+        <div class="ln" data-line="is3"><span class="no">3</span><span>    i = j − 1</span></div>
+        <div class="ln" data-line="is4"><span class="no">4</span><span>    while i &gt; 0 and A[i] &gt; key</span></div>
+        <div class="ln" data-line="is5"><span class="no">5</span><span>        A[i + 1] = A[i]</span></div>
+        <div class="ln" data-line="is6"><span class="no">6</span><span>        i = i − 1</span></div>
+        <div class="ln" data-line="is7"><span class="no">7</span><span>    A[i + 1] = key</span></div>
+      </div>
+      <div class="code-note">
+        外层不变式（第 2 行每次迭代开始时）：<br>
+        · A[1..j−1] <b>已经排好序</b><br>
+        · A[1..j−1] 恰好装着原 A[1..j−1] 的那些元素<br>
+        <br>
+        内层不变式（第 4～6 行循环体内）：<br>
+        · A[1..i] 已排好序，且其中每个元素都 ≤ key<br>
+        · key 比 A[1..i] 中所有元素都小
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="zones">
+        <span class="zl" id="zoneL">已排序区</span>
+        <span class="zr" id="zoneR">未排序区</span>
+      </div>
+
+      <div class="bars" id="bars"></div>
+      <div class="idx-row" id="idxRow"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#1d5741"></i>已排序区</span>
+        <span class="lg"><i class="dot" style="background:#33445c"></i>未排序区</span>
+        <span class="lg"><i class="dot" style="background:#f0a91c"></i>正在比较 A[i]</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>待插入的 key</span>
+        <span class="lg"><i class="dot" style="background:#e85c6d"></i>右移一格</span>
+        <span class="lg"><i class="dot" style="background:#15803d"></i>key 已归位</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panels">
+        <div class="mini">
+          <h4>循环不变式 · 实时状态</h4>
+          <div class="inv" id="invPanel">—</div>
+        </div>
+        <div class="mini">
+          <h4>复杂度对照 · 本例实测</h4>
+          <table id="cmpTable">
+            <thead>
+              <tr><th>情形</th><th>比较</th><th>右移</th><th>逆序对</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的快照（不可变） */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+var cells = [];          /* 柱子 DOM 缓存 */
+
+/* 生成步骤时使用的可变状态 */
+var Awork = [];
+var cmpCount = 0;        /* 第 4 行的数据比较次数 */
+var shiftCount = 0;      /* 第 5 行的右移次数 */
+var writeCount = 0;      /* 第 7 行的落位次数 */
+var invCount = 0;        /* 逆序对数（= 右移次数） */
+
+/* ===== 步骤快照 ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    arr: Awork.slice(),
+    j: o.j === undefined ? null : o.j,
+    i: o.i === undefined ? null : o.i,
+    key: o.key === undefined ? null : o.key,
+    cmpAt: o.cmpAt === undefined ? null : o.cmpAt,
+    movedTo: o.movedTo === undefined ? null : o.movedTo,
+    target: o.target === undefined ? null : o.target,
+    keyPos: o.keyPos === undefined ? null : o.keyPos,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    cmps: cmpCount,
+    shifts: shiftCount,
+    writes: writeCount,
+    invs: invCount
+  });
+}
+
+/* ===== 仪器化的插入排序（0 基下标，恰好对应 CLRS 的 1 基 j / i） ===== */
+function insertionSort() {
+  var n = Awork.length;
+  var j, i;
+
+  cmpCount = 0; shiftCount = 0; writeCount = 0; invCount = 0;
+
+  snap({
+    tag: 'init', line: null,
+    desc: 'INSERTION-SORT(A)：把 A[1..' + n + '] 排成非降序。核心想法是——A[1..j−1] 始终保持有序，' +
+      '每一轮把 A[j] 这个「待插入的 key」从右往左插进已排好的部分。整个过程只做「比较」和「右移」，' +
+      '没有交换，所以它天然是<b>稳定</b>的。'
+  });
+
+  snap({
+    tag: 'init', line: 'is1',
+    desc: '第 1 行：for j = 2 to ' + n + '。第一个元素单独一个天然有序，所以从第 2 个元素开始插入；' +
+      '一共要做 ' + Math.max(0, n - 1) + ' 轮插入。'
+  });
+
+  for (j = 1; j < n; j++) {
+    var key = Awork[j];
+
+    snap({
+      j: j, key: key, keyPos: j, tag: 'pick', line: 'is2',
+      desc: '第 2 行：key = A[' + (j + 1) + '] = ' + key + '。先把这个元素「拿在手里」——' +
+        '接下来 A[' + (j + 1) + '] 这个格子会被腾空，等 key 找到归宿再填回去。'
+    });
+
+    i = j - 1;
+    snap({
+      j: j, i: i, key: key, keyPos: j, tag: 'init', line: 'is3',
+      desc: '第 3 行：i = j − 1 = ' + j + '。指针 i 指向已排序区 A[1..' + j + '] 的<b>最右端</b>，' +
+        '准备从右往左为 key 腾出位置。'
+    });
+
+    while (i >= 0) {
+      cmpCount++;
+      var gt = Awork[i] > key;
+
+      snap({
+        j: j, i: i, key: key, cmpAt: i, keyPos: j, tag: 'compare', line: 'is4',
+        desc: '第 4 行：比较 A[' + (i + 1) + '] = ' + Awork[i] + ' 与 key = ' + key + '，' +
+          (gt
+            ? '前者更大，说明 key 还要再往左走一格。'
+            : '前者不大，说明 key 就该插在 A[' + (i + 1) + '] 这个位置。')
+      });
+
+      if (!gt) {
+        snap({
+          j: j, i: i, key: key, target: i + 1, tag: 'found', line: 'is4',
+          desc: 'while 条件不成立，退出循环。key = ' + key + ' 的位置确定：第 ' + (i + 2) +
+            ' 位（A[' + (i + 1) + ']）——它左边的东西都不比它大。'
+        });
+        break;
+      }
+
+      /* 第 5 行：A[i + 1] = A[i] */
+      Awork[i + 1] = Awork[i];
+      shiftCount++;
+      invCount++;
+
+      snap({
+        j: j, i: i, key: key, cmpAt: i, movedTo: i + 1, tag: 'shift', line: 'is5',
+        desc: '第 5 行：A[' + (i + 2) + '] = A[' + (i + 1) + ']，把 ' + Awork[i + 1] +
+          ' <b>右移一格</b>给 key 让位。（这一步恰好消解一个逆序对：' + Awork[i + 1] +
+          ' 排在 key ' + key + ' 前面却比它大。）'
+      });
+
+      /* 第 6 行：i = i - 1 */
+      i = i - 1;
+      snap({
+        j: j, i: i, key: key, cmpAt: null, tag: 'dec', line: 'is6',
+        desc: '第 6 行：i = i − 1 = ' + i + '。指针继续向左走，把扫描范围扩大一格。' +
+          (i < 0 ? 'i 已越过最左端 A[1]，循环结束。' : '接下来比较 A[' + i + '] 与 key。')
+      });
+    }
+
+    /* 第 7 行：A[i + 1] = key */
+    Awork[i + 1] = key;
+    writeCount++;
+
+    snap({
+      j: j, i: i, key: key, target: i + 1, tag: 'place', line: 'is7',
+      desc: '第 7 行：A[' + (i + 2) + '] = key = ' + key + '。key 归位！' +
+        '此时 A[1..' + (j + 1) + '] 已经排好序，外层不变式重新成立，进入下一轮。'
+    });
+  }
+
+  snap({
+    tag: 'finish', line: null,
+    desc: '全部 ' + n + ' 个元素都已就位，数组升序有序。共 ' + steps.length + ' 步、' +
+      cmpCount + ' 次比较、' + shiftCount + ' 次右移、' + writeCount + ' 次落位。' +
+      '<b>逆序对数 = 右移次数 = ' + invCount + '</b>。'
+  });
+}
+
+/* ===== 组装全部步骤 ===== */
+function buildSteps(input) {
+  steps = [];
+  Awork = input.slice();
+  insertionSort();
+}
+
+/* ===== 渲染 ===== */
+function classify(k, st) {
+  if (st.tag === 'finish') { return 'done'; }
+  if (st.movedTo !== null && k === st.movedTo) { return 'moved'; }
+  if (st.cmpAt !== null && k === st.cmpAt) { return 'cmp'; }
+  if (st.keyPos !== null && k === st.keyPos && st.tag === 'pick') { return 'key'; }
+  if (st.target !== null && k === st.target) { return 'placed'; }
+  if (st.j !== null && k <= st.j) { return 'sorted'; }
+  return 'pending';
+}
+
+function ensureCells(n) {
+  if (cells.length === n) { return; }
+  var bars = $('bars');
+  var row = $('idxRow');
+  bars.innerHTML = '';
+  row.innerHTML = '';
+  cells = [];
+  for (var k = 0; k < n; k++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+
+    var mk = document.createElement('div');
+    mk.className = 'markers';
+    var mi = document.createElement('span');
+    mi.className = 'mk mk-i';
+    mi.textContent = 'i';
+    var mj = document.createElement('span');
+    mj.className = 'mk mk-j';
+    mj.textContent = 'j';
+    mk.appendChild(mi);
+    mk.appendChild(mj);
+
+    var bar = document.createElement('div');
+    bar.className = 'bar c-pending';
+    var val = document.createElement('span');
+    val.className = 'val';
+    bar.appendChild(val);
+
+    cell.appendChild(mk);
+    cell.appendChild(bar);
+    bars.appendChild(cell);
+    cells.push({ cell: cell, bar: bar, val: val, mi: mi, mj: mj });
+
+    var ix = document.createElement('div');
+    ix.className = 'idx';
+    ix.textContent = String(k + 1);
+    row.appendChild(ix);
+  }
+}
+
+function renderBars(st) {
+  var n = st.arr.length;
+  var max = 1;
+  for (var m = 0; m < n; m++) { if (st.arr[m] > max) { max = st.arr[m]; } }
+  ensureCells(n);
+
+  var showI = st.i !== null && st.i >= 0;
+  var showJ = st.j !== null;
+
+  for (var k = 0; k < n; k++) {
+    var c = cells[k];
+    var v = st.arr[k];
+    c.bar.style.height = ((v / max) * 82 + 8).toFixed(1) + '%';
+    c.val.textContent = String(v);
+    c.bar.className = 'bar c-' + classify(k, st);
+    c.mi.classList.toggle('on', showI && k === st.i);
+    c.mj.classList.toggle('on', showJ && k === st.j);
+    c.cell.classList.toggle('is-key', showJ && k === st.j);
+    c.cell.classList.toggle('is-target', st.target !== null && k === st.target);
+  }
+}
+
+function renderZones(st) {
+  var n = st.arr.length;
+  var left = 0;
+  if (st.j !== null) { left = st.j + 1; }
+  if (st.tag === 'finish') { left = n; }
+  var zl = $('zoneL'), zr = $('zoneR');
+  zl.style.flexGrow = String(Math.max(left, 0.001));
+  zr.style.flexGrow = String(Math.max(n - left, 0.001));
+  if (st.j === null) {
+    zl.textContent = '已排序区（空）';
+    zr.textContent = '未排序区 A[1..' + n + ']';
+  } else if (st.tag === 'finish') {
+    zl.textContent = '已排序区 A[1..' + n + ']（全部完成）';
+    zr.textContent = '未排序区（空）';
+  } else {
+    zl.textContent = '已排序区 A[1..' + left + ']';
+    zr.textContent = '未排序区 A[' + (left + 1) + '..' + n + ']';
+  }
+}
+
+function renderCode(line) {
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++) {
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  if (st.j !== null) { chips.push(pill('cj', 'j', st.j + 1)); }
+  if (st.key !== null) { chips.push(pill('cx', 'key', st.key)); }
+  if (st.i !== null) {
+    chips.push(pill('ci', 'i', st.i < 0 ? '越界(-1)' : (st.i + 1)));
+  }
+  chips.push('<span class="chip">比较 <b>' + st.cmps + '</b></span>');
+  chips.push('<span class="chip">右移 <b>' + st.shifts + '</b></span>');
+  chips.push('<span class="chip">落位 <b>' + st.writes + '</b></span>');
+  chips.push('<span class="chip cg">逆序对 <b>' + st.invs + '</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 不变量面板 ===== */
+function renderInvariants(st) {
+  var el = $('invPanel');
+  var n = st.arr.length;
+  var lines = [];
+  if (st.tag === 'finish') {
+    lines.push('<span class="t">外层不变式（全部轮次结束后）</span>');
+    lines.push('· A[1..' + n + '] 已排好序 &nbsp;<b>✔ 成立</b>');
+    lines.push('· 整个数组就是最终答案');
+  } else if (st.j === null) {
+    lines.push('<span class="t">外层不变式（第 2 行每次迭代开始时）</span>');
+    lines.push('· A[1..j−1] 已经排好序');
+    lines.push('· A[1..j−1] 恰好装着原 A[1..j−1] 的那些元素');
+    lines.push('<span class="t">当前状态</span>');
+    lines.push('· 还没开始插入，j = 2');
+  } else {
+    lines.push('<span class="t">外层不变式（第 2 行每次迭代开始时）</span>');
+    lines.push('· A[1..' + st.j + '] 已经排好序 &nbsp;<b>✔</b>');
+    lines.push('· A[1..' + st.j + '] 元素集合未变 &nbsp;<b>✔</b>');
+    lines.push('<span class="t">内层不变式（第 4–6 行循环体内）</span>');
+    if (st.i === null) {
+      lines.push('· 尚未进入 while');
+    } else if (st.i < 0) {
+      lines.push('· i 已越界，A[1..0] 为空，平凡成立');
+    } else {
+      lines.push('· A[1..' + (st.i) + '] 已排好序');
+      lines.push('· 其中每个元素都 ≤ key = ' + (st.key === null ? '—' : st.key));
+    }
+  }
+  el.innerHTML = lines.join('<br>');
+}
+
+/* ===== 复杂度对照表 ===== */
+function renderCompare(st) {
+  var n = st.arr.length;
+  var tb = $('cmpTable').getElementsByTagName('tbody')[0];
+  var best = n - 1;
+  var worst = (n * (n - 1)) / 2;
+  var avg = (n * (n - 1)) / 4;
+  var rows = [
+    ['最好（已有序）', best, 0, 0, false],
+    ['最坏（逆序）', worst, worst, worst, false],
+    ['平均（随机）', avg.toFixed(1), avg.toFixed(1), avg.toFixed(1), false],
+    ['<b>本例实测</b>', st.cmps, st.shifts, st.invs, true]
+  ];
+  var html = '';
+  for (var i = 0; i < rows.length; i++) {
+    html += '<tr' + (rows[i][4] ? ' class="hi"' : '') + '><td>' + rows[i][0] + '</td><td>' +
+      rows[i][1] + '</td><td>' + rows[i][2] + '</td><td>' + rows[i][3] + '</td></tr>';
+  }
+  tb.innerHTML = html;
+}
+
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderBars(st);
+  renderZones(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderInvariants(st);
+  renderCompare(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 数据生成 ===== */
+function makeArray(kind, n) {
+  var a = [];
+  var i;
+  for (i = 0; i < n; i++) { a.push(i + 1); }
+  if (kind === 'sorted') { return a; }
+  if (kind === 'reverse') { return a.slice().reverse(); }
+  if (kind === 'equal') {
+    var mid = Math.floor(n / 2) + 1;
+    for (i = 0; i < n; i++) { a[i] = mid; }
+    return a;
+  }
+  if (kind === 'nearly') {
+    var swaps = 2 + (n >= 16 ? 1 : 0);
+    for (var t = 0; t < swaps; t++) {
+      var x = Math.floor(Math.random() * n);
+      var y = Math.floor(Math.random() * n);
+      if (x !== y) { var tmp = a[x]; a[x] = a[y]; a[y] = tmp; }
+    }
+    return a;
+  }
+  for (i = n - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp2 = a[i]; a[i] = a[j]; a[j] = tmp2;
+  }
+  return a;
+}
+
+function applyDataset(arr) {
+  pause();
+  buildSteps(arr);
+  cur = 0;
+  cells = [];
+  $('bars').innerHTML = '';
+  $('idxRow').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    applyDataset(makeArray(kind, n));
+  }
+
+  $('btnNew').addEventListener('click', regenerate);
+
+  $('btnApply').addEventListener('click', function () {
+    var raw = $('customInput').value || '';
+    var nums = raw.split(/[^0-9]+/).filter(function (s) { return s.length > 0; })
+      .map(function (s) { return parseInt(s, 10); })
+      .filter(function (v) { return v >= 1 && v <= 40; })
+      .slice(0, 20);
+    if (nums.length < 2) {
+      $('desc').textContent = '请输入至少 2 个 1–40 之间的数字，用逗号或空格分隔。';
+      $('desc').className = 'desc t-pick';
+      return;
+    }
+    applyDataset(nums);
+  });
+
+  $('customInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnApply').click(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  regenerate();
+});
+
+/* ===== 对外测试接口 ===== */
+var INSERTION_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.INSERTION_API = INSERTION_API; }
+</script>
+</body>
+</html>

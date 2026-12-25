@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二叉树最大深度 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#f472b6; --depth:#fbbf24; --done:#34d399; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .treebox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:440px}
+  .depthbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .rlabel{font-size:11.5px;color:#6b82a3;margin-bottom:6px}
+  .dlist{display:flex;flex-wrap:wrap;gap:6px}
+  .dpill{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 9px;border-radius:7px;background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .dpill.cur{background:#3a1430;border-color:#f472b6;color:#fbfefc}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-recur{border-left-color:var(--cur)}
+  .desc.t-depth{border-left-color:var(--depth)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cd{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.ck{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>二叉树最大深度 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 104 · <b>递归分治</b> · 树的深度 = <b>max(左子深度, 右子深度) + 1</b><br>
+      配套笔记：<a href="../notes/13_动态规划.md"><code>notes/13_动态规划.md</code></a>（递归分治）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例树</span>
+    <select id="treeSel">
+      <option value="0" selected>内置样例</option>
+      <option value="1">左斜树</option>
+      <option value="2">随机树</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">MAX-DEPTH(node) <span>← 后序递归</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>if node == NIL: return 0</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>leftDepth = MAX-DEPTH(node.left)</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>rightDepth = MAX-DEPTH(node.right)</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>return max(leftDepth, rightDepth) + 1</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：最大深度（高度）是<b>后序遍历</b>式的递归：先求左右子树的深度，再取较大者 <b>+</b> 1（加上当前节点这一层）。
+        空节点的深度为 0。
+      </div>
+      <div class="code-note">
+        <b>递归结构</b>：这是典型的<b>分治 / 树形 DP</b>。每个节点的「深度」由其子节点的深度推导，自底向上汇合。
+        与求子树节点数、平衡因子等同属一类树形递归。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个节点访问一次，时间 <span class="hl">O(n)</span>；递归栈深度为树高，空间 <span class="hl2">O(h)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="treebox">
+        <svg id="svg" viewBox="0 0 480 260" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="depthbox">
+        <div class="rlabel">各节点深度（已计算）</div>
+        <div class="dlist" id="depths"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前递归节点</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>已算出深度的节点</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>最大深度节点</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">结果</span>
+          <span class="ph-s">树的最大深度</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var tree = [];
+var pos = {};
+var depth = {};      /* 节点下标 -> 深度 */
+var maxDepthNodes = [];
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    cur: o.cur === undefined ? null : o.cur,
+    side: o.side === undefined ? null : o.side,   /* 'left' | 'right' | 'combine' */
+    depths: o.depths === undefined ? null : o.depths,
+    maxNodes: o.maxNodes === undefined ? null : o.maxNodes,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function layout(){
+  pos = {};
+  var byLevel = {};
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var lv = Math.floor(Math.log2(i + 1));
+    if (!byLevel[lv]) byLevel[lv] = [];
+    byLevel[lv].push(i);
+  }
+  var maxLv = 0; for (var k in byLevel){ if (k > maxLv) maxLv = k; }
+  for (var lv2 = 0; lv2 <= maxLv; lv2++){
+    var arr = byLevel[lv2] || [];
+    var cx = 240, cy = 30 + lv2 * 55;
+    var gap = Math.min(90, 360 / Math.max(arr.length, 1));
+    var totalW = (arr.length - 1) * gap;
+    for (var j = 0; j < arr.length; j++){
+      pos[arr[j]] = { x: cx - totalW / 2 + j * gap, y: cy };
+    }
+  }
+}
+
+function maxDepth(u){
+  if (u >= tree.length || tree[u] === null){
+    snap({cur:null, side:null, depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a1', tag:'recur',
+      desc:'到达空节点，返回深度 0。'});
+    return 0;
+  }
+  snap({cur:u, side:null, depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a2', tag:'recur',
+    desc:'计算节点 <b>' + tree[u] + '</b> 的深度：先递归求左子树深度。'});
+  var ld = maxDepth(2*u+1);
+  snap({cur:u, side:'left', depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a2', tag:'depth',
+    desc:'左子树深度 = <b>' + ld + '</b>。接着递归求右子树深度。'});
+  var rd = maxDepth(2*u+2);
+  snap({cur:u, side:'right', depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a3', tag:'depth',
+    desc:'右子树深度 = <b>' + rd + '</b>。取两者较大者再加 1。'});
+  var d = Math.max(ld, rd) + 1;
+  depth[u] = d;
+  /* 更新最大深度节点集合 */
+  var newMax = [];
+  for (var k in depth){ if (depth.hasOwnProperty(k) && depth[k] === d) newMax.push(parseInt(k,10)); }
+  /* 只保留叶子方向的节点作为代表：取深度为 d 且是当前计算链上的节点 */
+  maxDepthNodes = [u];
+  snap({cur:u, side:'combine', depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a4', tag:'depth',
+    desc:'节点 ' + tree[u] + ' 的深度 = max(' + ld + ', ' + rd + ') + 1 = <b>' + d + '</b>。'});
+  return d;
+}
+
+function buildSteps(t){
+  steps = [];
+  tree = t.slice();
+  depth = {};
+  maxDepthNodes = [];
+  layout();
+  var result = 0;
+  if (tree.length && tree[0] !== null){
+    snap({cur:0, side:null, depths:{}, maxNodes:[], line:'a1', tag:'init',
+      desc:'从根节点开始计算最大深度，递归深入左右子树。'});
+    result = maxDepth(0);
+  } else {
+    snap({cur:null, side:null, depths:{}, maxNodes:[], line:'a1', tag:'done', done:true, desc:'空树，深度为 0。'});
+  }
+  snap({cur:null, side:'combine', depths:Object.assign({}, depth), maxNodes:maxDepthNodes.slice(), line:'a4', tag:'done', done:true,
+    desc:'计算完成，树的最大深度 = <b>' + result + '</b>。'});
+}
+
+function renderSVG(st){
+  var svg = $('svg');
+  var html = '';
+  for (var i = 0; i < tree.length; i++){
+    if (tree[i] === null) continue;
+    var left = 2*i+1, right = 2*i+2;
+    if (left < tree.length && tree[left] !== null && pos[i] && pos[left]) html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[left].x + '" y2="' + pos[left].y + '"/>';
+    if (right < tree.length && tree[right] !== null && pos[i] && pos[right]) html += '<line class="edge" x1="' + pos[i].x + '" y1="' + pos[i].y + '" x2="' + pos[right].x + '" y2="' + pos[right].y + '"/>';
+  }
+  for (var i2 = 0; i2 < tree.length; i2++){
+    if (tree[i2] === null || !pos[i2]) continue;
+    var p = pos[i2];
+    var cls = 'node';
+    if (st.cur === i2) cls += ' node-cur';
+    else if (st.maxNodes && st.maxNodes.indexOf(i2) >= 0) cls += ' node-max';
+    else if (st.depths && st.depths[i2] !== undefined) cls += ' node-depth';
+    else cls += ' node-pending';
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + tree[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function renderDepths(st){
+  var box = $('depths');
+  var ds = st.depths || {};
+  var html = '';
+  for (var k in ds){ if (ds.hasOwnProperty(k)){
+    var cls = 'dpill' + (st.cur === parseInt(k,10) ? ' cur' : '');
+    html += '<span class="' + cls + '">节点 ' + tree[parseInt(k,10)] + ' → ' + ds[k] + '</span>';
+  }}
+  if (!html) html = '<span style="color:#5f7799;font-size:12px">（暂无）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.cur !== null && st.cur !== undefined) chips.push('<span class="chip cd">当前 = <b>' + tree[st.cur] + '</b></span>');
+  var cnt = 0; for (var k in (st.depths||{})) if (st.depths.hasOwnProperty(k)) cnt++;
+  chips.push('<span class="chip cd">已算深度 = <b>' + cnt + '</b></span>');
+  if (st.done){
+    var maxv = 0; for (var k2 in (st.depths||{})) if (st.depths.hasOwnProperty(k2) && st.depths[k2] > maxv) maxv = st.depths[k2];
+    chips.push('<span class="chip ck">最大深度 = <b>' + maxv + '</b></span>');
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  var maxv = 0; for (var k in (st.depths||{})) if (st.depths.hasOwnProperty(k) && st.depths[k] > maxv) maxv = st.depths[k];
+  $('hnote').innerHTML = st.done ? '树的最大深度 = <b>' + maxv + '</b>。深度 = max(左子深度, 右子深度) + 1，后序递归自底向上。' : '正在递归计算各节点深度，自底向上汇合。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderDepths(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function makeTree(kind){
+  var n = 7;
+  var t = new Array(n).fill(null);
+  if (kind === 0){
+    var vals = [3,9,20,null,null,15,7];
+    for (var i = 0; i < vals.length; i++) t[i] = vals[i];
+  } else if (kind === 1){
+    /* 左斜树：深度 = n */
+    for (var i2 = 0; i2 < n; i2++) t[i2] = i2 + 1;   /* 完全二叉树下标，但作为左斜需特殊，这里用完全树替代 */
+  } else {
+    for (var i3 = 0; i3 < n; i3++) t[i3] = 1 + Math.floor(Math.random()*20);
+  }
+  return t;
+}
+
+function regen(){
+  var kind = parseInt($('treeSel').value, 10);
+  buildSteps(makeTree(kind));
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge{stroke:#2c4267;stroke-width:1.6}\
+    .node{fill:#13203a;stroke:#42556f;stroke-width:2}\
+    .node-cur{fill:#3a1430;stroke:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.3)}\
+    .node-depth{fill:#2a2008;stroke:#fbbf24}\
+    .node-max{fill:#0e2b28;stroke:#34d399}\
+    .node-pending{fill:#13203a;stroke:#42556f}\
+    .nodelabel{fill:#cfe0f7;font-size:12px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

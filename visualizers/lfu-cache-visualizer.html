@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LFU 缓存 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box} html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px} .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7} .sub b{color:#b9ccea;font-weight:600} .sub a{color:var(--accent);text-decoration:none} .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)} .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267} .btn:disabled{opacity:.35;cursor:not-allowed} .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none} .txtinput{width:350px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px} .grid>*{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto} .blk{margin-bottom:14px;transition:opacity .22s} .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)} .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284} .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff} .ln.active .no{color:var(--accent)}
+  .note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7} .note b{color:#9fc0e4;font-weight:600}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px} .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right} .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75} .banner.show{display:block} .banner b{color:#fff}
+  .stage{margin-top:10px;padding:10px 12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px} .rowbox{overflow-x:auto} .node{display:inline-flex;align-items:center;justify-content:center;min-width:54px;height:38px;padding:0 9px;border-radius:9px;background:#14223a;border:1px solid #2b3f5e;color:#cfe0f5;font-family:ui-monospace,monospace;font-size:12.5px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+  .node.freq{border-color:#4c3d7a;color:#c4b5fd} .node.new{background:#332709;border-color:var(--amber);color:#ffe6a1} .node.move{background:#0d251f;border-color:#1f5f51;color:#7defd6} .node.evict{background:#2a1119;border-color:#6a2f38;color:#ff9dab} .node.miss{border-style:dashed;color:#8ea6c5} .arrow{color:#42556f;font-size:13px;padding:0 3px}
+  .chain{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:42px} .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0;font-size:11.5px;color:#8ea6c5} .lg{display:inline-flex;align-items:center;gap:5px} .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb} .desc.t-get{border-left-color:var(--purple)} .desc.t-hit{border-left-color:var(--green)} .desc.t-miss{border-left-color:var(--red)} .desc.t-put{border-left-color:var(--amber)} .desc.t-evict{border-left-color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px} .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd} .chip b{font-weight:700;color:#eaf3ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524} .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px} .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea} .ph-s{font-size:11.5px;color:#6b82a3} .hnote{font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291} kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>LFU 缓存 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 460 · <b>哈希表 + 双向链表 + 频次表</b> · 每次访问升频；平局时淘汰最久未使用的键<br>
+      配套笔记：<a href="../notes/59_摊还分析与缓存竞争分析.md"><code>notes/59_摊还分析与缓存竞争分析.md</code></a>（缓存策略与竞争分析）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0" selected>官方默认</option><option value="1">升频后淘汰</option><option value="2">容量 1</option></select>
+    <span class="lbl">容量</span>
+    <input class="txtinput" id="capInput" value="2">
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="lfu">
+        <div class="fn">LFU-CACHE(capacity)</div>
+        <div class="ln" data-line="l1"><span class="no">1</span><span>map ← 哈希，order ← 同频链，minFreq ← 1</span></div>
+        <div class="ln" data-line="l2"><span class="no">2</span><span>GET(key)</span></div>
+        <div class="ln" data-line="l3"><span class="no">3</span><span>    若 key 不在 map，则返回 -1</span></div>
+        <div class="ln" data-line="l4"><span class="no">4</span><span>    移出当前频次链，频次 +1，加入新高频次链</span></div>
+        <div class="ln" data-line="l5"><span class="no">5</span><span>    更新 minFreq，返回 node.value</span></div>
+        <div class="ln" data-line="l6"><span class="no">6</span><span>PUT(key, value)</span></div>
+        <div class="ln" data-line="l7"><span class="no">7</span><span>    若 key 已存在，更新值并升频</span></div>
+        <div class="ln" data-line="l8"><span class="no">8</span><span>    否则若缓存已满，从 minFreq 链尾驱逐</span></div>
+        <div class="ln" data-line="l9"><span class="no">9</span><span>    新键频次设为 1，加入频次链头部</span></div>
+        <div class="ln" data-line="l10"><span class="no">10</span><span>更新 minFreq，返回缓存状态</span></div>
+      </div>
+      <div class="note"><b>核心思想</b>：每个键维护使用频次。访问或写入时把它移到更高频次链；淘汰只看最小频次链的链尾，频率相同时链尾就是最久未使用的键。</div>
+      <div class="note"><b>复杂度</b>：哈希定位、链表摘除、插入均为局部操作，`get` / `put` 平均 <span style="color:#ffd76a">O(1)</span>；空间 <span style="color:#63dcc2">O(capacity)</span>。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn wide" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay">▶ 播放</button>
+        <button class="btn wide" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">当前缓存链（左为最近使用，右为同频链尾）</div>
+        <div class="rowbox"><div class="chain" id="chain"></div></div>
+        <div class="legend">
+          <span class="lg"><i class="dot" style="background:#38bdf8"></i>缓存键</span>
+          <span class="lg"><i class="dot" style="background:#a78bfa"></i>使用频次</span>
+          <span class="lg"><i class="dot" style="background:#fbbf24"></i>本次写入</span>
+          <span class="lg"><i class="dot" style="background:#34d399"></i>刚升频</span>
+          <span class="lg"><i class="dot" style="background:#fb7185"></i>被驱逐</span>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="panel">
+        <div class="ph"><span class="ph-t">状态</span><span class="ph-s">当前操作 · minFreq · 缓存内容</span></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　·　拖动进度条可任意跳转</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var capacity=2,entries={},order=[],minFreq=1,opCount=0;
+function snap(st){steps.push(st);}
+function keyOrder(){return order.slice();}
+function copyEntries(){var out={};for(var k in entries)if(Object.prototype.hasOwnProperty.call(entries,k))out[k]={value:entries[k].value,freq:entries[k].freq};return out;}
+function removeKey(key){delete entries[key];order=order.filter(function(k){return k!==key;});}
+function addKey(key,value){entries[key]={value:value,freq:1};order.unshift(key);}
+function bumpKey(key){entries[key].freq++;order=order.filter(function(k){return k!==key;});order.unshift(key);}
+function initialSnap(){snap({type:'init',line:'l1',tag:'init',order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'初始化容量为 <b>'+capacity+'</b> 的 LFU 缓存：哈希表为空，频次为 1，minFreq 初始为 1。'});}
+function runOp(op){
+  opCount++;
+  if(op.method==='put'){
+    if(Object.prototype.hasOwnProperty.call(entries,op.key)){
+      snap({type:'update',line:'l7',tag:'put',op:opCount,key:op.key,value:op.value,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'键 <b>'+op.key+'</b> 已存在，先把它的值更新为 <b>'+op.value+'</b>。'});
+      entries[op.key].value=op.value;
+      snap({type:'move',line:'l4',tag:'put',op:opCount,key:op.key,value:op.value,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'随后把键 <b>'+op.key+'</b> 的频次提高到 <b>'+(entries[op.key].freq+1)+'</b>，并移到更高频次链的头部。'});
+      bumpKey(op.key);
+    } else {
+      if(Object.keys(entries).length>=capacity){
+        var victim=order[order.length-1];
+        snap({type:'evict',line:'l8',tag:'evict',op:opCount,key:op.key,value:op.value,victim:victim,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'缓存已满，当前 minFreq 为 <b>'+minFreq+'</b>，链尾键 <b>'+victim+'</b> 是淘汰对象。'});
+        removeKey(victim);
+        if(order.length===0){minFreq=1;}
+      }
+      addKey(op.key,op.value);
+      minFreq=1;
+      snap({type:'insert',line:'l9',tag:'put',op:opCount,key:op.key,value:op.value,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'把键值对 <b>('+op.key+', '+op.value+')</b> 插入频次 1 链头部，minFreq 更新为 1。'});
+    }
+  } else {
+    if(!Object.prototype.hasOwnProperty.call(entries,op.key)){
+      snap({type:'miss',line:'l3',tag:'miss',op:opCount,key:op.key,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'键 <b>'+op.key+'</b> 不在缓存中，返回 <b>-1</b>，频次与缓存不变。'});
+    } else {
+      snap({type:'get-hit',line:'l4',tag:'hit',op:opCount,key:op.key,value:entries[op.key].value,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'哈希表定位到键 <b>'+op.key+'</b>，返回值 <b>'+entries[op.key].value+'</b>。'});
+      snap({type:'move',line:'l4',tag:'hit',op:opCount,key:op.key,value:entries[op.key].value,order:keyOrder(),map:copyEntries(),minFreq:minFreq,desc:'把键 <b>'+op.key+'</b> 从当前频次移到下一频次，并更新 minFreq。'});
+      bumpKey(op.key);
+      minFreq=Object.keys(entries).length===0?1:Math.min.apply(null,Object.keys(entries).map(function(k){return entries[k].freq;}));
+    }
+  }
+}
+function verify(){
+  var simulation={};var simOrder=[];var returned=[];var expectedSteps=cachedOps.length+1;var extraSteps=0;
+  for(var i=0;i<cachedOps.length;i++){
+    var op=cachedOps[i];
+    if(op.method==='put'){
+      if(Object.prototype.hasOwnProperty.call(simulation,op.key)){
+        simulation[op.key]={value:op.value,freq:simulation[op.key].freq+1};
+        simOrder=simOrder.filter(function(k){return k!==op.key;});simOrder.unshift(op.key);extraSteps++;
+      } else {
+        if(Object.keys(simulation).length>=capacity){
+          var victim=simOrder[simOrder.length-1];delete simulation[victim];simOrder=simOrder.filter(function(k){return k!==victim;});extraSteps++;
+        }
+        simulation[op.key]={value:op.value,freq:1};simOrder.unshift(op.key);
+      }
+    } else if(Object.prototype.hasOwnProperty.call(simulation,op.key)){
+      returned.push(simulation[op.key].value);
+      simulation[op.key].freq++;simOrder=simOrder.filter(function(k){return k!==op.key;});simOrder.unshift(op.key);extraSteps++;
+    } else {returned.push(-1);}
+  }
+  var expectedKeys=Object.keys(simulation).sort();var actualKeys=Object.keys(entries).sort();
+  var valueOk=expectedKeys.every(function(k){return simulation[k].value===entries[k].value&&simulation[k].freq===entries[k].freq;});
+  expectedSteps+=extraSteps;
+  return expectedKeys.join(',')===actualKeys.join(',')&&valueOk&&steps.length===expectedSteps?{ok:true,ops:cachedOps.length,returns:returned}:{ok:false,expected:expectedKeys,actual:actualKeys,expectedSteps:expectedSteps,steps:steps.length,returns:returned};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',line&&lines[i].getAttribute('data-line')===line);var blks=document.querySelectorAll('.blk');for(var b=0;blks[b];b++)blks[b].classList.toggle('dim',line&&!blks[b].querySelector('.ln.active'));}
+function renderChain(st){var list=st.order||[];var html='';if(!list.length)html='<span class="node miss">缓存为空</span>';for(var i=0;i<list.length;i++){var cls='node';var freq=st.map[list[i]].freq;cls+=' freq';if(st.type==='insert'&&st.key===list[i])cls+=' new';else if((st.type==='move')&&st.key===list[i])cls+=' move';else if(st.type==='evict'&&st.victim===list[i])cls+=' evict';if(i>0)html+='<span class="arrow">⇄</span>';html+='<span class="'+cls+'">'+list[i]+':'+st.map[list[i]].value+'·f'+freq+'</span>';}if(html)html='<span class="node">head</span><span class="arrow">→</span>'+html+'<span class="arrow">→</span><span class="node miss">tail</span>';$('chain').innerHTML=html;}
+function renderStatus(st){$('desc').innerHTML=st.desc;$('desc').className='desc t-'+(st.tag||'init');var chips=[];chips.push('<span class="chip">操作 <b>'+(st.op||0)+'</b></span>');chips.push('<span class="chip">minFreq <b>'+st.minFreq+'</b></span>');chips.push('<span class="chip">缓存大小 <b>'+(st.order||[]).length+'</b></span>');if(st.type)chips.push('<span class="chip">当前：<b>'+st.type+'</b></span>');$('chips').innerHTML=chips.join('');}
+function render(){var st=steps[cur];if(!st)return;renderCode(st.line);renderChain(st);renderStatus(st);var ok=verify();$('verifyBanner').className='banner show';$('verifyBanner').innerHTML=ok.ok?'<b>✓ 独立校验通过</b>：频次、淘汰键、缓存内容与历史返回值重放一致。':'<b>✗ 独立校验失败</b>：'+JSON.stringify(ok);$('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnFirst').disabled=cur===0;$('btnLast').disabled=cur===steps.length-1;}
+function go(i){var last=steps.length-1;cur=Math.max(0,Math.min(last,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},520/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function sampleOps(n){if(String(n)==='0')return[{method:'put',key:1,value:1},{method:'put',key:2,value:2},{method:'get',key:1},{method:'put',key:3,value:3},{method:'get',key:2},{method:'get',key:3},{method:'put',key:4,value:4},{method:'get',key:1},{method:'get',key:3},{method:'get',key:4}];if(String(n)==='1')return[{method:'put',key:1,value:1},{method:'put',key:2,value:2},{method:'get',key:1},{method:'get',key:1},{method:'put',key:3,value:3},{method:'get',key:1},{method:'get',key:3}];return[{method:'put',key:1,value:1},{method:'get',key:1},{method:'put',key:2,value:2},{method:'get',key:2}];}
+var cachedOps=[];
+function regen(){var cap=parseInt($('capInput').value,10);if(!(cap>=1)){$('capInput').value='2';cap=2;}capacity=cap;cachedOps=sampleOps($('sampleSel').value);steps=[];entries={};order=[];minFreq=1;opCount=0;initialSnap();for(var i=0;i<cachedOps.length;i++){runOp(cachedOps[i]);}cur=0;render();}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};$('btnNew').onclick=regen;$('sampleSel').onchange=regen;$('capInput').onchange=regen;$('scrub').oninput=function(){go(parseInt(this.value,10));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var LFU_API={buildSteps:function(cap,sample){capacity=cap;cachedOps=sampleOps(sample);steps=[];entries={};order=[];minFreq=1;opCount=0;initialSnap();for(var i=0;i<cachedOps.length;i++){runOp(cachedOps[i]);}return steps;},getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:regen};
+if(typeof globalThis!=='undefined')globalThis.LFU_API=LFU_API;
+regen();
+</script>
+</body>
+</html>

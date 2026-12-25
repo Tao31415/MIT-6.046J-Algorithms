@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>并行前缀和 · Parallel Prefix Sum (Scan) 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --green:#34d399; --amber:#fbbf24; --red:#fb7185; --purple:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 12px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:82px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:320px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .sep{width:1px;height:22px;background:#23334f;margin:0 2px}
+
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:86px;text-align:right}
+  .scrub{flex:1 1 160px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px;align-items:start}
+  .grid > *{min-width:0}
+  .col{display:flex;flex-direction:column;gap:14px}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.4px;color:var(--accent);font-weight:600}
+  .card h2 span{color:#5f7799;font-weight:400;font-size:11px;margin-left:6px}
+  .code-card{padding:14px 10px 12px 12px;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px}
+  .blk:last-child{margin-bottom:0}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:17px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  .banner{
+    display:none;margin:0 0 12px;padding:11px 14px;border-radius:11px;
+    border:1px solid #1f5f51;border-left:4px solid var(--green);
+    background:linear-gradient(90deg,#0d251f,#091813);
+    color:#d9ffef;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .45s ease-out}
+  .banner b{color:#fff}
+  .banner.info{border-color:#1d4f6b;border-left-color:var(--accent);background:linear-gradient(90deg,#0d2236,#091521);color:#d4f1ff}
+  .banner.bad{border-color:#6a2f38;border-left-color:var(--red);background:linear-gradient(90deg,#2a1119,#1a0d14);color:#ffd9df}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(52,211,153,.45)}to{box-shadow:0 0 0 12px rgba(52,211,153,0)}}
+
+  .stage{
+    padding:10px 12px;border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;
+  }
+  .stage-title{font-size:11px;color:#6b82a3;margin-bottom:8px;letter-spacing:.3px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .stage-title em{font-style:normal;color:#9bb4d6}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 2px;font-size:11px;color:#6b82a3}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+  /* Hillis–Steele 数组视图 */
+  .round-strip{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+  .rchip{
+    font-family:ui-monospace,monospace;font-size:11px;padding:4px 9px;border-radius:999px;
+    border:1px solid #243652;background:#122036;color:#7892b6;
+  }
+  .rchip.done{border-color:#1f5f51;background:#0e2a24;color:#8bf0cc}
+  .rchip.now{border-color:#2d7ba3;background:#11344c;color:#c8f0ff;box-shadow:0 0 0 2px rgba(56,189,248,.15)}
+  .hs-wrap{min-width:520px}
+  .arc-box{position:relative;height:54px;margin:0 0 -4px}
+  .arc-box svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .arc-bg{fill:none;stroke:#263c59;stroke-width:1.5;stroke-dasharray:3 3}
+  .arc-live{fill:none;stroke:var(--amber);stroke-width:2.4;stroke-linecap:round}
+  .cellrow{display:flex;gap:6px;position:relative}
+  .cell{
+    flex:1 1 0;min-width:0;text-align:center;
+    padding:6px 2px 7px;border-radius:9px;border:1px solid #2b3f5e;background:#14223a;
+    transition:background .18s,border-color .18s,transform .18s;
+  }
+  .cell .idx{font-size:10px;color:#5f7799;font-family:ui-monospace,monospace}
+  .cell .val{font-size:15px;font-weight:700;font-family:ui-monospace,monospace;color:#dbe9fc;margin-top:1px}
+  .cell .old{font-size:10px;color:#6b82a3;font-family:ui-monospace,monospace;height:13px}
+  .cell.src{background:#0e3548;border-color:#2d8fb8;box-shadow:0 0 0 1px rgba(56,189,248,.25)}
+  .cell.src .val{color:#9fe6ff}
+  .cell.dst{background:#3a2910;border-color:#b98225;box-shadow:0 0 0 2px rgba(251,191,36,.28)}
+  .cell.dst .val{color:#ffe4a3}
+  .cell.done{background:#102b27;border-color:#1f5f51}
+  .cell.done .val{color:#a9f3d8}
+  .rowlbl{font-size:10.5px;color:#6b82a3;margin:8px 0 4px;font-family:ui-monospace,monospace}
+
+  /* Blelloch 树视图 */
+  .tree-wrap{position:relative;min-width:620px;overflow-x:auto}
+  .tree-canvas{position:relative;min-width:620px}
+  .tree-canvas svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .tedge{stroke:#253954;stroke-width:1.6;fill:none}
+  .tedge.hot{stroke:var(--amber);stroke-width:2.4}
+  .tnode{
+    position:absolute;transform:translateX(-50%);
+    width:54px;height:40px;border-radius:9px;
+    border:1px solid #2b3f5e;background:#14223a;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;line-height:1.15;
+  }
+  .tnode .tid{font-size:9px;color:#5f7799}
+  .tnode .tval{font-size:13px;font-weight:700;color:#dbe9fc}
+  .tnode.pad{opacity:.4;border-style:dashed}
+  .tnode.root{background:#0e3548;border-color:#2d8fb8}
+  .tnode.root .tval{color:#9fe6ff}
+  .tnode.child{background:#0e3548;border-color:#2d8fb8;box-shadow:0 0 0 1px rgba(56,189,248,.25)}
+  .tnode.parent{background:#3a2910;border-color:#b98225;box-shadow:0 0 0 2px rgba(251,191,36,.28)}
+  .tnode.parent .tval{color:#ffe4a3}
+  .tnode.acc{background:#102b27;border-color:#1f5f51}
+  .tnode.acc .tval{color:#a9f3d8}
+
+  /* 指标 & 甘特 */
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .kpi{background:#0d1728;border:1px solid #1c2b45;border-radius:10px;padding:8px 9px}
+  .kpi .k{font-size:10.5px;color:#6b82a3}
+  .kpi .v{font-size:17px;font-weight:700;font-family:ui-monospace,monospace;color:var(--accent);margin-top:2px}
+  .kpi .v.g{color:var(--green)}
+  .kpi .v.a{color:var(--amber)}
+  .kpi .v.p{color:var(--purple)}
+  .kpi .s{font-size:10px;color:#5f7799;margin-top:2px}
+  table.mini{width:100%;border-collapse:collapse;font-size:11.5px;font-family:ui-monospace,monospace}
+  table.mini th,table.mini td{padding:6px 7px;text-align:left;border-bottom:1px solid #1a2942;color:#a8bddb}
+  table.mini th{color:#6b82a3;font-weight:500;font-size:10.5px}
+  table.mini tr.on td{background:rgba(56,189,248,.09);color:#e3f4ff}
+  table.mini td.ok{color:var(--green)}
+  .gantt-scroll{overflow-x:auto;padding-bottom:4px}
+  .gantt{position:relative;min-width:100%;display:flex;flex-direction:column;gap:5px}
+  .grow{display:flex;align-items:center;gap:6px}
+  .gproc{width:42px;flex:none;font-size:10.5px;color:#6b82a3;font-family:ui-monospace,monospace;text-align:right}
+  .gtrack{display:flex;gap:3px;position:relative}
+  .gcell{
+    width:46px;height:25px;flex:none;border-radius:5px;border:1px solid #243652;
+    background:#111d31;color:#7d95b7;font-size:10px;font-family:ui-monospace,monospace;
+    display:flex;align-items:center;justify-content:center;transition:all .15s;
+  }
+  .gcell.hs{background:#123044;border-color:#1d5a78;color:#a6dfff}
+  .gcell.up{background:#342810;border-color:#6b501e;color:#f6d58b}
+  .gcell.down{background:#2a1c40;border-color:#56397e;color:#d6c0ff}
+  .gcell.past{opacity:.42}
+  .gcell.future{opacity:.28}
+  .gcell.now{box-shadow:0 0 0 2px var(--amber);opacity:1;color:#fff}
+  .gcell.empty{background:transparent;border-color:transparent}
+  .gantt-foot{margin-top:8px;font-size:11.5px;color:#8298b8;line-height:1.7}
+  .gantt-foot b{color:#b9ccea}
+  .gantt-foot code{font-family:ui-monospace,monospace;color:#8fd8ff}
+  .checks{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#a8bddb;line-height:1.6}
+  .chk{display:flex;gap:8px;align-items:flex-start}
+  .chk .tag{flex:none;font-family:ui-monospace,monospace;font-weight:700;font-size:11px;padding:1px 6px;border-radius:5px}
+  .chk .tag.ok{background:#0e2a24;border:1px solid #1f5f51;color:#8bf0cc}
+  .chk .tag.wait{background:#16233a;border:1px solid #2b3f5e;color:#7892b6}
+  .chk .tag.bad{background:#2a1119;border:1px solid #6a2f38;color:#ffb3c0}
+  .chk code{font-family:ui-monospace,monospace;color:#8fd8ff}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>并行前缀和 <em>Parallel Prefix Sum / Scan</em> · 分步可视化</h1>
+    <p class="sub">
+      CLRS §27.4 / 思考题 27-2 · L22–L23 高级专题：多线程算法。
+      <b>Hillis–Steele 倍增</b>（Θ(n lg n) work，⌈lg n⌉ span）与 <b>Blelloch 上扫/下扫</b>（Θ(n) work，2⌈lg n⌉ span）同页对照，配 P 处理器贪心调度与 Brent 界校验。
+      配套笔记：<a class="notelink" href="../notes/23_并行与缓存友好算法.md"><code>23_并行与缓存友好算法.md</code></a> ·
+      <a class="notelink" href="../notes/32_并行矩阵乘与work-span调度.md"><code>32_并行矩阵乘与work-span调度.md</code></a>
+      <br><a class="backlink" href="../index.html">← 返回课程目录</a>
+    </p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">算法</span>
+    <select id="algoSel" title="选择并行扫描算法">
+      <option value="hs">Hillis–Steele（倍增 / 包含前缀和）</option>
+      <option value="blelloch">Blelloch（上扫下扫 / 工作最优）</option>
+    </select>
+    <span class="lbl">处理器 P</span>
+    <select id="procSel" title="贪心调度处理器数">
+      <option value="1">P = 1</option>
+      <option value="2" selected>P = 2</option>
+      <option value="4">P = 4</option>
+      <option value="8">P = 8</option>
+    </select>
+    <div class="sep"></div>
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="default">默认 8 个数</option>
+      <option value="odd">非 2 幂 (n=5)</option>
+      <option value="asc">升序 1..8</option>
+      <option value="mixed">负数混合 (n=12)</option>
+      <option value="custom">自定义</option>
+    </select>
+    <input class="txtinput" id="arrInput" placeholder="逗号或空格分隔的整数，如 3,1,4,1,5,9,2,6">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRand">随机</button>
+  </div>
+
+  <div class="transport">
+    <button class="btn" id="btnFirst">⏮ 首步</button>
+    <button class="btn" id="btnPrev">◀ 后退</button>
+    <button class="btn primary wide" id="btnNext">单步 ▶</button>
+    <button class="btn" id="btnLast">末步 ⏭</button>
+    <button class="btn" id="btnPlay">▶ 自动播放</button>
+    <input class="scrub" id="scrub" type="range" min="0" max="1" value="0">
+    <span class="counter" id="counter">0 / 0</span>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="1100">慢</option>
+      <option value="700" selected>中</option>
+      <option value="350">快</option>
+      <option value="120">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="card code-card" id="codeCard"></div>
+      <div class="card" id="metricsCard"></div>
+      <div class="card" id="compareCard"></div>
+    </div>
+    <div class="col">
+      <div class="banner" id="banner"></div>
+      <div class="card" id="stageCard"></div>
+      <div class="card" id="ganttCard"></div>
+      <div class="card" id="checkCard"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   并行前缀和（Parallel Prefix Sum / Scan）分步可视化
+   - Hillis–Steele：倍增，每轮读上一轮快照；work Θ(n lg n)，span ⌈lg n⌉
+   - Blelloch：满二叉树上扫归约 + 下扫分发；work 2(N−1)=Θ(n)，span 2⌈lg n⌉
+   - 依赖 DAG + P 处理器贪心表调度，校验 Brent 界 T_P ≤ T₁/P + T∞
+   ============================================================ */
+var HS_CODE = [
+  'Y ← copy(A)                              // 初始化，包含前缀和',
+  'for offset = 1; offset < n; offset *= 2   // ⌈lg n⌉ 轮',
+  '    par for i = offset + 1 to n           // 本轮全部加法并行',
+  '        Y[i] ← Y[i] + Y[i − offset]       // 读上一轮快照',
+  'return Y                                 // T₁=Σ(n−offset), T∞=⌈lg n⌉'
+];
+var BL_CODE = [
+  'N ← 2^⌈lg n⌉; 补 0 至 N; 建满二叉树 T    // 叶 = A[1..N]',
+  '// UPSWEEP：自底向上归约',
+  'for d = h−1 downto 0                      // 节点层 d：0 为根',
+  '    par for 第 d 层每个内部节点 v',
+  '        T[v] ← T[2v] + T[2v+1]            // 合并两子树和',
+  'T[root] ← 0                               // 独占扫描的单位元',
+  '// DOWNSWEEP：自顶向下分发前缀',
+  'for d = 1 to h',
+  '    par for 第 d−1 层每个节点 v',
+  '        L ← T[2v]; T[2v] ← T[v]; T[2v+1] ← T[v] + L',
+  'return T[叶 1..n]                         // T₁=2(N−1), T∞=2h'
+];
+
+var PRESETS = {
+  default: [3, 1, 4, 1, 5, 9, 2, 6],
+  odd:     [2, -1, 4, 3, -2],
+  asc:     [1, 2, 3, 4, 5, 6, 7, 8],
+  mixed:   [4, 1, -3, 2, 7, 0, 5, -1, 3, 2, 6, -4]
+};
+
+var S = {
+  algo: 'hs', P: 2, input: PRESETS.default.slice(), sample: 'default',
+  data: null, sched: null, steps: [], cur: 0, playing: false, timer: null, speed: 700
+};
+var CURRENT = null;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function clone(a) { return a.slice(); }
+
+function ceilLog2(n) {
+  var k = 0, p = 1;
+  while (p < n) { p *= 2; k++; }
+  return k;
+}
+function serialInclusive(a) {
+  var out = [], s = 0;
+  for (var i = 0; i < a.length; i++) { s += a[i]; out.push(s); }
+  return out;
+}
+function serialExclusive(a) {
+  var out = [], s = 0;
+  for (var i = 0; i < a.length; i++) { out.push(s); s += a[i]; }
+  return out;
+}
+function parseArray(text) {
+  var parts = String(text || '').trim().split(/[\s,，;；]+/).filter(Boolean);
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    if (!/^[+-]?\d+$/.test(parts[i])) return null;
+    var v = parseInt(parts[i], 10);
+    if (!isFinite(v) || Math.abs(v) > 9999) return null;
+    out.push(v);
+  }
+  return (out.length >= 2 && out.length <= 16) ? out : null;
+}
+function fmtArray(a) { return a.join(', '); }
+var SEED = 20261223;
+function randomArray() {
+  SEED = (SEED * 1103515245 + 12345) & 0x7fffffff;
+  var n = 6 + (SEED % 5), out = [];
+  for (var i = 0; i < n; i++) {
+    SEED = (SEED * 1103515245 + 12345) & 0x7fffffff;
+    out.push((SEED >>> 16) % 17 - 6);
+  }
+  return out;
+}
+
+/* ---------- 构造依赖 DAG ---------- */
+function buildOpsHS(a) {
+  var n = a.length, R = ceilLog2(n), offsets = [], ops = [], writer = [];
+  for (var i = 0; i < n; i++) writer.push(-1);
+  for (var r = 0; r < R; r++) {
+    var off = 1 << r;
+    offsets.push(off);
+    var prev = writer.slice();                 // 本轮所有读都来自上一轮末的快照
+    for (var j = off; j < n; j++) {
+      var deps = [];
+      if (prev[j - off] >= 0) deps.push(prev[j - off]);
+      if (prev[j] >= 0) deps.push(prev[j]);
+      var id = ops.length;
+      ops.push({
+        id: id, kind: 'hs', line: 4, round: r, off: off, i: j, src: j - off,
+        deps: deps, label: 'Y' + (j + 1) + ' ← Y' + (j + 1) + ' + Y' + (j - off + 1),
+        short: (j + 1) + '+' + (j - off + 1)
+      });
+      writer[j] = id;
+    }
+  }
+  return {
+    algo: 'hs', n: n, N: n, h: 0, R: R, offsets: offsets, ops: ops,
+    initState: clone(a),
+    expected: serialInclusive(a),
+    workTheory: function (n) {
+      var s = 0, off = 1;
+      while (off < n) { s += n - off; off *= 2; }
+      return s;
+    }(n),
+    spanTheory: R
+  };
+}
+
+function buildOpsBlelloch(a) {
+  var n = a.length, h = ceilLog2(n), N = 1 << h, ops = [];
+  var padded = clone(a);
+  while (padded.length < N) padded.push(0);
+  var T = new Array(2 * N);
+  for (var i = 0; i < 2 * N; i++) T[i] = null;
+  for (var i = 0; i < N; i++) T[N + i] = padded[i];
+  var upWriter = new Array(2 * N), downWriter = new Array(2 * N);
+  for (var i = 0; i < 2 * N; i++) { upWriter[i] = -1; downWriter[i] = -1; }
+
+  for (var d = h - 1; d >= 0; d--) {
+    for (var v = 1 << d; v < (1 << (d + 1)); v++) {
+      var deps = [];
+      if (upWriter[2 * v] >= 0) deps.push(upWriter[2 * v]);
+      if (upWriter[2 * v + 1] >= 0) deps.push(upWriter[2 * v + 1]);
+      var id = ops.length;
+      ops.push({
+        id: id, kind: 'up', line: 5, level: d, v: v, deps: deps,
+        label: 'T[' + v + '] ← T[' + (2 * v) + '] + T[' + (2 * v + 1) + ']',
+        short: '↑' + v
+      });
+      upWriter[v] = id;
+    }
+  }
+  var firstDown = ops.length;
+  for (var d = 1; d <= h; d++) {
+    for (var v = 1 << (d - 1); v < (1 << d); v++) {
+      var deps = [];
+      if (v === 1) { if (upWriter[1] >= 0) deps.push(upWriter[1]); }
+      else if (downWriter[v] >= 0) deps.push(downWriter[v]);
+      if (upWriter[2 * v] >= 0) deps.push(upWriter[2 * v]);
+      var id = ops.length;
+      ops.push({
+        id: id, kind: 'down', line: 10, level: d, v: v, deps: deps,
+        label: 'T[' + (2 * v) + '] ← T[' + v + '], T[' + (2 * v + 1) + '] ← T[' + v + '] + L',
+        short: '↓' + v
+      });
+      downWriter[2 * v] = id;
+      downWriter[2 * v + 1] = id;
+    }
+  }
+  return {
+    algo: 'blelloch', n: n, N: N, h: h, R: 0, offsets: [], ops: ops, firstDown: firstDown,
+    initState: T, padded: padded,
+    expected: serialExclusive(a),
+    workTheory: 2 * (N - 1),
+    spanTheory: 2 * h
+  };
+}
+
+/* ---------- P 处理器贪心表调度（单位时间，尊重依赖） ---------- */
+function scheduleOps(ops, P) {
+  var m = ops.length, remain = [], dependents = [], depth = [];
+  for (var i = 0; i < m; i++) { remain.push(0); dependents.push([]); depth.push(0); }
+  for (var k = 0; k < m; k++) {
+    remain[k] = ops[k].deps.length;
+    var d = 1;                                 // 每个原子操作占 1 单位时间
+    for (var j = 0; j < ops[k].deps.length; j++) {
+      var p = ops[k].deps[j];
+      dependents[p].push(k);
+      if (depth[p] + 1 > d) d = depth[p] + 1;
+    }
+    depth[k] = d;
+  }
+  var Tinf = m ? Math.max.apply(null, depth) : 0;
+  var assign = new Array(m), done = 0, t = 0, okDeps = true;
+  while (done < m) {
+    var ready = [];
+    for (var k = 0; k < m; k++) {
+      if (assign[k] === undefined && remain[k] === 0) ready.push(k);
+    }
+    ready.sort(function (x, y) { return (depth[x] - depth[y]) || (x - y); });
+    var pick = ready.slice(0, P);
+    for (var q = 0; q < pick.length; q++) {
+      var id = pick[q];
+      for (var j = 0; j < ops[id].deps.length; j++) {
+        if (assign[ops[id].deps[j]].end > t) okDeps = false;
+      }
+      assign[id] = { proc: q, start: t, end: t + 1 };
+    }
+    var pending = [];
+    for (var q = 0; q < pick.length; q++) {
+      var id = pick[q];
+      for (var j = 0; j < dependents[id].length; j++) pending.push(dependents[id][j]);
+    }
+    for (var j = 0; j < pending.length; j++) remain[pending[j]]--;
+    done += pick.length;
+    t++;
+  }
+  var T1 = m, TP = t, bound = T1 / P + Tinf;
+  return {
+    assign: assign, depth: depth, T1: T1, Tinf: Tinf, TP: TP,
+    bound: bound, okDeps: okDeps, okBrent: TP <= bound + 1e-9
+  };
+}
+
+/* ---------- 逐步执行并保存快照 ---------- */
+function applyOp(state, op, data, readState) {
+  var rd = readState || state;
+  if (op.kind === 'hs') {
+    var srcVal = rd[op.src], oldVal = rd[op.i], nv = oldVal + srcVal;
+    state[op.i] = nv;
+    return {
+      before: oldVal, srcVal: srcVal, after: nv,
+      desc: '轮 offset=' + op.off + '：Y[' + (op.i + 1) + '] ← Y[' + (op.i + 1) + '] + Y[' + (op.src + 1) + '] = '
+        + oldVal + ' + ' + srcVal + ' = ' + nv + '（读上一轮快照）'
+    };
+  }
+  if (op.kind === 'up') {
+    var lv = state[2 * op.v], rv = state[2 * op.v + 1], sum = lv + rv;
+    state[op.v] = sum;
+    return {
+      before: null, srcVal: lv, after: sum,
+      desc: '上扫 d=' + op.level + '：T[' + op.v + '] ← T[' + (2 * op.v) + '] + T[' + (2 * op.v + 1) + '] = '
+        + lv + ' + ' + rv + ' = ' + sum
+    };
+  }
+  var L = state[2 * op.v], pref = state[op.v];
+  state[2 * op.v] = pref;
+  state[2 * op.v + 1] = pref + L;
+  return {
+    before: L, srcVal: pref, after: pref + L,
+    desc: '下扫 d=' + op.level + '：父 T[' + op.v + ']=' + pref + '，左子原值 L=T[' + (2 * op.v) + ']=' + L
+      + ' ⇒ T[' + (2 * op.v) + '] ← ' + pref + '，T[' + (2 * op.v + 1) + '] ← ' + pref + ' + ' + L + ' = ' + (pref + L)
+  };
+}
+
+function buildSteps(data, sched) {
+  var steps = [], state = clone(data.initState), work = 0;
+  var initDesc = data.algo === 'hs'
+    ? '初始化：Y ← copy(A)，共 ' + data.n + ' 个元素；将做 ' + data.R + ' 轮倍增（offset = 1, 2, …, ' + (1 << (data.R - 1)) + '）。'
+    : '初始化：补 0 至 N = ' + data.N + ' = 2^' + data.h + '，建满二叉树 T，叶 T[' + data.N + '..' + (2 * data.N - 1) + '] = A[1..N]。';
+  steps.push({ line: 1, phase: 'init', desc: initDesc, snapshot: clone(state), work: 0, span: 0, slot: -1, op: null, info: null });
+
+  var roundSnap = clone(state);
+  for (var k = 0; k < data.ops.length; k++) {
+    var op = data.ops[k];
+    if (data.algo === 'hs' && op.round !== (k > 0 ? data.ops[k - 1].round : -1)) {
+      roundSnap = clone(state);                  // 每轮固定读轮初快照
+    }
+    if (data.algo === 'blelloch' && k === data.firstDown) {
+      state[1] = 0;
+      steps.push({
+        line: 6, phase: 'root', desc: 'T[root] ← 0：独占扫描（exclusive scan）的单位元，下扫从此前缀开始。',
+        snapshot: clone(state), work: work, span: sched.Tinf, slot: -1, op: null, info: null
+      });
+    }
+    var info = applyOp(state, op, data, data.algo === 'hs' ? roundSnap : null);
+    work++;
+    var asg = sched.assign[k];
+    steps.push({
+      line: op.line, phase: op.kind, desc: info.desc, snapshot: clone(state),
+      work: work, span: sched.depth[k], slot: asg.start, proc: asg.proc, op: op, info: info
+    });
+  }
+  var finalDesc = data.algo === 'hs'
+    ? '完成：Y = [' + fmtArray(data.expected) + ']（包含前缀和，Y[i] = Σ_{j≤i} A[j]）。'
+    : '完成：T[叶 1..' + data.n + '] = [' + fmtArray(data.expected) + ']（独占前缀和，第 i 项 = Σ_{j<i} A[j]）。';
+  steps.push({ line: data.algo === 'hs' ? 5 : 11, phase: 'final', desc: finalDesc, snapshot: clone(state), work: work, span: sched.Tinf, slot: -1, op: null, info: null });
+  return steps;
+}
+
+function buildAll(input, algo, P) {
+  var data = algo === 'hs' ? buildOpsHS(input) : buildOpsBlelloch(input);
+  var sched = scheduleOps(data.ops, P);
+  var steps = buildSteps(data, sched);
+  return { data: data, sched: sched, steps: steps };
+}
+
+function verifyResult(data, steps) {
+  var last = steps[steps.length - 1].snapshot, got;
+  if (data.algo === 'hs') {
+    got = last.slice(0, data.n);
+  } else {
+    got = [];
+    for (var i = 0; i < data.n; i++) got.push(last[data.N + i]);
+  }
+  var ok = got.length === data.expected.length;
+  for (var i = 0; i < got.length; i++) if (got[i] !== data.expected[i]) ok = false;
+  return { ok: ok, got: got, expected: data.expected };
+}
+
+/* ---------- 渲染 ---------- */
+function renderCode(line) {
+  var code = S.algo === 'hs' ? HS_CODE : BL_CODE;
+  var title = S.algo === 'hs' ? 'HILLIS–STEELE-SCAN' : 'BLELLOCH-SCAN';
+  var html = '<div class="blk"><div class="fn">' + title + ' <span>// 当前高亮执行行</span></div>';
+  for (var i = 0; i < code.length; i++) {
+    html += '<div class="ln' + (i + 1 === line ? ' active' : '') + '"><span class="no">' + (i + 1) + '</span>' + esc(code[i]) + '</div>';
+  }
+  html += '</div><div class="code-note">';
+  if (S.algo === 'hs') {
+    html += '<b>读旧快照：</b>同一轮内所有 <code>Y[i]</code> 都读上一轮末的值，因此第 r 轮可整体并行，跨度 T∞ = ⌈lg n⌉。代价是 work 达 Θ(n lg n)。';
+  } else {
+    html += '<b>工作最优：</b>上扫做 N−1 次加法归约，下扫做 N−1 次加法分发前缀，共 <code>2(N−1) = Θ(n)</code>；树高 h = ⌈lg N⌉，跨度 <code>2h</code>。结果是独占前缀和。';
+  }
+  html += '</div>';
+  $('codeCard').innerHTML = html;
+}
+
+function renderMetrics(st) {
+  var d = S.data, sc = S.sched;
+  var serial = d.n - 1, speedup = serial / sc.TP, par = sc.T1 / sc.Tinf;
+  var html = '<h2>Work / Span 实时面板 <span>单位：一次加法</span></h2><div class="kpis">'
+    + '<div class="kpi"><div class="k">累计工作量 T₁</div><div class="v">' + st.work + ' / ' + sc.T1 + '</div><div class="s">串行需 ' + serial + '</div></div>'
+    + '<div class="kpi"><div class="k">当前路径深度</div><div class="v a">' + st.span + ' / ' + sc.Tinf + '</div><div class="s">span T∞ = ' + sc.Tinf + '</div></div>'
+    + '<div class="kpi"><div class="k">调度全程 T_P</div><div class="v p">' + sc.TP + '</div><div class="s">P = ' + S.P + ' 贪心</div></div>'
+    + '<div class="kpi"><div class="k">相对串行加速</div><div class="v g">' + speedup.toFixed(2) + '×</div><div class="s">并行度 T₁/T∞ = ' + par.toFixed(1) + '</div></div>'
+    + '</div>';
+  $('metricsCard').innerHTML = html;
+}
+
+function renderCompare() {
+  var d = S.data, hs = buildOpsHS(S.input), bl = buildOpsBlelloch(S.input);
+  var hss = scheduleOps(hs.ops, S.P), bls = scheduleOps(bl.ops, S.P);
+  var rows = [
+    { name: '串行扫描', w: d.n - 1, s: d.n - 1, tp: d.n - 1, on: false },
+    { name: 'Hillis–Steele', w: hs.workTheory, s: hs.spanTheory, tp: hss.TP, on: S.algo === 'hs' },
+    { name: 'Blelloch', w: bl.workTheory, s: bl.spanTheory, tp: bls.TP, on: S.algo === 'blelloch' }
+  ];
+  var html = '<h2>三种方案对照 <span>n = ' + d.n + '，P = ' + S.P + '</span></h2>'
+    + '<table class="mini"><thead><tr><th>算法</th><th>Work T₁</th><th>Span T∞</th><th>T_P</th></tr></thead><tbody>';
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    html += '<tr' + (r.on ? ' class="on"' : '') + '><td>' + r.name + '</td><td>' + r.w + '</td><td>' + r.s + '</td><td>' + r.tp + '</td></tr>';
+  }
+  html += '</tbody></table><div class="code-note">'
+    + (S.algo === 'hs'
+      ? 'Hillis–Steele 用 Θ(n lg n) work 换来最小跨度 ⌈lg n⌉；当 P ≥ Θ(n / lg n) 时墙钟时间最优。'
+      : 'Blelloch 把 work 降到 Θ(n)，与串行同阶；但树形依赖使跨度变为 2⌈lg n⌉，是 work-efficient 的经典范式。')
+    + '</div>';
+  $('compareCard').innerHTML = html;
+}
+
+function renderHS(st) {
+  var d = S.data, n = d.n, op = st.op, info = st.info;
+  var html = '<div class="stage-title"><span>数组视图 · Y[i] = Σ<sub>j≤i</sub> A[j]</span><em>' + (op ? 'offset = ' + op.off : (st.phase === 'init' ? '尚未开始' : '全部完成')) + '</em></div>';
+  html += '<div class="round-strip">';
+  for (var r = 0; r < d.R; r++) {
+    var off = 1 << r;
+    var cls = 'rchip' + (op && op.round === r ? ' now' : (op && op.round > r ? ' done' : (st.phase === 'final' ? ' done' : '')));
+    html += '<span class="' + cls + '">offset=' + off + '</span>';
+  }
+  html += '</div><div class="hs-wrap"><div class="arc-box"><svg viewBox="0 0 1000 54" preserveAspectRatio="none">';
+  for (var i = 0; i < n; i++) {
+    var x1 = (i + 0.5) / n * 1000;
+    if (op && op.round >= 0) {
+      for (var j = 0; j < d.R; j++) {
+        var o = 1 << j;
+        if (i + o < n) {
+          var x2 = (i + o + 0.5) / n * 1000;
+          html += '<path class="arc-bg" d="M' + x1.toFixed(1) + ' 52 Q' + ((x1 + x2) / 2).toFixed(1) + ' ' + (8 + (j % 3) * 6) + ' ' + x2.toFixed(1) + ' 52"/>';
+        }
+      }
+    }
+  }
+  if (op) {
+    var ax = (op.src + 0.5) / n * 1000, bx = (op.i + 0.5) / n * 1000;
+    html += '<path class="arc-live" d="M' + ax.toFixed(1) + ' 52 Q' + ((ax + bx) / 2).toFixed(1) + ' 4 ' + bx.toFixed(1) + ' 52"/>';
+  }
+  html += '</svg></div>';
+
+  html += '<div class="rowlbl">Y[1..' + n + ']（当前快照）</div><div class="cellrow">';
+  for (var i = 0; i < n; i++) {
+    var cls = 'cell';
+    if (op && i === op.src) cls += ' src';
+    if (op && i === op.i) cls += ' dst';
+    if (st.phase === 'final' || (op && i <= (1 << op.round))) cls += ' done';
+    var v = st.snapshot[i];
+    var oldtxt = (op && i === op.i && info) ? (info.before + ' → ' + info.after) : '';
+    html += '<div class="' + cls + '"><div class="idx">Y[' + (i + 1) + ']</div><div class="val">' + v + '</div><div class="old">' + oldtxt + '</div></div>';
+  }
+  html += '</div>';
+  html += '<div class="rowlbl">A[1..' + n + ']（原始输入）</div><div class="cellrow">';
+  for (var i = 0; i < n; i++) {
+    html += '<div class="cell" style="opacity:.62"><div class="idx">A[' + (i + 1) + ']</div><div class="val" style="font-size:13px">' + S.input[i] + '</div><div class="old"></div></div>';
+  }
+  html += '</div></div>';
+  html += '<div class="legend"><span><i style="background:#0e3548;border:1px solid #2d8fb8"></i>源 Y[i−offset]</span>'
+    + '<span><i style="background:#3a2910;border:1px solid #b98225"></i>目标 Y[i]</span>'
+    + '<span><i style="background:#102b27;border:1px solid #1f5f51"></i>已定稿</span></div>';
+  return html;
+}
+
+function renderBlelloch(st) {
+  var d = S.data, N = d.N, h = d.h, op = st.op, T = st.snapshot;
+  var H = (h + 1) * 70 + 8;
+  var html = '<div class="stage-title"><span>满二叉树视图 · 叶 = 输入 / 独占前缀和</span><em>N = ' + N + ' = 2^' + h + '（' + (N - d.n) + ' 个补零叶）</em></div>'
+    + '<div class="tree-wrap"><div class="tree-canvas" style="height:' + H + 'px"><svg viewBox="0 0 1000 ' + H + '" preserveAspectRatio="none">';
+  for (var v = 1; v < N; v++) {
+    var lv = Math.floor(Math.log(v) / Math.LN2), x = ((v - (1 << lv) + 0.5) / (1 << lv)) * 1000, y = lv * 70 + 42;
+    var lvl = lv + 1, xl = ((2 * v - (1 << lvl) + 0.5) / (1 << lvl)) * 1000, xr = ((2 * v + 1 - (1 << lvl) + 0.5) / (1 << lvl)) * 1000, yc = lvl * 70 + 8;
+    var hot = op && op.kind !== 'root' && op.v === v;
+    html += '<path class="tedge' + (hot ? ' hot' : '') + '" d="M' + x.toFixed(1) + ' ' + y + ' L' + xl.toFixed(1) + ' ' + yc + '"/>';
+    html += '<path class="tedge' + (hot ? ' hot' : '') + '" d="M' + x.toFixed(1) + ' ' + y + ' L' + xr.toFixed(1) + ' ' + yc + '"/>';
+  }
+  html += '</svg>';
+  for (var v = 1; v < 2 * N; v++) {
+    var lv = Math.floor(Math.log(v) / Math.LN2);
+    var left = ((v - (1 << lv) + 0.5) / (1 << lv)) * 100;
+    var top = lv * 70 + 8;
+    var cls = 'tnode';
+    if (v >= N && v - N >= d.n) cls += ' pad';
+    if (op && op.kind === 'up') {
+      if (v === op.v) cls += ' parent';
+      else if (v === 2 * op.v || v === 2 * op.v + 1) cls += ' child';
+    }
+    if (op && op.kind === 'down') {
+      if (v === op.v) cls += ' child';                 // 父节点提供前缀
+      else if (v === 2 * op.v) cls += ' root';         // 左子原值 L
+      else if (v === 2 * op.v + 1) cls += ' parent';   // 写入结果
+    }
+    if (v === 1 && st.phase === 'root') cls += ' root';
+    if (st.phase === 'final' && v >= N && v - N < d.n) cls += ' acc';
+    var val = T[v] === null ? '·' : T[v];
+    var tag = v >= N ? ('A' + (v - N + 1)) : ('T' + v);
+    html += '<div class="' + cls + '" style="left:' + left.toFixed(2) + '%;top:' + top + 'px">'
+      + '<div class="tid">' + tag + '</div><div class="tval">' + val + '</div></div>';
+  }
+  html += '</div></div>';
+  html += '<div class="rowlbl">实输入 A[1..' + d.n + '] = [' + fmtArray(S.input) + ']</div>';
+  if (st.phase === 'final' || st.phase === 'root' || (op && op.kind === 'down')) {
+    var out = [];
+    for (var i = 0; i < d.n; i++) out.push(T[N + i]);
+    html += '<div class="rowlbl">当前叶输出（目标：独占前缀和 [' + fmtArray(d.expected) + ']）</div>'
+      + '<div class="cellrow">' + out.map(function (x, i) {
+        return '<div class="cell' + (st.phase === 'final' ? ' done' : '') + '"><div class="idx">Y[' + (i + 1) + ']</div><div class="val" style="font-size:13px">' + x + '</div><div class="old"></div></div>';
+      }).join('') + '</div>';
+  }
+  html += '<div class="legend"><span><i style="background:#3a2910;border:1px solid #b98225"></i>当前父节点</span>'
+    + '<span><i style="background:#0e3548;border:1px solid #2d8fb8"></i>参与的孩子 / 父前缀</span>'
+    + '<span><i style="background:#102b27;border:1px solid #1f5f51"></i>最终叶结果</span>'
+    + '<span style="opacity:.65">虚线框 = 补零叶</span></div>';
+  return html;
+}
+
+function renderStage(st) {
+  $('stageCard').innerHTML = renderStageHTML(st);
+}
+function renderStageHTML(st) {
+  return '<h2>计算视图 <span>' + (st.phase === 'init' ? '初始化' : st.phase === 'final' ? '校验完成' : st.phase === 'root' ? '根置 0' : st.phase === 'hs' ? '倍增轮' : st.phase === 'up' ? '上扫 UPSWEEP' : '下扫 DOWNSWEEP') + '</span></h2>'
+    + (S.algo === 'hs' ? renderHS(st) : renderBlelloch(st));
+}
+
+function renderGantt(st) {
+  var sc = S.sched, ops = S.data.ops, TP = sc.TP, P = S.P;
+  var html = '<h2>P = ' + P + ' 贪心调度甘特图 <span>每格 = 1 单位时间</span></h2><div class="gantt-scroll"><div class="gantt">';
+  for (var p = 0; p < P; p++) {
+    html += '<div class="grow"><div class="gproc">P' + p + '</div><div class="gtrack">';
+    for (var t = 0; t < TP; t++) {
+      var found = -1;
+      for (var k = 0; k < ops.length; k++) {
+        var a = sc.assign[k];
+        if (a.proc === p && a.start === t) { found = k; break; }
+      }
+      if (found < 0) {
+        html += '<div class="gcell empty"></div>';
+      } else {
+        var o = ops[found];
+        var cls = 'gcell ' + o.kind;
+        if (st.op && st.op.id === found) cls += ' now';
+        else if (st.slot >= 0 && sc.assign[st.op ? st.op.id : -1] && t < st.slot) cls += ' past';
+        else if (st.slot >= 0 && t > st.slot) cls += ' future';
+        html += '<div class="' + cls + '" title="' + esc(o.label) + ' @ t=' + t + ', P' + p + '">' + esc(o.short) + '</div>';
+      }
+    }
+    html += '</div></div>';
+  }
+  html += '</div></div><div class="gantt-foot">'
+    + '调度长度 <b>T_P = ' + TP + '</b> · Work <b>T₁ = ' + sc.T1 + '</b> · Span <b>T∞ = ' + sc.Tinf + '</b>'
+    + ' · Brent 上界 <code>T₁/P + T∞ = ' + sc.T1 + '/' + P + ' + ' + sc.Tinf + ' = ' + sc.bound.toFixed(2) + '</code>'
+    + ' · ' + (sc.okBrent ? '<span style="color:var(--green)">满足 ✓</span>' : '<span style="color:var(--red)">违反 ✗</span>')
+    + '<br>调度器每拍从就绪操作中按关键路径深度优先取至多 P 个；格内 <code>i+j</code> 表示 Y[i]←Y[i]+Y[j]，<code>↑v</code> / <code>↓v</code> 为树节点 v 的上扫 / 下扫。'
+    + '</div>';
+  $('ganttCard').innerHTML = html;
+}
+
+function renderCheck(st) {
+  var d = S.data, sc = S.sched, v = verifyResult(d, S.steps);
+  var isFinal = st.phase === 'final';
+  var html = '<h2>独立校验 <span>与串行前缀和 / 理论值对照</span></h2><div class="checks">';
+  html += '<div class="chk"><span class="tag ' + (isFinal ? (v.ok ? 'ok' : 'bad') : 'wait') + '">' + (isFinal ? (v.ok ? '✓' : '✗') : '·') + '</span><div>'
+    + (isFinal
+      ? '结果正确：' + (d.algo === 'hs' ? '包含前缀和' : '独占前缀和') + ' = <code>[' + fmtArray(v.got) + ']</code>，与独立串行计算逐位一致。'
+      : '结果校验将在最后一步执行（目标 <code>[' + fmtArray(d.expected) + ']</code>）。') + '</div></div>';
+  html += '<div class="chk"><span class="tag ' + (sc.T1 === d.workTheory ? 'ok' : 'bad') + '">' + (sc.T1 === d.workTheory ? '✓' : '✗') + '</span><div>'
+    + 'Work：实测 <code>T₁ = ' + sc.T1 + '</code>' + (d.algo === 'hs' ? ' = Σ(n−offset)' : ' = 2(N−1)') + '，与理论值 <code>' + d.workTheory + '</code> 一致。'
+    + '</div></div>';
+  html += '<div class="chk"><span class="tag ' + (sc.Tinf === d.spanTheory ? 'ok' : 'bad') + '">' + (sc.Tinf === d.spanTheory ? '✓' : '✗') + '</span><div>'
+    + 'Span：DAG 最长路径 <code>T∞ = ' + sc.Tinf + '</code>' + (d.algo === 'hs' ? ' = ⌈lg n⌉' : ' = 2⌈lg N⌉') + '，与理论值 <code>' + d.spanTheory + '</code> 一致。'
+    + '</div></div>';
+  html += '<div class="chk"><span class="tag ' + (sc.okDeps && sc.okBrent ? 'ok' : 'bad') + '">' + (sc.okDeps && sc.okBrent ? '✓' : '✗') + '</span><div>'
+    + '调度合法性：所有操作满足依赖先于后继，且 <code>T_P = ' + sc.TP + ' ≤ T₁/P + T∞ = ' + sc.bound.toFixed(2) + '</code>（Brent 界）。'
+    + '</div></div></div>';
+  $('checkCard').innerHTML = html;
+}
+
+function renderBanner(st) {
+  var b = $('banner');
+  b.className = 'banner show ' + (st.phase === 'final' || st.phase === 'init' || st.phase === 'root' ? '' : 'info');
+  var tag = st.phase === 'init' ? '初始化' : st.phase === 'final' ? '完成' : st.phase === 'root' ? '根置 0'
+    : st.phase === 'hs' ? '第 ' + (st.op.round + 1) + ' 轮' : st.phase === 'up' ? '上扫 d=' + st.op.level : '下扫 d=' + st.op.level;
+  b.innerHTML = '<b>[' + tag + ']</b> ' + esc(st.desc);
+}
+
+function render() {
+  CURRENT = S.steps[S.cur];
+  var total = S.steps.length - 1;
+  $('scrub').max = total;
+  $('scrub').value = S.cur;
+  $('counter').textContent = S.cur + ' / ' + total;
+  $('btnFirst').disabled = S.cur === 0;
+  $('btnPrev').disabled = S.cur === 0;
+  $('btnNext').disabled = S.cur === total;
+  $('btnLast').disabled = S.cur === total;
+  $('btnPlay').textContent = S.playing ? '⏸ 暂停' : '▶ 自动播放';
+  renderBanner(CURRENT);
+  renderCode(CURRENT.line);
+  renderMetrics(CURRENT);
+  renderCompare();
+  renderStage(CURRENT);
+  renderGantt(CURRENT);
+  renderCheck(CURRENT);
+}
+
+function go(idx) {
+  var total = S.steps.length - 1;
+  S.cur = Math.max(0, Math.min(total, idx));
+  render();
+}
+function pause() {
+  S.playing = false;
+  if (S.timer) { clearTimeout(S.timer); S.timer = null; }
+}
+function schedule() {
+  if (!S.playing) return;
+  S.timer = setTimeout(function () {
+    if (S.cur >= S.steps.length - 1) { pause(); render(); return; }
+    go(S.cur + 1);
+    schedule();
+  }, S.speed);
+}
+function play() {
+  if (S.playing) { pause(); render(); return; }
+  if (S.cur >= S.steps.length - 1) go(0);
+  S.playing = true;
+  render();
+  schedule();
+}
+function stepBy(d) { pause(); go(S.cur + d); }
+
+function applyInput(input, sample) {
+  pause();
+  S.input = clone(input);
+  S.sample = sample || 'custom';
+  S.data = S.algo === 'hs' ? buildOpsHS(S.input) : buildOpsBlelloch(S.input);
+  S.sched = scheduleOps(S.data.ops, S.P);
+  S.steps = buildSteps(S.data, S.sched);
+  S.cur = 0;
+  if ($('arrInput')) $('arrInput').value = fmtArray(S.input);
+  if ($('sampleSel')) $('sampleSel').value = S.sample;
+  render();
+}
+function applySample(kind) {
+  if (!PRESETS[kind]) return;
+  applyInput(PRESETS[kind], kind);
+}
+
+/* ===== 对外测试接口 ===== */
+var PPS_API = {
+  buildOpsHS: buildOpsHS, buildOpsBlelloch: buildOpsBlelloch,
+  scheduleOps: scheduleOps, buildSteps: buildSteps, buildAll: buildAll,
+  serialInclusive: serialInclusive, serialExclusive: serialExclusive,
+  verifyResult: verifyResult, parseArray: parseArray, PRESETS: PRESETS,
+  getSteps: function () { return S.steps; }, getCur: function () { return S.cur; },
+  getSched: function () { return S.sched; }, getData: function () { return S.data; },
+  goTo: function (i) { pause(); go(i); return S.cur; },
+  setAlgo: function (a) { S.algo = a; if ($('algoSel')) $('algoSel').value = a; applyInput(S.input, S.sample); },
+  setP: function (p) { S.P = p; if ($('procSel')) $('procSel').value = String(p); applyInput(S.input, S.sample); },
+  applyInput: applyInput
+};
+if (typeof globalThis !== 'undefined') { globalThis.PPS_API = PPS_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('algoSel').addEventListener('change', function () {
+    S.algo = this.value; applyInput(S.input, S.sample);
+  });
+  $('procSel').addEventListener('change', function () {
+    S.P = parseInt(this.value, 10); applyInput(S.input, S.sample);
+  });
+  $('sampleSel').addEventListener('change', function () {
+    var v = this.value;
+    if (v !== 'custom' && PRESETS[v]) applySample(v);
+  });
+  $('btnApply').addEventListener('click', function () {
+    var a = parseArray($('arrInput').value);
+    if (!a) { $('arrInput').style.borderColor = '#fb7185'; return; }
+    $('arrInput').style.borderColor = '';
+    applyInput(a, 'custom');
+  });
+  $('arrInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); $('btnApply').click(); }
+  });
+  $('btnRand').addEventListener('click', function () { applyInput(randomArray(), 'custom'); });
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(S.steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () { pause(); go(parseInt(this.value, 10)); });
+  $('speedSel').addEventListener('change', function () {
+    S.speed = parseInt(this.value, 10);
+    if (S.playing) schedule();
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+  applySample('default');
+});
+</script>
+</body>
+</html>

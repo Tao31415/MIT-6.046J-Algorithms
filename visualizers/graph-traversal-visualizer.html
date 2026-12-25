@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图的遍历 · BFS 与 DFS · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:170px}
+  .txtinput::placeholder{color:#5a6f8f}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.dfs .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:20px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .ln.active.dfs-on{background:rgba(167,139,250,.16);border-left-color:#a78bfa;color:#f2ecff}
+  .ln.active.dfs-on .no{color:#a78bfa}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #6a2f38;border-left:4px solid var(--rightc);
+    background:linear-gradient(90deg,#2a1119,#1a0d14);
+    color:#ffd9df;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff0f3}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(251,113,133,.55)}to{box-shadow:0 0 0 14px rgba(251,113,133,0)}}
+
+  /* ---------- 图画布 ---------- */
+  .graph{
+    position:relative;width:100%;overflow:auto;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .gcanvas{position:relative;width:720px;height:430px}
+  .gcanvas .edges,.gcanvas .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .gcanvas .nodes{z-index:3}
+
+  .edge{
+    position:absolute;height:2px;background:#24354f;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .edge.e-tree{background-color:#2dd4bf;box-shadow:0 0 9px rgba(45,212,191,.55);height:3px}
+  .edge.e-exam{background-color:#5d7699;height:3px}
+  .edge.e-cur{background-color:var(--pivot);box-shadow:0 0 11px rgba(251,191,36,.75);height:4px}
+  .edge.e-back{background-color:var(--rightc);box-shadow:0 0 13px rgba(251,113,133,.9);height:4px}
+  .edge.e-done{background-color:#1b2b44}
+
+  .vtx{position:absolute;width:58px;transform:translate(-50%,-26px);z-index:3;pointer-events:none;text-align:center}
+  .vcircle{
+    position:relative;width:46px;height:46px;margin:0 auto;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:15px;font-weight:700;
+    border:2px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    transition:background .22s,border-color .22s,box-shadow .22s,color .22s;
+  }
+  .vbadge{
+    margin-top:4px;font-family:ui-monospace,monospace;font-size:10.5px;
+    color:#8ea6c5;white-space:nowrap;
+  }
+  .vsrc{
+    position:absolute;left:-7px;top:-7px;font-size:9px;font-weight:700;
+    padding:1px 4px;border-radius:6px;background:#13485c;border:1px solid #1e6a86;color:#c8f0ff;
+  }
+  .v-src .vsrc{display:block}
+
+  .v-white{background:linear-gradient(180deg,#41566f,#33445c);border-color:#2b3d5c;color:#d3e2f5}
+  .v-gray{background:linear-gradient(180deg,#a78bfa,#8b5cf6);border-color:#ddd0ff;color:#1b1338;box-shadow:0 0 0 3px rgba(167,139,250,.3)}
+  .v-black{background:linear-gradient(180deg,#24354f,#182743);border-color:#33465f;color:#7d92b0}
+  .v-new{background:linear-gradient(180deg,#5fe3c6,#22b39a);border-color:#7defd6;color:#04231f;box-shadow:0 0 0 3px rgba(45,212,191,.35)}
+  .v-done{background:linear-gradient(180deg,#359470,#1d5741);border-color:#2f7f5f;color:#c6f3e2}
+  .v-cur{box-shadow:0 0 0 3px rgba(251,191,36,.45);border-color:#fbbf24}
+  .v-cand{border-color:#7f9dc4;box-shadow:0 0 0 2px rgba(127,157,196,.45)}
+  .v-back{border-color:var(--rightc);border-width:3px;box-shadow:0 0 0 3px rgba(251,113,133,.38)}
+  .v-inf .vbadge{color:#5f7699}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .legend-note{margin:0 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc,.desc.t-edge{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-skip{border-left-color:#51698c}
+  .desc.t-cycle{border-left-color:var(--rightc);background:#180c13}
+  .desc.t-disc{border-left-color:#a78bfa}
+  .desc.t-deq{border-left-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cok{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:11.5px;color:#7e94b4}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .arrow{color:#43587a}
+
+  /* ---------- 子面板 ---------- */
+  .panelrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+  .sp{border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:10px 12px;min-width:0}
+  .sp-title{
+    font-size:11.5px;color:#7e94b4;margin-bottom:8px;letter-spacing:.3px;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+  }
+  .sp-title em{font-style:normal;color:#5f7799;font-size:10.5px}
+
+  .qbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:26px}
+  .qchip{
+    display:inline-block;font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#0b2231;border:1px solid #1e6a86;color:#b7ecff;
+  }
+  .qchip.head{box-shadow:0 0 0 2px rgba(56,189,248,.3);background:#103a50;color:#d5f4ff}
+  .qchip.out{background:#0e2b28;border-color:#1d5f57;color:#7defd6}
+  .qarrow{color:#43587a;font-size:11px}
+  .qempty{font-size:11.5px;color:#51698c}
+
+  .ordrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:7px}
+  .ordlb{flex:none;width:52px;font-family:ui-monospace,monospace;font-size:11px;color:#8ea6c5}
+  .ordchip{
+    display:inline-block;font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:3px 8px;border-radius:7px;border:1px solid #1e2e49;background:#13203a;color:#a9c0dd;
+  }
+  .ordchip.b{border-color:#1e6a86;background:#0b2231;color:#8fdcff}
+  .ordchip.d{border-color:#4c3f7a;background:#171433;color:#ddd0ff}
+  .ordchip .ix{opacity:.55;margin-right:4px;font-size:10px}
+
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini td.yes{color:#7defd6}
+  .mini td.no{color:#5f7699}
+  .mini td.gray{color:#ddd0ff}
+  .mini td.black{color:#7d92b0}
+  .mini tr.hl td{background:rgba(251,191,36,.14);color:#ffd76a}
+  .mini tr.sum td{border-top:1px solid #24354f;font-weight:700;color:#b9ccea;background:#0e1727}
+
+  .notes{
+    margin-top:14px;border:1px solid #17243c;border-radius:12px;background:linear-gradient(180deg,#101a2b,#0c1424);
+    padding:13px 15px;
+  }
+  .notes h2{margin:0 0 9px;font-size:14px;color:#c8dcf5;letter-spacing:.3px}
+  .notes ol{margin:0;padding-left:20px}
+  .notes li{font-size:12.5px;color:#93a9c8;line-height:1.85;margin-bottom:3px}
+  .notes li b{color:#dbe8fb}
+  .notes li code{
+    font-family:ui-monospace,monospace;font-size:11.5px;color:#8fdcff;
+    background:#0e1c30;border:1px solid #1d2c44;border-radius:5px;padding:1px 5px;
+  }
+  .notes .warn{
+    margin-top:10px;padding:8px 11px;border-radius:9px;font-size:12px;line-height:1.7;
+    background:rgba(251,191,36,.07);border:1px solid #6b5113;color:#ffd76a;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .panelrow{grid-template-columns:1fr}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>图的遍历 · <em>BFS 与 DFS</em></h1>
+    <p class="sub">《算法导论》第 22 章 §22.2 / §22.3 · <b>广度优先搜索（BFS）</b> 与 <b>深度优先搜索（DFS）</b> 同图对照 · 每一步都对应伪代码里的一行，可单步、可回退、可自动播放<br>
+      顶点用<b>固定圆周坐标</b>绘制（圆心在画布中心、半径固定，完全可复现），边用旋转 div 画出；BFS 面板看<b>队列</b>与 dist，DFS 面板看<b>调用栈</b>与三色标记<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/15_图的遍历.md"><code>notes/15_图的遍历.md</code></a>（CLRS 第 3 版 §22.2–§22.3 · MIT 6.046J 讲义 L14 / L16 Graph Algorithms）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">算法</span>
+    <select id="algoSel">
+      <option value="bfs" selected>BFS（广度优先）</option>
+      <option value="dfs">DFS（深度优先）</option>
+    </select>
+    <span class="lbl">样例图</span>
+    <select id="graphSel">
+      <option value="grid" selected>网格图（3×3 + 额外边）</option>
+      <option value="random">随机图</option>
+      <option value="tree">树（6 顶点）</option>
+    </select>
+    <span class="lbl">源点 s</span>
+    <select id="srcSel"></select>
+    <button class="btn primary" id="btnNew">重新随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="bfs">
+        <div class="fn">BFS(G, s) <span>← §22.2</span></div>
+        <div class="ln" data-line="b1"><span class="no">1</span><span>for each vertex v ∈ V</span></div>
+        <div class="ln" data-line="b2"><span class="no">2</span><span>    dist[v] = ∞</span></div>
+        <div class="ln" data-line="b3"><span class="no">3</span><span>    pred[v] = NIL</span></div>
+        <div class="ln" data-line="b4"><span class="no">4</span><span>dist[s] = 0</span></div>
+        <div class="ln" data-line="b5"><span class="no">5</span><span>Q.enqueue(s)</span></div>
+        <div class="ln" data-line="b6"><span class="no">6</span><span>while Q ≠ ∅</span></div>
+        <div class="ln" data-line="b7"><span class="no">7</span><span>    u = Q.dequeue()</span></div>
+        <div class="ln" data-line="b8"><span class="no">8</span><span>    for each vertex v ∈ Adj[u]</span></div>
+        <div class="ln" data-line="b9"><span class="no">9</span><span>        if dist[v] == ∞</span></div>
+        <div class="ln" data-line="b10"><span class="no">10</span><span>            dist[v] = dist[u] + 1</span></div>
+        <div class="ln" data-line="b11"><span class="no">11</span><span>            pred[v] = u</span></div>
+        <div class="ln" data-line="b12"><span class="no">12</span><span>            Q.enqueue(v)</span></div>
+      </div>
+
+      <div class="blk dfs" data-blk="dfs">
+        <div class="fn">DFS(G) <span>← §22.3</span></div>
+        <div class="ln" data-line="d1"><span class="no">1</span><span>for each vertex v ∈ V: color[v] = WHITE</span></div>
+        <div class="ln" data-line="d2"><span class="no">2</span><span>DFS(G, s)</span></div>
+        <div class="ln" data-line="d3"><span class="no">3</span><span>    color[s] = GRAY</span></div>
+        <div class="ln" data-line="d4"><span class="no">4</span><span>    pred[s] = NIL</span></div>
+        <div class="ln" data-line="d5"><span class="no">5</span><span>    time = time + 1</span></div>
+        <div class="ln" data-line="d6"><span class="no">6</span><span>    for each vertex v ∈ Adj[u]</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>        if color[v] == WHITE</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>            DFS(G, v)</span></div>
+        <div class="ln" data-line="d9"><span class="no">9</span><span>        else if color[v] == GRAY and v ≠ pred[u]</span></div>
+        <div class="ln" data-line="d10"><span class="no">10</span><span>            后向边 (u, v)  ← 图中有环</span></div>
+        <div class="ln" data-line="d11"><span class="no">11</span><span>    color[u] = BLACK</span></div>
+        <div class="ln" data-line="d12"><span class="no">12</span><span>    time = time + 1</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>BFS 侧</b>：dist[v] 记录从 s 到 v 的<b>无权边数</b>；pred[v] 记录前驱，pred 边构成<b>BFS 树</b>。<br>
+        <b>DFS 侧</b>：WHITE 未访问 / GRAY 在递归栈中 / BLACK 已完成。<br>
+        <b>time</b>：每发现/完成一个顶点就 +1，因此顶点旁显示「发现时刻/完成时刻」。<br>
+        <b>判环</b>：DFS 遇到 GRAY 顶点 → 后向边 → 图中有环。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="cycleBanner"></div>
+
+      <div class="graph">
+        <div class="gcanvas" id="gcanvas">
+          <div class="edges" id="edges"></div>
+          <div class="nodes" id="nodes"></div>
+        </div>
+      </div>
+
+      <div class="legend" id="legend"></div>
+      <div class="legend-note" id="legendNote"></div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="stackrow">
+        <span id="stackLabel">队列 Q</span>
+        <span id="stack"></span>
+      </div>
+
+      <div class="panelrow">
+        <div class="sp">
+          <div class="sp-title"><span id="panelTitle">BFS · 队列 Q</span><em id="panelInfo">左端 = 队头</em></div>
+          <div class="qbar" id="qBar"></div>
+          <div class="sp-title" style="margin-top:12px"><span>顶点状态表</span><em id="stateInfo">dist / pred</em></div>
+          <div class="mini">
+            <table id="stateTable">
+              <thead><tr><th>顶点</th><th>dist</th><th>pred</th><th>状态</th></tr></thead>
+              <tbody id="stateBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="sp">
+          <div class="sp-title"><span>访问顺序对照</span><em>同一张图 · 两种算法</em></div>
+          <div class="ordrow">
+            <span class="ordlb">BFS</span>
+            <span id="ordBfs"></span>
+          </div>
+          <div class="ordrow">
+            <span class="ordlb">DFS</span>
+            <span id="ordDfs"></span>
+          </div>
+          <div class="sp-title" style="margin-top:12px"><span>小结</span><em>Conclusion</em></div>
+          <div class="mini">
+            <table id="cmpTable">
+              <thead><tr><th>算法</th><th>访问顺序</th><th>树边数</th></tr></thead>
+              <tbody id="cmpBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <h2>教学要点 · BFS 与 DFS 的差别</h2>
+    <ol>
+      <li><b>BFS：逐层扩张</b>。队列里先放源点，每弹出一个顶点 u，就把它所有尚未发现的邻居的 dist 设为 dist[u]+1 并入队。因为队列是 FIFO，所以顶点按<b>距离层数</b>被访问：BFS 给出的 <code>dist[v]</code> 就是无权图上 s 到 v 的<b>最短路长度</b>（证明：任何更短的路径都会让 v 更早出现在队列里）。</li>
+      <li><b>DFS：一条路走到黑</b>。沿邻接表递归深入，走不动了再回溯。顶点用三色标记：<b>WHITE</b>（没访问过）、<b>GRAY</b>（正在栈中）、<b>BLACK</b>（已完成）。</li>
+      <li><b>判环</b>：若 DFS 在 u 扫描邻接表时遇到 <b>GRAY</b> 的顶点 v，说明 v 还在递归栈里、而 u 是 v 的后代 ⇒ 存在<b>后向边</b> (v, u)，图中有环。若只遇到 BLACK 顶点，则那是横叉边/前向边，<b>不能</b>说明有环。</li>
+      <li><b>两种遍历树</b>：BFS 的 <code>pred</code> 边构成 BFS 树，DFS 的 <code>pred</code> 边构成 DFS 树（也叫搜索树）。它们都是原图的生成树，但形状完全不同——对照面板里一眼就能看出：BFS 树"宽而浅"，DFS 树"窄而深"。</li>
+      <li><b>复杂度</b>：两者都是 <code>O(V+E)</code>。BFS 需要队列 O(V) 空间；DFS 需要栈 O(V) 空间（迭代实现可省，但 CLRS 用递归）。</li>
+      <li><b>DFS 与拓扑排序</b>：对 DAG 做 DFS，把顶点按<b>完成时刻从大到小</b>排列，就得到一个拓扑序——这是 §22.4 拓扑排序算法的核心。</li>
+    </ol>
+    <div class="warn">
+      ⚠ BFS 求的是<b>无权图</b>最短路；边权不等时必须换成 Dijkstra。DFS 也<b>不能</b>用来求最短路——它的访问顺序完全由邻接表次序决定。
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   图的遍历 · BFS 与 DFS · 分步可视化
+   架构照搬《快速排序 · 分步可视化》母版：
+   带仪器的算法 → 每步生成不可变快照压入 steps[] → render(cur) 画 DOM。
+   图的画法照搬《Dijkstra 单源最短路》：顶点用固定圆周坐标，边用旋转 div 画。
+   ========================================================================== */
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];        /* 每一步的不可变快照 */
+var cur = 0;           /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var ALGO = 'bfs';      /* 'bfs' | 'dfs' */
+var GRAPH = null;      /* {n, edges, adj, edgeMap, src, pos, W, H, name} */
+var SEED = 20240612;   /* 随机种子 */
+var SRC = 0;           /* 源点（切图时会被裁剪到合法范围） */
+var orders = { bfs: [], dfs: [] };  /* 两种算法的完整访问顺序（用于对照面板） */
+
+/* 生成步骤时使用的可变状态 */
+var distWork = [];
+var predWork = [];
+var colorWork = [];    /* 0 = WHITE, 1 = GRAY, 2 = BLACK */
+var discWork = [];
+var finWork = [];
+var queueWork = [];
+var stackFrames = [];
+var visitOrder = [];
+var backEdges = [];
+var timer = 0;
+var edgeCnt = 0;
+var cycleFound = false;
+
+/* DOM 缓存 */
+var nodeEls = [];
+var edgeEls = [];
+var NODE_R = 23;
+
+/* ===== 小工具 ===== */
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function fmt(x) { return (x === Infinity) ? '∞' : String(x); }
+
+/* ===== 图的构造 ===== */
+function emptyAdj(n) {
+  var a = [], i;
+  for (i = 0; i < n; i++) { a.push([]); }
+  return a;
+}
+function addEdge(adj, u, v) {
+  if (u === v) { return false; }
+  /* 无向图：两个方向都要建，且不得重复 */
+  if (adj[u].indexOf(v) >= 0 || adj[v].indexOf(u) >= 0) { return false; }
+  adj[u].push(v);
+  adj[u].sort(function (x, y) { return x - y; });
+  adj[v].push(u);
+  adj[v].sort(function (x, y) { return x - y; });
+  return true;
+}
+function edgeCount(adj) {
+  var c = 0, i;
+  for (i = 0; i < adj.length; i++) { c += adj[i].length; }
+  return c;
+}
+function buildGraph(n, adj, name) {
+  var edges = [], i, j;
+  for (i = 0; i < n; i++) {
+    for (j = 0; j < adj[i].length; j++) {
+      if (i < adj[i][j]) { edges.push({ u: i, v: adj[i][j] }); }
+    }
+  }
+  var edgeMap = {}, k;
+  for (k = 0; k < edges.length; k++) {
+    edgeMap[edges[k].u * 1000 + edges[k].v] = k;
+    edgeMap[edges[k].v * 1000 + edges[k].u] = k;
+  }
+  /* 固定坐标：顶点按索引均匀排在圆上（完全可复现，不做 force-directed） */
+  var W = 720, H = 430;
+  var cx = W / 2, cy = H / 2;
+  var R = Math.min(W, H) / 2 - 62;
+  var pos = [];
+  for (i = 0; i < n; i++) {
+    var a = -Math.PI / 2 + i * 2 * Math.PI / n;
+    pos.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+  }
+  return { n: n, edges: edges, adj: adj, edgeMap: edgeMap, src: 0, pos: pos, W: W, H: H, name: name };
+}
+
+/* 网格图：3×3 网格 + 几条额外边 */
+function genGrid() {
+  var n = 9, adj = emptyAdj(n), r, c;
+  function id(r, c) { return r * 3 + c; }
+  for (r = 0; r < 3; r++) {
+    for (c = 0; c < 3; c++) {
+      if (c < 2) { addEdge(adj, id(r, c), id(r, c + 1)); }
+      if (r < 2) { addEdge(adj, id(r, c), id(r + 1, c)); }
+    }
+  }
+  /* 几条"跨格"的额外边，制造多路径与环路 */
+  addEdge(adj, id(0, 0), id(1, 1));
+  addEdge(adj, id(0, 1), id(1, 2));
+  addEdge(adj, id(1, 0), id(2, 1));
+  addEdge(adj, id(0, 2), id(2, 0));
+  return buildGraph(n, adj, '网格图（3×3 + 4 条额外边）');
+}
+
+/* 随机图：6~7 个顶点，保证连通 */
+function genRandom(sd) {
+  var rnd = mulberry32(sd);
+  var n = 6 + Math.floor(rnd() * 2);      /* 6 或 7 */
+  var adj = emptyAdj(n), i, guard = 0;
+  /* 先铺一棵随机生成树，保证连通 */
+  for (i = 1; i < n; i++) { addEdge(adj, i, Math.floor(rnd() * i)); }
+  var target = n + 2 + Math.floor(rnd() * 3);
+  while (edgeCount(adj) < target && guard < 500) {
+    guard++;
+    var u = Math.floor(rnd() * n), v = Math.floor(rnd() * n);
+    if (u !== v) { addEdge(adj, u, v); }
+  }
+  return buildGraph(n, adj, '随机图（' + n + ' 顶点，保证连通）');
+}
+
+/* 树：6 个顶点的树 */
+function genTree() {
+  var n = 6, adj = emptyAdj(n);
+  addEdge(adj, 0, 1);
+  addEdge(adj, 1, 2);
+  addEdge(adj, 1, 3);
+  addEdge(adj, 3, 4);
+  addEdge(adj, 3, 5);
+  return buildGraph(n, adj, '树（6 个顶点）');
+}
+
+function makeGraph(kind, sd) {
+  if (kind === 'grid') { return genGrid(); }
+  if (kind === 'tree') { return genTree(); }
+  return genRandom(sd);
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snap(o) {
+  o = o || {};
+  steps.push({
+    dist: distWork.slice(),
+    pred: predWork.slice(),
+    color: colorWork.slice(),
+    disc: discWork.slice(),
+    fin: finWork.slice(),
+    queue: queueWork.slice(),
+    stack: stackFrames.map(function (f) { return { u: f.u }; }),
+    order: visitOrder.slice(),
+    back: backEdges.map(function (e) { return { u: e.u, v: e.v, ei: e.ei }; }),
+    curU: o.curU === undefined ? null : o.curU,
+    curV: o.curV === undefined ? null : o.curV,
+    edge: o.edge === undefined ? null : o.edge,
+    line: o.line === null ? null : (o.line || null),
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    time: timer,
+    cycle: cycleFound,
+    algo: ALGO
+  });
+}
+
+/* ===== 带仪器的 BFS ===== */
+function runBFS() {
+  var n = GRAPH.n, i;
+  distWork = new Array(n);
+  predWork = new Array(n);
+  for (i = 0; i < n; i++) { distWork[i] = Infinity; predWork[i] = -1; }
+  queueWork = [];
+  visitOrder = [];
+  timer = 0;
+
+  snap({
+    line: 'b1', tag: 'init',
+    desc: 'for each vertex v ∈ V：把所有顶点都过一遍，为每个顶点准备 dist 与 pred。'
+  });
+  snap({
+    line: 'b2', tag: 'init',
+    desc: 'dist[v] = ∞：此刻所有顶点都"不可达"，距离是上界 ∞（源点马上会被改成 0）。'
+  });
+  snap({
+    line: 'b3', tag: 'init',
+    desc: 'pred[v] = NIL：先假设每个顶点都没有前驱，等发现邻居关系时再补上。'
+  });
+
+  distWork[GRAPH.src] = 0;
+  snap({
+    line: 'b4', tag: 'init',
+    desc: 'dist[s] = ' + GRAPH.src + ' 号顶点 = 0：它到自己不需要走任何边。'
+  });
+
+  queueWork.push(GRAPH.src);
+  snap({
+    line: 'b5', tag: 'init',
+    desc: 'Q.enqueue(s)：把源点 ' + (GRAPH.src + 1) + ' 号放进队列 Q（队头在左端）。'
+  });
+
+  while (queueWork.length) {
+    snap({
+      line: 'b6', tag: 'compare',
+      desc: 'while Q ≠ ∅：队列里还有 ' + queueWork.length + ' 个顶点，继续。'
+    });
+
+    var u = queueWork.shift();
+    visitOrder.push(u);
+    snap({
+      line: 'b7', tag: 'deq', curU: u,
+      desc: 'u = Q.dequeue()：弹出队头 ' + (u + 1) + ' 号顶点（dist = ' + fmt(distWork[u]) +
+        '），它成为本轮的当前顶点。'
+    });
+
+    var nbrs = GRAPH.adj[u];
+    for (i = 0; i < nbrs.length; i++) {
+      var v = nbrs[i];
+      var ei = GRAPH.edgeMap[u * 1000 + v];
+      snap({
+        line: 'b8', tag: 'compare', curU: u, curV: v, edge: ei,
+        desc: '检查 u = ' + (u + 1) + ' 的邻居 v = ' + (v + 1) + '（dist[v] = ' + fmt(distWork[v]) + '）。'
+      });
+      if (distWork[v] === Infinity) {
+        distWork[v] = distWork[u] + 1;
+        predWork[v] = u;
+        snap({
+          line: 'b10', tag: 'place', curU: u, curV: v, edge: ei,
+          desc: 'dist[' + (v + 1) + '] = dist[' + (u + 1) + '] + 1 = ' + distWork[v] +
+            '：v 第一次被发现，距源点 ' + distWork[v] + ' 条边。'
+        });
+        snap({
+          line: 'b11', tag: 'inc', curU: u, curV: v, edge: ei,
+          desc: 'pred[' + (v + 1) + '] = ' + (u + 1) + '：记住 v 的前驱是 u，这条边成为 BFS 树边。'
+        });
+        queueWork.push(v);
+        snap({
+          line: 'b12', tag: 'place', curU: u, curV: v, edge: ei,
+          desc: 'Q.enqueue(' + (v + 1) + ')：v 进入队尾。队列：' +
+            queueWork.map(function (x) { return x + 1; }).join(' → ') + '。'
+        });
+      } else {
+        snap({
+          line: 'b9', tag: 'skip', curU: u, curV: v, edge: ei,
+          desc: 'dist[' + (v + 1) + '] = ' + fmt(distWork[v]) + ' ≠ ∞，说明 v 已经被发现过了，跳过。'
+        });
+      }
+    }
+  }
+
+  snap({
+    line: null, tag: 'finish',
+    desc: 'BFS 结束：队列为空，共访问 ' + visitOrder.length + ' 个顶点，扫描了 ' + edgeCnt +
+      ' 次邻接表项（每条无向边会被两端各扫一次）。BFS 树有 ' + countTreeEdges() + ' 条树边，dist 给出的是无权最短路。'
+  });
+}
+
+/* ===== 带仪器的 DFS（用显式栈模拟递归，以便记录调用栈） ===== */
+function runDFS() {
+  var n = GRAPH.n, i;
+  colorWork = new Array(n);
+  discWork = new Array(n);
+  finWork = new Array(n);
+  predWork = new Array(n);
+  for (i = 0; i < n; i++) {
+    colorWork[i] = 0; discWork[i] = 0; finWork[i] = 0; predWork[i] = -1;
+  }
+  stackFrames = [];
+  visitOrder = [];
+  backEdges = [];
+  timer = 0;
+  cycleFound = false;
+
+  snap({
+    line: 'd1', tag: 'init',
+    desc: 'for each vertex v ∈ V: color[v] = WHITE：所有顶点初始都是白色（未访问）。'
+  });
+
+  dfsVisit(GRAPH.src);
+
+  /* 尚未访问到的顶点（不连通分量）也跑一遍 */
+  for (i = 0; i < n; i++) {
+    if (colorWork[i] === 0) {
+      snap({
+        line: 'd2', tag: 'call',
+        desc: '还有白色顶点 ' + (i + 1) + ' 号（不在源点所在的连通分量里），对它再跑一次 DFS。'
+      });
+      dfsVisit(i);
+    }
+  }
+
+  snap({
+    line: null, tag: 'finish',
+    desc: 'DFS 结束：共访问 ' + visitOrder.length + ' 个顶点，扫描了 ' + edgeCnt +
+      ' 次邻接表项（每条无向边会被两端各扫一次），DFS 树有 ' + countTreeEdges() + ' 条树边，time = ' + timer +
+      (cycleFound ? '。检测到后向边 ⇒ <b>图中有环</b>。' : '。没有检测到后向边 ⇒ 该连通分量无环。')
+  });
+}
+
+/* 递归 DFS 的单层：处理 u 的全部邻接表后返回上一层 */
+function dfsVisit(u) {
+  var nbrs = GRAPH.adj[u], i;
+  stackFrames.push({ u: u });
+  snap({
+    line: 'd2', tag: 'call', curU: u,
+    desc: 'DFS(G, ' + (u + 1) + ')：进入顶点 ' + (u + 1) + ' 号的递归帧。'
+  });
+
+  colorWork[u] = 1;
+  discWork[u] = timer + 1;
+  snap({
+    line: 'd3', tag: 'disc', curU: u,
+    desc: 'color[' + (u + 1) + '] = GRAY：顶点变灰，表示它正在递归栈中。'
+  });
+  snap({
+    line: 'd4', tag: 'disc', curU: u,
+    desc: 'pred[' + (u + 1) + '] = NIL：' + (u === GRAPH.src ? '源点没有前驱' : '先记 NIL，等发现父顶点后再修正') + '。'
+  });
+  timer++;
+  visitOrder.push(u);
+  snap({
+    line: 'd5', tag: 'disc', curU: u,
+    desc: 'time = ' + timer + '（发现时刻 ' + discWork[u] + '）：' + (u + 1) + ' 号顶点被首次访问。'
+  });
+
+  for (i = 0; i < nbrs.length; i++) {
+    var v = nbrs[i];
+    var ei = GRAPH.edgeMap[u * 1000 + v];
+    snap({
+      line: 'd6', tag: 'compare', curU: u, curV: v, edge: ei,
+      desc: '扫描 u = ' + (u + 1) + ' 的邻接表，考察 v = ' + (v + 1) +
+        '（颜色：' + ['WHITE', 'GRAY', 'BLACK'][colorWork[v]] + '）。'
+    });
+    if (colorWork[v] === 0) {
+      predWork[v] = u;
+      snap({
+        line: 'd8', tag: 'descend', curU: u, curV: v, edge: ei,
+        desc: 'color[v] == WHITE：v 还没访问过，递归进入 DFS(G, ' + (v + 1) + ')，这条边成为 DFS 树边。'
+      });
+      dfsVisit(v);
+    } else if (colorWork[v] === 1) {
+      if (predWork[u] === v) {
+        /* 无向图里 (u,v) 与 (v,u) 是同一条边：u 现在扫描的正是刚刚递归下来的那条树边，
+           不能据此判环（否则每条树边都会被误报成后向边）。 */
+        snap({
+          line: 'd9', tag: 'skip', curU: u, curV: v, edge: ei,
+          desc: 'color[v] == GRAY，但 v 正是 u 的<b>父顶点</b>：这条边就是刚才递归下来时用的那条树边' +
+            '（无向图里 (u,v) 与 (v,u) 是同一条边），<b>不能</b>据此判环，跳过。'
+        });
+      } else {
+        backEdges.push({ u: u, v: v, ei: ei });
+        cycleFound = true;
+        snap({
+          line: 'd10', tag: 'cycle', curU: u, curV: v, edge: ei,
+          desc: 'color[v] == GRAY：v 还在递归栈里，且<b>不是</b> u 的父顶点（是 u 的祖先）⇒ 边 (' + (v + 1) + ', ' + (u + 1) +
+            ') 是<b>后向边</b>，说明<b>图中有环</b>！'
+        });
+      }
+    } else {
+      snap({
+        line: 'd9', tag: 'skip', curU: u, curV: v, edge: ei,
+        desc: 'color[v] == BLACK：v 已经处理完了，这是横叉边/前向边，<b>不能</b>据此判定有环。'
+      });
+    }
+  }
+
+  colorWork[u] = 2;
+  finWork[u] = timer + 1;
+  timer++;
+  snap({
+    line: 'd11', tag: 'base', curU: u,
+    desc: 'color[' + (u + 1) + '] = BLACK：所有邻居都处理完了，该顶点变黑，退出递归。'
+  });
+  snap({
+    line: 'd12', tag: 'return', curU: u,
+    desc: 'time = ' + timer + '（完成时刻 ' + finWork[u] + '）：' + (u + 1) + ' 号顶点完成。'
+  });
+
+  stackFrames.pop();
+}
+
+/* 当前 pred 构成的树边数量 */
+function countTreeEdges() {
+  var c = 0, i;
+  for (i = 0; i < GRAPH.n; i++) { if (predWork[i] >= 0) { c++; } }
+  return c;
+}
+
+/* ===== 构造全部步骤 ===== */
+function buildSteps() {
+  steps = [];
+  /* 重置所有共享状态：DFS 与 BFS 之间切换时不能残留上一次的痕迹
+     （尤其是 backEdges / cycleFound —— 否则从 DFS 切到 BFS 会误报“有环”） */
+  distWork = []; predWork = []; colorWork = []; discWork = []; finWork = [];
+  queueWork = []; stackFrames = []; visitOrder = []; backEdges = [];
+  timer = 0; cycleFound = false;
+  edgeCnt = 0;
+  for (var i = 0; i < GRAPH.n; i++) { edgeCnt += GRAPH.adj[i].length; }
+  if (ALGO === 'bfs') { runBFS(); } else { runDFS(); }
+}
+
+/* ===== 单独跑一遍算法，只为拿到"完整访问顺序"用于对照面板 ===== */
+function computeOrder(algo) {
+  var n = GRAPH.n, i, res = [];
+  if (algo === 'bfs') {
+    var d = new Array(n), q = [], seen = new Array(n);
+    for (i = 0; i < n; i++) { d[i] = Infinity; seen[i] = false; }
+    d[GRAPH.src] = 0;
+    q.push(GRAPH.src);
+    while (q.length) {
+      var u = q.shift();
+      res.push(u);
+      for (i = 0; i < GRAPH.adj[u].length; i++) {
+        var v = GRAPH.adj[u][i];
+        if (d[v] === Infinity) { d[v] = d[u] + 1; q.push(v); }
+      }
+    }
+  } else {
+    var col = new Array(n), st = [];
+    for (i = 0; i < n; i++) { col[i] = 0; }
+    for (i = 0; i < n; i++) {
+      if (col[i] !== 0) { continue; }
+      st.push(i);
+      while (st.length) {
+        var u2 = st[st.length - 1];
+        if (col[u2] === 0) { col[u2] = 1; res.push(u2); }
+        var pushed = false, nb = GRAPH.adj[u2];
+        for (var k = 0; k < nb.length; k++) {
+          if (col[nb[k]] === 0) { st.push(nb[k]); pushed = true; break; }
+        }
+        if (!pushed) { col[u2] = 2; st.pop(); }
+      }
+    }
+  }
+  return res;
+}
+
+/* ===== 渲染：图 ===== */
+function ensureGraphDom() {
+  var i;
+  if (nodeEls.length !== GRAPH.n) {
+    $('nodes').innerHTML = '';
+    nodeEls = [];
+    for (i = 0; i < GRAPH.n; i++) {
+      var el = document.createElement('div');
+      el.className = 'vtx';
+      var cir = document.createElement('div');
+      cir.className = 'vcircle';
+      var lab = document.createElement('span');
+      lab.textContent = String(i + 1);
+      var src = document.createElement('span');
+      src.className = 'vsrc';
+      src.textContent = '源';
+      cir.appendChild(lab);
+      cir.appendChild(src);
+      var badge = document.createElement('div');
+      badge.className = 'vbadge';
+      el.appendChild(cir);
+      el.appendChild(badge);
+      $('nodes').appendChild(el);
+      nodeEls.push({ el: el, badge: badge });
+    }
+  }
+
+  if (edgeEls.length !== GRAPH.edges.length) {
+    $('edges').innerHTML = '';
+    edgeEls = [];
+    var pos = GRAPH.pos;
+    for (i = 0; i < GRAPH.edges.length; i++) {
+      var e = GRAPH.edges[i];
+      var a = pos[e.u], b = pos[e.v];
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      var ang = Math.atan2(dy, dx);
+      var ux = dx / len, uy = dy / len;
+      var sx = a.x + ux * NODE_R, sy = a.y + uy * NODE_R;
+      var ex = b.x - ux * NODE_R, ey = b.y - uy * NODE_R;
+      var lx = ex - sx, ly = ey - sy;
+
+      var line = document.createElement('div');
+      line.className = 'edge';
+      line.style.left = sx + 'px';
+      line.style.top = (sy - 1) + 'px';
+      line.style.width = Math.sqrt(lx * lx + ly * ly) + 'px';
+      line.style.transform = 'rotate(' + (ang * 180 / Math.PI).toFixed(2) + 'deg)';
+      $('edges').appendChild(line);
+      edgeEls.push({ line: line, u: e.u, v: e.v });
+    }
+  }
+}
+
+function renderGraph(st) {
+  ensureGraphDom();
+  var i;
+
+  /* 树边：由 pred 推出 */
+  var treeSet = {};
+  for (i = 0; i < GRAPH.n; i++) {
+    if (st.pred[i] >= 0) {
+      var ei = GRAPH.edgeMap[st.pred[i] * 1000 + i];
+      if (ei !== undefined) { treeSet[ei] = true; }
+    }
+  }
+  var backSet = {};
+  for (i = 0; i < st.back.length; i++) {
+    var e2 = st.back[i];
+    var ei2 = GRAPH.edgeMap[e2.u * 1000 + e2.v];
+    if (ei2 !== undefined) { backSet[ei2] = true; }
+  }
+
+  for (i = 0; i < GRAPH.n; i++) {
+    var rec = nodeEls[i];
+    rec.el.className = 'vtx ' + nodeClass(i, st);
+    rec.badge.textContent = badgeText(i, st);
+    rec.el.style.left = GRAPH.pos[i].x + 'px';
+    rec.el.style.top = GRAPH.pos[i].y + 'px';
+  }
+
+  for (i = 0; i < GRAPH.edges.length; i++) {
+    var er = edgeEls[i];
+    var cls = 'edge';
+    if (treeSet[i]) { cls += ' e-tree'; }
+    if (backSet[i]) { cls += ' e-back'; }
+    if (st.edge === i) { cls += ' e-cur'; }
+    er.line.className = cls;
+  }
+}
+
+function nodeClass(i, st) {
+  var c = 'vtx';
+  if (st.algo === 'bfs') {
+    if (st.dist[i] === Infinity) { c += ' v-white'; }
+    else if (st.queue.indexOf(i) >= 0) { c += ' v-new'; }
+    else { c += ' v-done'; }
+    if (st.curU !== null && i === st.curU) { c += ' v-cur'; }
+    if (st.curV !== null && i === st.curV) { c += ' v-cand'; }
+  } else {
+    if (st.color[i] === 0) { c += ' v-white'; }
+    else if (st.color[i] === 1) { c += ' v-gray'; }
+    else { c += ' v-black'; }
+    if (st.curU !== null && i === st.curU) { c += ' v-cur'; }
+    if (st.curV !== null && i === st.curV) { c += ' v-cand'; }
+  }
+  if (i === GRAPH.src) { c += ' v-src'; }
+  if (st.algo === 'bfs' && st.dist[i] === Infinity) { c += ' v-inf'; }
+  return c;
+}
+
+function badgeText(i, st) {
+  if (st.algo === 'bfs') {
+    if (st.dist[i] === Infinity) { return 'dist=∞'; }
+    return 'dist=' + st.dist[i];
+  }
+  var d = st.disc[i], f = st.fin[i];
+  if (st.color[i] === 0) { return 'WHITE'; }
+  if (st.color[i] === 1) { return 'GRAY ' + d + '/—'; }
+  return 'BLACK ' + d + '/' + f;
+}
+
+/* ===== 渲染：伪代码（支持多行高亮） ===== */
+function renderCode(line) {
+  var active = {};
+  var i;
+  if (Array.isArray(line)) {
+    for (i = 0; i < line.length; i++) { active[line[i]] = true; }
+  } else if (line !== null && line !== undefined && line !== '') {
+    active[line] = true;
+  }
+  var lines = document.querySelectorAll('.ln');
+  for (i = 0; i < lines.length; i++) {
+    var key = lines[i].getAttribute('data-line');
+    lines[i].classList.toggle('active', !!active[key]);
+    lines[i].classList.toggle('dfs-on', key.charAt(0) === 'd' && !!active[key]);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', Object.keys(active).length > 0 && !has);
+  }
+}
+
+/* ===== 渲染：状态条 ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + esc(value) + '</b></span>';
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  if (st.curU !== null) { chips.push(pill('ci', 'u', st.curU + 1)); }
+  if (st.curV !== null) { chips.push(pill('cj', 'v', st.curV + 1)); }
+  if (st.algo === 'bfs') {
+    chips.push(pill('', '队列长度', st.queue.length));
+    chips.push(pill('', '已访问', st.order.length));
+  } else {
+    chips.push(pill('cx', 'time', st.time));
+    chips.push(pill('', '已访问', st.order.length));
+    chips.push(pill('', '后向边', st.back.length));
+  }
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ===== 渲染：队列 / 调用栈 ===== */
+function renderQueue(st) {
+  var el = $('stack');
+  if (st.algo === 'bfs') {
+    if (!st.queue.length) {
+      el.innerHTML = '<span class="qempty">（空）</span>';
+      return;
+    }
+    var html = '', i;
+    for (i = 0; i < st.queue.length; i++) {
+      html += '<span class="qchip' + (i === 0 ? ' head' : '') + '">' + (st.queue[i] + 1) + '</span>';
+      if (i < st.queue.length - 1) { html += '<span class="qarrow">→</span>'; }
+    }
+    el.innerHTML = html;
+  } else {
+    if (!st.stack.length) {
+      el.innerHTML = '<span class="arrow">（空：递归栈已弹空）</span>';
+      return;
+    }
+    var h2 = '', k;
+    for (k = 0; k < st.stack.length; k++) {
+      if (k > 0) { h2 += '<span class="arrow">→</span>'; }
+      h2 += '<span class="fr' + (k === st.stack.length - 1 ? ' top' : '') + '">DFS(' +
+        (st.stack[k].u + 1) + ')</span>';
+    }
+    el.innerHTML = h2;
+  }
+}
+
+/* ===== 渲染：顶点状态表 ===== */
+function renderStateTable(st) {
+  var html = '', i;
+  for (i = 0; i < GRAPH.n; i++) {
+    var cls = '';
+    if (st.curU !== null && i === st.curU) { cls = ' class="hl"'; }
+    var c2, c3;
+    if (st.algo === 'bfs') {
+      var p = st.pred[i];
+      c2 = (p >= 0) ? String(p + 1) : '—';
+      c3 = (st.dist[i] === Infinity) ? '未发现'
+        : (st.queue.indexOf(i) >= 0 ? '在队列中' : '已出队');
+    } else {
+      var p2 = st.pred[i];
+      c2 = (p2 >= 0) ? String(p2 + 1) : '—';
+      var cn = ['WHITE', 'GRAY', 'BLACK'][st.color[i]];
+      c3 = (st.color[i] === 1) ? '<span class="gray">' + cn + '</span>'
+        : (st.color[i] === 2) ? '<span class="black">' + cn + '</span>' : cn;
+    }
+    var dcol = (st.algo === 'bfs') ? fmt(st.dist[i]) : (st.disc[i] + '/' + st.fin[i]);
+    html += '<tr' + cls + '><td>' + (i + 1) + '</td><td>' + dcol + '</td><td>' + c2 +
+      '</td><td>' + c3 + '</td></tr>';
+  }
+  $('stateBody').innerHTML = html;
+}
+
+/* ===== 渲染：访问顺序对照面板 ===== */
+function renderOrders() {
+  var html = '', i;
+  for (i = 0; i < orders.bfs.length; i++) {
+    html += '<span class="ordchip b"><span class="ix">' + (i + 1) + '</span>' + (orders.bfs[i] + 1) + '</span>';
+  }
+  $('ordBfs').innerHTML = html || '<span class="qempty">（空）</span>';
+  html = '';
+  for (i = 0; i < orders.dfs.length; i++) {
+    html += '<span class="ordchip d"><span class="ix">' + (i + 1) + '</span>' + (orders.dfs[i] + 1) + '</span>';
+  }
+  $('ordDfs').innerHTML = html || '<span class="qempty">（空）</span>';
+
+  var tb = 0, td = 0, k;
+  for (k = 0; k < GRAPH.n; k++) {
+    if (bfsPred[k] >= 0) { tb++; }
+    if (dfsPred[k] >= 0) { td++; }
+  }
+  $('cmpBody').innerHTML =
+    '<tr><td>BFS</td><td>' + orders.bfs.map(function (x) { return x + 1; }).join(' → ') +
+    '</td><td>' + tb + '</td></tr>' +
+    '<tr><td>DFS</td><td>' + orders.dfs.map(function (x) { return x + 1; }).join(' → ') +
+    '</td><td>' + td + '</td></tr>' +
+    '<tr class="sum"><td>小结</td><td colspan="2">BFS 逐层扩张求<b>无权最短路</b>；DFS 一路深入产生 <b>DFS 树</b>，其完成时刻的逆序即<b>拓扑序</b>（限 DAG）。</td></tr>';
+}
+
+/* 记录两种算法的 pred（用于统计树边数） */
+var bfsPred = [], dfsPred = [];
+
+function computePreds() {
+  var n = GRAPH.n, i;
+  bfsPred = new Array(n);
+  for (i = 0; i < n; i++) { bfsPred[i] = -1; }
+  var d = new Array(n), q = [];
+  for (i = 0; i < n; i++) { d[i] = Infinity; }
+  d[GRAPH.src] = 0;
+  q.push(GRAPH.src);
+  while (q.length) {
+    var u = q.shift();
+    for (i = 0; i < GRAPH.adj[u].length; i++) {
+      var v = GRAPH.adj[u][i];
+      if (d[v] === Infinity) { d[v] = d[u] + 1; bfsPred[v] = u; q.push(v); }
+    }
+  }
+  dfsPred = new Array(n);
+  for (i = 0; i < n; i++) { dfsPred[i] = -1; }
+  var col = new Array(n), st = [];
+  for (i = 0; i < n; i++) { col[i] = 0; }
+  for (i = 0; i < n; i++) {
+    if (col[i] !== 0) { continue; }
+    st.push(i);
+    while (st.length) {
+      var u2 = st[st.length - 1];
+      if (col[u2] === 0) { col[u2] = 1; }
+      var pushed = false, nb = GRAPH.adj[u2];
+      for (var k = 0; k < nb.length; k++) {
+        if (col[nb[k]] === 0) { dfsPred[nb[k]] = u2; st.push(nb[k]); pushed = true; break; }
+      }
+      if (!pushed) { col[u2] = 2; st.pop(); }
+    }
+  }
+}
+
+/* ===== 渲染：图例 / 判环横幅 ===== */
+function renderLegend() {
+  if (ALGO === 'bfs') {
+    $('legend').innerHTML =
+      '<span class="lg"><i class="dot" style="background:#22b39a"></i>已发现（在队列中）</span>' +
+      '<span class="lg"><i class="dot" style="background:#1d5741"></i>已出队</span>' +
+      '<span class="lg"><i class="dot" style="background:#33445c"></i>未发现</span>' +
+      '<span class="lg"><i class="dot" style="background:#fbbf24"></i>当前处理的边</span>' +
+      '<span class="lg"><i class="dot" style="background:#2dd4bf"></i>BFS 树边（pred）</span>';
+    $('legendNote').textContent = '顶点徽章显示 dist[v]（到源点的边数）；绿色粗边是 BFS 树边，即 pred 指针连成的边。';
+  } else {
+    $('legend').innerHTML =
+      '<span class="lg"><i class="dot" style="background:#a78bfa"></i>GRAY（在递归栈中）</span>' +
+      '<span class="lg"><i class="dot" style="background:#24354f"></i>BLACK（已完成）</span>' +
+      '<span class="lg"><i class="dot" style="background:#33445c"></i>WHITE（未访问）</span>' +
+      '<span class="lg"><i class="dot" style="background:#fbbf24"></i>当前考察的边</span>' +
+      '<span class="lg"><i class="dot" style="background:#fb7185"></i>后向边（图中存在环）</span>' +
+      '<span class="lg"><i class="dot" style="background:#2dd4bf"></i>DFS 树边（pred）</span>';
+    $('legendNote').innerHTML = '顶点徽章显示「发现时刻/完成时刻」（如 6/8）；紫色=GRAY（栈中），暗色=BLACK（已完成）。';
+  }
+}
+
+function renderBanner(st) {
+  var el = $('cycleBanner');
+  if (st.cycle) {
+    el.className = 'banner show';
+    el.innerHTML = '⚠ <b>检测到后向边</b>：DFS 在扫描邻接表时遇到了 <b>GRAY</b> 顶点，说明存在一条从祖先指向后代的边，' +
+      '<b>图中含有环</b>。图中红色的边就是这条后向边。当前已记录 ' + st.back.length + ' 条后向边。';
+  } else {
+    el.className = 'banner';
+    el.innerHTML = '';
+  }
+}
+
+/* ===== 主渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderQueue(st);
+  renderStateTable(st);
+  renderBanner(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 应用数据集 ===== */
+function applyGraph() {
+  pause();
+  GRAPH = makeGraph($('graphSel').value, SEED);
+  GRAPH.src = Math.max(0, Math.min(SRC, GRAPH.n - 1));
+  SRC = GRAPH.src;
+  fillSrcSel();
+  orders.bfs = computeOrder('bfs');
+  orders.dfs = computeOrder('dfs');
+  computePreds();
+  nodeEls = [];
+  edgeEls = [];
+  $('nodes').innerHTML = '';
+  $('edges').innerHTML = '';
+
+  buildSteps();
+  cur = 0;
+  renderLegend();
+  renderOrders();
+  $('stackLabel').textContent = (ALGO === 'bfs') ? '队列 Q' : '递归调用栈';
+  $('panelTitle').textContent = (ALGO === 'bfs') ? 'BFS · 队列 Q' : 'DFS · 颜色与时间';
+  $('panelInfo').textContent = (ALGO === 'bfs') ? '左端 = 队头' : 'disc / fin 时间戳';
+  $('stateInfo').textContent = (ALGO === 'bfs') ? 'dist / pred' : '发现/完成时刻 · pred';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+function fillSrcSel() {
+  var sel = $('srcSel'), i;
+  var curSrc = GRAPH.src;
+  sel.innerHTML = '';
+  for (i = 0; i < GRAPH.n; i++) {
+    var op = document.createElement('option');
+    op.value = String(i);
+    op.textContent = String(i + 1);
+    if (i === curSrc) { op.selected = true; }
+    sel.appendChild(op);
+  }
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnNew').addEventListener('click', function () {
+    SEED = (SEED + 7919) % 100000;
+    applyGraph();
+  });
+
+  $('graphSel').addEventListener('change', function () { applyGraph(); });
+
+  $('algoSel').addEventListener('change', function () {
+    ALGO = $('algoSel').value;
+    applyGraph();
+  });
+
+  $('srcSel').addEventListener('change', function () {
+    SRC = parseInt($('srcSel').value, 10);
+    applyGraph();
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applyGraph();
+});
+
+/* ===== 对外测试接口 ===== */
+var TRAVERSAL_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.TRAVERSAL_API = TRAVERSAL_API; }
+</script>
+</body>
+</html>

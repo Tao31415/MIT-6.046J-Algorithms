@@ -18,7 +18,7 @@ from typing import Any
 
 
 DEFAULT_INPUT = Path("/Users/mac/Downloads/6.006-spring-2020.zip")
-COURSE_DIR_NAME = "09_6.006_Spring2020"
+COURSE_DIR_NAME = "6.006"
 ARCHIVE_NAME = "6.006-spring-2020.zip"
 
 
@@ -617,7 +617,7 @@ def course_summary(
 
 6.006 是面向本科生的算法入门课，围绕“正确性、效率、可计算模型”训练学生解决计算问题。课程先建立动态数组、哈希表、平衡树、二叉堆等基础数据结构，再进入图搜索、最短路、动态规划与计算复杂性。
 
-完整原始包见 {markdown_link("6.006-spring-2020.zip", "../../00_原始压缩包/6.006-spring-2020.zip")}，课程资源总览见 {markdown_link("00_课程索引.md", "../00_课程索引.md")}。
+完整原始包见 {markdown_link("6.006-spring-2020.zip", "../../archives/6.006-spring-2020.zip")}，课程资源总览见 {markdown_link("00_课程索引.md", "../00_课程索引.md")}。
 
 ## 2. 先修要求
 
@@ -665,7 +665,7 @@ def course_summary(
 ## 7. 使用说明
 
 - 一讲的标准顺序：讲义 → 视频 → 逐字稿 → Recitation → 对应 Problem Set／Problem Session。
-- `02_逐字稿与字幕/transcripts` 与 `captions` 各保留 32 份 canonical 文件，原始 ZIP 内仍保留重复稿、旧字幕与站点元数据。
+- `transcripts` 与 `captions` 各保留 32 份 canonical 文件，原始 ZIP 内仍保留重复稿、旧字幕与站点元数据。
 - L21 没有 PDF 讲义，只有视频、逐字稿与字幕。
 - 课程日历第 12 周列有 Recitation 20，但 OCW 资料中只有 Recitation 1–19 的 PDF。
 - Problem Session 6 有题面和答案，但没有视频与配套文字稿。
@@ -684,29 +684,29 @@ def course_index(
         materials: list[str] = []
         if "note" in current:
             materials.append(
-                markdown_link("讲义", f"01_讲义_LectureNotes/{current['note']}")
+                markdown_link("讲义", f"lecture-notes/{current['note']}")
             )
         else:
             materials.append("无讲义")
         materials.append(
             markdown_link(
                 "文字稿",
-                f"02_逐字稿与字幕/transcripts/{current['transcript']}",
+                f"transcripts/{current['transcript']}",
             )
         )
         materials.append(
             markdown_link(
                 "字幕",
-                f"02_逐字稿与字幕/captions/{current['caption']}",
+                f"captions/{current['caption']}",
             )
         )
         video_row = video_by_code[spec.code]
         materials.append(markdown_link("视频", video_row["video_url"]))
         note_links = "、".join(
-            markdown_link(name, f"../07_算法专题笔记/{name}") for name in spec.notes
+            markdown_link(name, f"../notes/{name}") for name in spec.notes
         )
         viz_links = "、".join(
-            markdown_link(name, f"../08_算法可视化/{name}")
+            markdown_link(name, f"../visualizers/{name}")
             for name in spec.visualizers
         )
         lecture_rows.append(
@@ -729,22 +729,22 @@ def course_index(
         code = f"PS{number:02d}"
         current = assets[code]
         materials = [
-            markdown_link("题面", f"05_习题课与练习课/ProblemSessions/{current['questions']}"),
+            markdown_link("题面", f"problem-sessions/{current['questions']}"),
             markdown_link(
-                "答案", f"05_习题课与练习课/ProblemSessions/{current['solutions']}"
+                "答案", f"problem-sessions/{current['solutions']}"
             ),
         ]
         if "transcript" in current:
             materials.append(
                 markdown_link(
                     "文字稿",
-                    f"02_逐字稿与字幕/transcripts/{current['transcript']}",
+                    f"transcripts/{current['transcript']}",
                 )
             )
             materials.append(
                 markdown_link(
                     "字幕",
-                    f"02_逐字稿与字幕/captions/{current['caption']}",
+                    f"captions/{current['caption']}",
                 )
             )
             materials.append(markdown_link("视频", video_by_code[code]["video_url"]))
@@ -759,26 +759,26 @@ def course_index(
 
 本目录整理 MIT OCW 6.006 Spring 2020 的讲义、逐字稿、字幕、作业、测验与练习课资料，并把 21 讲映射到当前算法导论资料库中已有的专题与可视化器；6.006 独有教学视角已由专题 `61`–`66` 与对应可视化器补齐。
 
-> 原始 ZIP：[`6.006-spring-2020.zip`](../00_原始压缩包/6.006-spring-2020.zip)
+> 原始 ZIP：[`6.006-spring-2020.zip`](../archives/6.006-spring-2020.zip)
 >
-> 课程摘要：[`课程大纲_摘要.md`](06_课程信息/课程大纲_摘要.md)
+> 课程摘要：[`课程大纲_摘要.md`](course-info/课程大纲_摘要.md)
 >
-> 视频目录：[`视频清单.csv`](06_课程信息/视频清单.csv)
+> 视频目录：[`视频清单.csv`](course-info/视频清单.csv)
 >
-> 完整资源清单：[`资源清单.csv`](06_课程信息/资源清单.csv)
+> 完整资源清单：[`资源清单.csv`](course-info/资源清单.csv)
 
 ## 1. 目录与数量
 
 | 目录 | 数量 | 说明 |
 |---|---:|---|
 | `01_讲义_LectureNotes` | 20 | L01–L20；L21 无 PDF 讲义 |
-| `02_逐字稿与字幕/transcripts` | 32 | canonical transcript；已去除 9 份重复稿 |
-| `02_逐字稿与字幕/captions` | 32 | canonical VTT；已去除重复格式与旧视频 ID 副本 |
-| `03_作业_ProblemSets` | 27 | PS00–PS08：9 题面、9 答案、9 模板 ZIP |
-| `04_测验与考试_Quizzes` | 14 | Quiz 1–3、Quiz Review 1–3、Final 的题面与答案 |
-| `05_习题课与练习课/Recitations` | 19 | R01–R19 |
-| `05_习题课与练习课/ProblemSessions` | 18 | Problem Session 1–9：题面与答案 |
-| `06_课程信息` | 4 | 课程日历、视频清单、资源清单、课程摘要 |
+| `transcripts` | 32 | canonical transcript；已去除 9 份重复稿 |
+| `captions` | 32 | canonical VTT；已去除重复格式与旧视频 ID 副本 |
+| `problem-sets` | 27 | PS00–PS08：9 题面、9 答案、9 模板 ZIP |
+| `quizzes` | 14 | Quiz 1–3、Quiz Review 1–3、Final 的题面与答案 |
+| `recitations` | 19 | R01–R19 |
+| `problem-sessions` | 18 | Problem Session 1–9：题面与答案 |
+| `course-info` | 4 | 课程日历、视频清单、资源清单、课程摘要 |
 
 已知缺项：
 
@@ -798,9 +798,9 @@ def course_index(
 
 ## 3. Recitation、Problem Session 与考核
 
-- Recitation R01–R19 位于 `05_习题课与练习课/Recitations/`，按序号覆盖动态数组、排序、树、堆、图、最短路、动态规划与复杂性。
-- Problem Set 0–8 位于 `03_作业_ProblemSets/`；每个编号均含 `Questions.pdf`、`Solutions.pdf` 与 `Template.zip`。
-- Quiz 1–3、三次 Quiz Review 与 Final 位于 `04_测验与考试_Quizzes/`，题面与答案使用统一 `Questions`／`Solutions` 后缀。
+- Recitation R01–R19 位于 `recitations/`，按序号覆盖动态数组、排序、树、堆、图、最短路、动态规划与复杂性。
+- Problem Set 0–8 位于 `problem-sets/`；每个编号均含 `Questions.pdf`、`Solutions.pdf` 与 `Template.zip`。
+- Quiz 1–3、三次 Quiz Review 与 Final 位于 `quizzes/`，题面与答案使用统一 `Questions`／`Solutions` 后缀。
 
 | Problem Session | 题面与视频资料 | 状态 |
 |---|---|---|
@@ -808,7 +808,7 @@ def course_index(
 
 ## 4. 6.006 与现有资料库的关系
 
-现有资料库以 6.046J Fall 2005 的进阶课程为主体，6.006 的大量基础算法已有对应专题和可视化器，因此本目录采用“原始课程资料独立归档 + 复用现有知识点 + 用 6.006 原生专题补足独有教学视角”的方式，不复制现有 07、08 中的内容。
+现有资料库以 6.046J Fall 2005 的进阶课程为主体，6.006 的大量基础算法已有对应专题和可视化器，因此本目录采用“原始课程资料独立归档 + 复用现有知识点 + 用 6.006 原生专题补足独有教学视角”的方式，不复制现有 `notes/`、`visualizers/` 中的内容。
 
 已新增的 6.006 原生专题：
 
@@ -865,7 +865,7 @@ def build_course(
                 copied.append(
                     copy_resource(
                         source,
-                        course_dir / "01_讲义_LectureNotes" / name,
+                        course_dir / "lecture-notes" / name,
                         course_dir,
                         category="讲义",
                         code=spec.code,
@@ -885,10 +885,7 @@ def build_course(
             copied.append(
                 copy_resource(
                     transcript_source,
-                    course_dir
-                    / "02_逐字稿与字幕"
-                    / "transcripts"
-                    / transcript_name,
+                    course_dir / "transcripts" / transcript_name,
                     course_dir,
                     category="逐字稿",
                     code=code,
@@ -902,10 +899,7 @@ def build_course(
             copied.append(
                 copy_resource(
                     caption_source,
-                    course_dir
-                    / "02_逐字稿与字幕"
-                    / "captions"
-                    / caption_name,
+                    course_dir / "captions" / caption_name,
                     course_dir,
                     category="字幕",
                     code=code,
@@ -940,7 +934,7 @@ def build_course(
                 copied.append(
                     copy_resource(
                         source,
-                        course_dir / "03_作业_ProblemSets" / name,
+                        course_dir / "problem-sets" / name,
                         course_dir,
                         category=f"Problem Set {label}",
                         code=code,
@@ -990,7 +984,7 @@ def build_course(
             copied.append(
                 copy_resource(
                     source,
-                    course_dir / "04_测验与考试_Quizzes" / name,
+                    course_dir / "quizzes" / name,
                     course_dir,
                     category=category,
                     code="Exam",
@@ -1011,10 +1005,7 @@ def build_course(
             copied.append(
                 copy_resource(
                     source,
-                    course_dir
-                    / "05_习题课与练习课"
-                    / "Recitations"
-                    / name,
+                    course_dir / "recitations" / name,
                     course_dir,
                     category="Recitation",
                     code=code,
@@ -1046,10 +1037,7 @@ def build_course(
                 copied.append(
                     copy_resource(
                         source,
-                        course_dir
-                        / "05_习题课与练习课"
-                        / "ProblemSessions"
-                        / name,
+                        course_dir / "problem-sessions" / name,
                         course_dir,
                         category=f"Problem Session {label}",
                         code=code,
@@ -1072,9 +1060,9 @@ def build_course(
             archive_url = str(video_files.get("archive_url") or "")
             youtube_url = f"https://www.youtube.com/watch?v={youtube_id}"
             transcript_rel = (
-                "02_逐字稿与字幕/transcripts/" + assets[code]["transcript"]
+                "transcripts/" + assets[code]["transcript"]
             )
-            caption_rel = "02_逐字稿与字幕/captions/" + assets[code]["caption"]
+            caption_rel = "captions/" + assets[code]["caption"]
             local_video_note = str(data.get("file") or "")
             if archive_url:
                 video_status = "Archive.org 下载地址可用；视频本体未打包"
@@ -1119,7 +1107,7 @@ def build_course(
                 ]
             )
 
-        course_info_dir = course_dir / "06_课程信息"
+        course_info_dir = course_dir / "course-info"
         course_info_dir.mkdir(parents=True, exist_ok=True)
         calendar = calendar_rows(extracted_root)
         write_csv(
@@ -1203,7 +1191,7 @@ def update_root_manifest(
         raise RuntimeError("根资料清单为空")
     header = rows[0]
     course_prefix = f"{course_dir.relative_to(repo_root).as_posix()}/"
-    raw_archive = repo_root / "00_原始压缩包" / ARCHIVE_NAME
+    raw_archive = repo_root / "archives" / ARCHIVE_NAME
     raw_archive_key = raw_archive.relative_to(repo_root).as_posix()
     previous = [
         row
@@ -1239,10 +1227,10 @@ def update_root_manifest(
     ]
     added.append(
         [
-            f"{course_dir.relative_to(repo_root).as_posix()}/06_课程信息/资源清单.csv",
+            f"{course_dir.relative_to(repo_root).as_posix()}/course-info/资源清单.csv",
             "",
             "6.006资料清单",
-            f"{(course_dir / '06_课程信息' / '资源清单.csv').stat().st_size / 1024:.1f}",
+            f"{(course_dir / 'course-info' / '资源清单.csv').stat().st_size / 1024:.1f}",
         ]
     )
     added.insert(
@@ -1269,14 +1257,14 @@ def validate_archive(
     calendar: list[list[str]],
 ) -> None:
     expected = {
-        "01_讲义_LectureNotes": 20,
-        "02_逐字稿与字幕/transcripts": 32,
-        "02_逐字稿与字幕/captions": 32,
-        "03_作业_ProblemSets": 27,
-        "04_测验与考试_Quizzes": 14,
-        "05_习题课与练习课/Recitations": 19,
-        "05_习题课与练习课/ProblemSessions": 18,
-        "06_课程信息": 4,
+        "lecture-notes": 20,
+        "transcripts": 32,
+        "captions": 32,
+        "problem-sets": 27,
+        "quizzes": 14,
+        "recitations": 19,
+        "problem-sessions": 18,
+        "course-info": 4,
     }
     for relative, expected_count in expected.items():
         actual_count = sum(
@@ -1304,18 +1292,18 @@ def validate_archive(
             )
     for spec in LECTURES:
         for note in spec.notes:
-            path = repo_root / "07_算法专题笔记" / note
+            path = repo_root / "notes" / note
             if not path.is_file():
                 raise RuntimeError(f"课程索引引用了不存在的专题：{path}")
         for visualizer in spec.visualizers:
-            path = repo_root / "08_算法可视化" / visualizer
+            path = repo_root / "visualizers" / visualizer
             if not path.is_file():
                 raise RuntimeError(f"课程索引引用了不存在的可视化器：{path}")
     required_links = [
-        course_dir / "06_课程信息" / "课程大纲_摘要.md",
-        course_dir / "06_课程信息" / "视频清单.csv",
+        course_dir / "course-info" / "课程大纲_摘要.md",
+        course_dir / "course-info" / "视频清单.csv",
         course_dir / "00_课程索引.md",
-        course_dir.parent / "00_原始压缩包" / ARCHIVE_NAME,
+        course_dir.parent / "archives" / ARCHIVE_NAME,
     ]
     for path in required_links:
         if not path.is_file():
@@ -1341,7 +1329,7 @@ def main() -> None:
     if not repo_root.is_dir():
         raise SystemExit(f"仓库根目录不存在：{repo_root}")
 
-    raw_target = repo_root / "00_原始压缩包" / ARCHIVE_NAME
+    raw_target = repo_root / "archives" / ARCHIVE_NAME
     raw_target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(input_zip, raw_target)
     if sha256_file(input_zip) != sha256_file(raw_target):

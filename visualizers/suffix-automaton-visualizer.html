@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后缀自动机 Suffix Automaton · 在线构造</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:#7dd3fc;text-decoration:none;border-bottom:1px dashed #2b5a78}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:150px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:14px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+  .code-note b{color:#a9c0dd}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-create{border-left-color:#818cf8}
+  .desc.t-transition{border-left-color:#38bdf8}
+  .desc.t-link{border-left-color:#34d399}
+  .desc.t-clone{border-left-color:#a78bfa}
+  .desc.t-redirect{border-left-color:#fbbf24}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-done{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cg{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+
+  /* ---------- SAM 图 ---------- */
+  .graph-stage{
+    margin-top:8px;padding:8px 6px;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+    overflow-x:auto;max-width:100%;
+  }
+  .graph-wrap{min-width:100%;display:flex;justify-content:center}
+  #graphStage svg{display:block;flex:none}
+  .trans-edge{stroke:#3b5b7d;stroke-width:1.8;fill:none}
+  .trans-edge.active{stroke:#38bdf8;stroke-width:3.2;filter:drop-shadow(0 0 4px rgba(56,189,248,.5))}
+  .link-edge{stroke:#f59e0b;stroke-width:1.5;stroke-dasharray:5 4;fill:none;opacity:.62}
+  .link-edge.active{stroke:#ffd76a;stroke-width:2.6;stroke-dasharray:none;opacity:1;filter:drop-shadow(0 0 4px rgba(251,191,36,.45))}
+  .edge-label{font-family:ui-monospace,monospace;font-size:10px;font-weight:700;fill:#7dd3fc;pointer-events:none}
+  .snode text.idlab{font-family:ui-monospace,monospace;font-size:11px;font-weight:700;fill:#dbe8fb;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .snode text.lenlab{font-family:ui-monospace,monospace;font-size:8px;fill:#7d94b4;text-anchor:middle;pointer-events:none}
+  .snode circle.body{fill:#122033;stroke:#2c4468;stroke-width:2;transition:fill .18s,stroke .18s}
+  .snode.cur circle.body{fill:#332709;stroke:#fbbf24;stroke-width:2.6}
+  .snode.cur .idlab{fill:#ffe6a1}
+  .snode.clone circle.body{fill:#241a45;stroke:#a78bfa;stroke-width:2.6}
+  .snode.clone .idlab{fill:#e9e1ff}
+  .snode.q circle.body{fill:#0c3a4c;stroke:#38bdf8;stroke-width:2.6}
+  .snode.q .idlab{fill:#eaf8ff}
+  .snode.p circle.body{fill:#0e2b28;stroke:#34d399;stroke-width:2.4}
+  .snode.p .idlab{fill:#d8fff4}
+  .snode.last circle.ring{fill:none;stroke:#7dd3fc;stroke-width:1.5;stroke-dasharray:3 3;opacity:.8}
+  .snode.root circle.body{fill:#16243a}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:8px 0 0;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .line{width:18px;height:0;border-top:2px solid #3b5b7d;display:inline-block}
+  .line.dash{border-top:2px dashed #f59e0b}
+
+  /* ---------- 面板 ---------- */
+  .panel{
+    margin-top:10px;padding:9px 11px 10px;border-radius:12px;
+    background:#0b1524;border:1px solid #17243c;
+  }
+  .panel-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .panel-hd .pt{font-size:12px;color:#b9ccea;font-weight:600;letter-spacing:.3px}
+  .panel-hd .pt code{font-family:ui-monospace,monospace;color:#7dd3fc;font-size:11px}
+  .panel-hd .ph{font-size:10.5px;color:#6b82a3;font-family:ui-monospace,monospace}
+
+  .text-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:30px;margin-top:2px}
+  .tch{
+    display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+    min-width:28px;padding:2px 5px 1px;border-radius:6px;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    background:#101c30;border:1.5px solid #1d2c44;color:#9fb8d6;
+    transition:background .18s,border-color .18s,color .18s;
+  }
+  .tch small{font-size:8px;font-weight:400;color:#5f7699;line-height:1}
+  .tch.done{background:#10283d;border-color:#2c5a78;color:#b7dbf5}
+  .tch.cur{background:#332709;border-color:#fbbf24;color:#ffe29a;box-shadow:0 0 0 2px rgba(251,191,36,.3)}
+  .tch.future{opacity:.5}
+
+  .prow{display:flex;gap:9px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed #17243c}
+  .prow:last-child{border-bottom:none}
+  .plab{flex:none;width:84px;font-size:11px;color:var(--dim);line-height:1.4;padding-top:3px}
+  .clist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:1 1 auto;min-width:0}
+  .schip{
+    display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 6px;
+    border-radius:6px;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;
+    background:#101c30;border:1px solid #1e2e49;color:#9fb8d6;white-space:nowrap;
+  }
+  .schip.cur{background:#103040;border-color:#1e6a86;color:#b7ecff;box-shadow:0 0 0 1px rgba(56,189,248,.3)}
+  .schip.warn{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .schip.ok{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .schip.clone{background:#241a45;border-color:#4c3d7a;color:#d8ccff}
+  .schip.arrow{border:none;background:transparent;color:#5f7799;padding:0 1px}
+  .placeholder{color:#5a6f8f;font-size:11px;font-family:ui-monospace,monospace}
+
+  .table-wrap{overflow-x:auto;overflow-y:auto;max-height:260px;max-width:100%}
+  .st-table{border-collapse:collapse;width:100%;min-width:520px;font-family:ui-monospace,monospace;font-size:10.5px}
+  .st-table th,.st-table td{padding:4px 7px;border-bottom:1px solid #17243c;text-align:left;white-space:nowrap}
+  .st-table th{color:#7d94b4;font-weight:600;position:sticky;top:0;background:#0b1524}
+  .st-table td{color:#b7cbea}
+  .st-table td.num{text-align:right}
+  .st-table td.next{color:#8fd8ff;white-space:normal;max-width:300px}
+  .st-table td.dim{color:#5a6f8f}
+  .st-table tr.cur td{background:#2a2008;color:#ffe6a1}
+  .st-table tr.clone td{background:#241a45;color:#e9e1ff}
+  .st-table tr.q td{background:#0c3a4c;color:#eaf8ff}
+  .st-table tr.p td{background:#0e2b28;color:#d8fff4}
+  .st-table tr.cur.clone td{background:#33224a}
+  .st-table .linkto{color:#ffd76a}
+  .st-table .arrow{color:#5f7799}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .prow{flex-direction:column;gap:3px}
+    .plab{width:auto;padding-top:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>后缀自动机 Suffix Automaton · <em>在线构造与子串识别</em></h1>
+    <p class="sub">字符串匹配进阶（CLRS 第 32 章延伸）· SAM 是接受字符串全部子串的最小 DFA：每个状态 $v$ 有最大长度 `len[v]`、后缀链接 `link[v]` 与字符转移 `next[v][c]`；根到任意状态的路径拼出子串。<b>在线扩展</b>：读入字符 c，新建 `cur`，沿 last 的 link 链补转移；若某处已有转移则可能需要 <b>clone 克隆状态</b> 并重定向转移；最后更新 `link` 与 `last`。不同子串数 $=\sum_{v\neq root}(len[v]-len[link[v]])$，总状态数 $\le 2n-1$。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/36_后缀自动机.md"><code>notes/36_后缀自动机.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="ababa" selected>ababa（默认）</option>
+      <option value="abb">abb（触发 clone）</option>
+      <option value="banana">banana</option>
+      <option value="aaaa">aaaa（全相同）</option>
+      <option value="abc">abc（无重复）</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">字符串</span>
+    <input class="txtinput" id="strInput" value="ababa" placeholder="如 ababa（2–14 个小写字母）">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机字符串</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk eblk" data-blk="extend">
+        <div class="fn">SAM-EXTEND(c) <span>← 在线加入一个字符</span></div>
+        <div class="ln" data-line="e1"><span class="no">1</span><span>cur = new state</span></div>
+        <div class="ln" data-line="e2"><span class="no">2</span><span>len[cur] = len[last] + 1</span></div>
+        <div class="ln" data-line="e3"><span class="no">3</span><span>p = last</span></div>
+        <div class="ln" data-line="e4"><span class="no">4</span><span>while p != −1 and c not in next[p]</span></div>
+        <div class="ln" data-line="e5"><span class="no">5</span><span>    next[p][c] = cur</span></div>
+        <div class="ln" data-line="e6"><span class="no">6</span><span>    p = link[p]</span></div>
+        <div class="ln" data-line="e7"><span class="no">7</span><span>if p == −1</span></div>
+        <div class="ln" data-line="e8"><span class="no">8</span><span>    link[cur] = root                    // 0</span></div>
+        <div class="ln" data-line="e9"><span class="no">9</span><span>else</span></div>
+        <div class="ln" data-line="e10"><span class="no">10</span><span>    q = next[p][c]</span></div>
+        <div class="ln" data-line="e11"><span class="no">11</span><span>    if len[p] + 1 == len[q]</span></div>
+        <div class="ln" data-line="e12"><span class="no">12</span><span>        link[cur] = q</span></div>
+        <div class="ln" data-line="e13"><span class="no">13</span><span>    else</span></div>
+        <div class="ln" data-line="e14"><span class="no">14</span><span>        clone = new state; next[clone] = next[q]</span></div>
+        <div class="ln" data-line="e15"><span class="no">15</span><span>        len[clone] = len[p]+1; link[clone] = link[q]</span></div>
+        <div class="ln" data-line="e16"><span class="no">16</span><span>        while p != −1 and next[p][c] == q</span></div>
+        <div class="ln" data-line="e17"><span class="no">17</span><span>            next[p][c] = clone; p = link[p]</span></div>
+        <div class="ln" data-line="e18"><span class="no">18</span><span>        link[q] = link[cur] = clone</span></div>
+        <div class="ln" data-line="e19"><span class="no">19</span><span>last = cur</span></div>
+        <div class="code-note">
+          初始 <code>root = 0, len[root] = 0, link[root] = −1, last = root</code>；对 $S$ 的每个字符调用一次 <code>SAM-EXTEND</code>。<br>
+          <b>状态含义</b>：从根出发沿转移拼出的字符串是 $S$ 的子串；状态 $v$ 对应一组 endpos 相同、长度在 $(len[link[v]], len[v]]$ 之间的子串。<br>
+          <b>clone 的作用</b>：当已有转移的 $q$ 太长（$len[p]+1 &lt; len[q]$）时，复制 $q$ 的转移并令 $len[clone]=len[p]+1$，把 $p$ 链上仍指向 $q$ 的转移改为指向 clone，再让 $q$ 与 cur 的 link 指向 clone，保持状态语义与 $O(n)$ 状态数。
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="desc t-init" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="graph-stage" id="graphStage">
+        <div class="graph-wrap" id="graphView"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="line"></i>转移 next（字符）</span>
+        <span class="lg"><i class="line dash"></i>后缀链接 link</span>
+        <span class="lg"><i class="dot" style="background:#332709;border:1px solid #fbbf24;border-radius:50%"></i>新建 cur</span>
+        <span class="lg"><i class="dot" style="background:#241a45;border:1px solid #a78bfa;border-radius:50%"></i>clone</span>
+        <span class="lg"><i class="dot" style="background:#0c3a4c;border:1px solid #38bdf8;border-radius:50%"></i>q</span>
+        <span class="lg"><i class="dot" style="background:#0e2b28;border:1px solid #34d399;border-radius:50%"></i>p</span>
+        <span class="lg">last 为虚线环</span>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">当前字符串与扩展操作 <code id="phaseTitle">SAM-EXTEND</code></span>
+          <span class="ph" id="phaseHint">按字符逐步观察 cur / p / q / clone 与 link 变化</span>
+        </div>
+        <div class="text-row" id="textView"></div>
+        <div id="runView"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <span class="pt">状态表 <code>id / len / link / next / 子串贡献</code></span>
+          <span class="ph">不同子串数 = Σ(len[v] − len[link[v]])，v ≠ root</span>
+        </div>
+        <div class="table-wrap">
+          <table class="st-table" id="stateTable">
+            <thead><tr><th>状态</th><th>len</th><th>link</th><th>转移 next</th><th>贡献 len − len[link]</th></tr></thead>
+            <tbody id="stateBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 小工具 ===== */
+function $(id) { return document.getElementById(id); }
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) { el.removeChild(el.childNodes[0]); }
+}
+
+/* ===== 输入解析 ===== */
+function parseInput(arg) {
+  var errors = [];
+  var s = String(arg === undefined || arg === null ? '' : arg).toLowerCase().trim();
+  if (!s) { errors.push('字符串不能为空'); }
+  else if (!/^[a-z]+$/.test(s)) { errors.push('只支持小写英文字母 a–z'); }
+  else if (s.length < 2) { errors.push('字符串长度至少为 2'); }
+  else if (s.length > 14) { errors.push('字符串最多 14 个字母（演示上限）'); }
+  return { str: s, errors: errors };
+}
+
+/* ===== 全局状态 ===== */
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+
+function makeFailSnapshot(msg) {
+  return {
+    line: null, desc: '参数错误：' + msg, tag: 'fail', phase: 'fail', step: 0,
+    states: [], last: -1, cur: null, p: null, q: null, clone: null,
+    activeTrans: null, activeLinks: [], char: '', charIndex: -1,
+    stepKind: 'fail', final: true
+  };
+}
+function copyStates(states) {
+  var out = [], i, keys, k, nextCopy;
+  for (i = 0; i < states.length; i++) {
+    var s = states[i];
+    nextCopy = {};
+    keys = Object.keys(s.next);
+    for (k = 0; k < keys.length; k++) { nextCopy[keys[k]] = s.next[keys[k]]; }
+    out.push({ id: s.id, len: s.len, link: s.link, next: nextCopy });
+  }
+  return out;
+}
+function countDistinct(states) {
+  var sum = 0, i;
+  for (i = 1; i < states.length; i++) {
+    var linkLen = (states[i].link >= 0) ? states[states[i].link].len : 0;
+    sum += Math.max(0, states[i].len - linkLen);
+  }
+  return sum;
+}
+function countTrans(states) {
+  var sum = 0, i;
+  for (i = 0; i < states.length; i++) { sum += Object.keys(states[i].next).length; }
+  return sum;
+}
+function layoutStates(states, maxLen) {
+  var byLen = {}, i, st, maxCount = 0;
+  for (i = 0; i < states.length; i++) {
+    st = states[i];
+    if (!byLen[st.len]) { byLen[st.len] = []; }
+    byLen[st.len].push(st.id);
+  }
+  var lens = Object.keys(byLen);
+  for (i = 0; i < lens.length; i++) {
+    if (byLen[lens[i]].length > maxCount) { maxCount = byLen[lens[i]].length; }
+  }
+  var padX = 46, padY = 36, stepX = 72, stepY = 72;
+  var width = Math.max(540, padX * 2 + maxLen * stepX);
+  stepX = (width - padX * 2) / Math.max(1, maxLen);
+  var height = Math.max(210, padY * 2 + maxCount * stepY);
+  var pos = [];
+  var lenKeys = Object.keys(byLen).map(Number).sort(function (a, b) { return a - b; });
+  for (i = 0; i < lenKeys.length; i++) {
+    var L = lenKeys[i];
+    var ids = byLen[L];
+    for (var j = 0; j < ids.length; j++) {
+      var x = padX + L * stepX;
+      var y = height / 2 + (j - (ids.length - 1) / 2) * stepY;
+      pos[ids[j]] = { x: x, y: y };
+    }
+  }
+  return { pos: pos, width: width, height: height };
+}
+
+/* ===== 构建全部步骤 ===== */
+function buildSteps(strArg) {
+  var parsed = parseInput(strArg);
+  if (parsed.errors.length > 0) {
+    CURRENT = null;
+    steps = [makeFailSnapshot(parsed.errors.join('；'))];
+    return steps;
+  }
+  var s = parsed.str;
+  var n = s.length;
+  var liveStates = [{ id: 0, len: 0, link: -1, next: {} }];
+  var last = 0;
+  var cloneCount = 0;
+  var totalTransAdded = 0;
+  var stepNo = 0;
+  steps = [];
+
+  function snap(o) {
+    return {
+      line: o.line,
+      desc: o.desc,
+      tag: o.tag,
+      phase: 'sam',
+      step: o.step,
+      states: copyStates(liveStates),
+      last: last,
+      cur: (o.cur === undefined) ? null : o.cur,
+      p: (o.p === undefined) ? null : o.p,
+      q: (o.q === undefined) ? null : o.q,
+      clone: (o.clone === undefined) ? null : o.clone,
+      activeTrans: o.activeTrans ? { from: o.activeTrans.from, char: o.activeTrans.char, to: o.activeTrans.to } : null,
+      activeLinks: (o.activeLinks || []).map(function (l) { return { from: l.from, to: l.to }; }),
+      char: o.char || '',
+      charIndex: (o.charIndex === undefined) ? -1 : o.charIndex,
+      stepKind: o.stepKind || 'init',
+      final: !!o.final
+    };
+  }
+  function addStep(o) {
+    stepNo++;
+    o.step = stepNo;
+    steps.push(snap(o));
+  }
+
+  steps.push(snap({
+    line: ['e1'],
+    desc: '初始：空字符串，SAM 只有根状态 #0（len=0, link=−1, next 为空）。从左到右依次读入字符，每个字符执行一次 SAM-EXTEND(c)。',
+    tag: 'init', step: 0, cur: null, p: null, q: null, clone: null,
+    activeTrans: null, activeLinks: [], char: '', charIndex: -1,
+    stepKind: 'init', final: false
+  }));
+
+  var i, p, c, curState, q, clone, fromP, nextP, oldP;
+  for (i = 0; i < n; i++) {
+    c = s.charAt(i);
+
+    /* 1. 新建 cur */
+    curState = liveStates.length;
+    liveStates.push({ id: curState, len: liveStates[last].len + 1, link: -1, next: {} });
+    p = last;
+    addStep({
+      line: ['e1', 'e2', 'e3'], tag: 'create', stepKind: 'create',
+      desc: '读入第 ' + (i + 1) + ' 个字符 \'' + c + '\'：新建状态 cur=#' + curState +
+        '，len[cur]=len[last]+1=' + liveStates[curState].len + '（last=#' + last +
+        '）；令 p=last，从 p 开始沿后缀链补 \'' + c + '\' 转移。',
+      cur: curState, p: p, q: null, clone: null, char: c, charIndex: i,
+      activeTrans: null, activeLinks: [], final: false
+    });
+
+    /* 2. 沿 link 链补转移（每次一条边） */
+    while (p !== -1 && liveStates[p].next[c] === undefined) {
+      fromP = p;
+      liveStates[fromP].next[c] = curState;
+      totalTransAdded++;
+      nextP = liveStates[fromP].link;
+      addStep({
+        line: ['e4', 'e5', 'e6'], tag: 'transition', stepKind: 'transition',
+        desc: 'p=#' + fromP + ' 还没有字符 \'' + c + '\' 的转移：设置 next[#' + fromP + '][\'' + c +
+          '\'] = cur #' + curState + '；然后 p ← link[#' + fromP + '] = ' + (nextP === -1 ? '−1' : '#' + nextP) + '。',
+        cur: curState, p: nextP, q: null, clone: null, char: c, charIndex: i,
+        activeTrans: { from: fromP, char: c, to: curState }, activeLinks: [], final: false
+      });
+      p = nextP;
+    }
+
+    /* 3. 处理终点：p==-1 或 q=next[p][c] */
+    if (p === -1) {
+      liveStates[curState].link = 0;
+      addStep({
+        line: ['e7', 'e8'], tag: 'link', stepKind: 'link',
+        desc: 'p=−1（沿后缀链已走出根）：设置 link[cur=#' + curState + '] = root #0。',
+        cur: curState, p: -1, q: null, clone: null, char: c, charIndex: i,
+        activeTrans: null, activeLinks: [{ from: curState, to: 0 }], final: false
+      });
+    } else {
+      q = liveStates[p].next[c];
+      if (liveStates[p].len + 1 === liveStates[q].len) {
+        liveStates[curState].link = q;
+        addStep({
+          line: ['e9', 'e10', 'e11', 'e12'], tag: 'link', stepKind: 'link',
+          desc: 'p=#' + p + ' 已有转移 next[#' + p + '][\'' + c + '\']=q=#' + q +
+            '；len[p]+1=' + (liveStates[p].len + 1) + ' == len[q]=' + liveStates[q].len +
+            '，直接把 link[cur=#' + curState + '] 设为 q=#' + q + '（无需 clone）。',
+          cur: curState, p: p, q: q, clone: null, char: c, charIndex: i,
+          activeTrans: null, activeLinks: [{ from: curState, to: q }], final: false
+        });
+      } else {
+        /* clone */
+        clone = liveStates.length;
+        cloneCount++;
+        var copyNext = {};
+        var qKeys = Object.keys(liveStates[q].next);
+        for (var ki = 0; ki < qKeys.length; ki++) { copyNext[qKeys[ki]] = liveStates[q].next[qKeys[ki]]; }
+        liveStates.push({
+          id: clone,
+          len: liveStates[p].len + 1,
+          link: liveStates[q].link,
+          next: copyNext
+        });
+        addStep({
+          line: ['e13', 'e14', 'e15'], tag: 'clone', stepKind: 'clone',
+          desc: 'p=#' + p + ' 的 \'' + c + '\' 转移指向 q=#' + q + '，但 len[p]+1=' + (liveStates[p].len + 1) +
+            ' ≠ len[q]=' + liveStates[q].len + '（q 太长）：新建 clone=#' + clone +
+            '，复制 q 的全部转移，len[clone]=' + liveStates[clone].len +
+            '，link[clone]=link[q]=' + (liveStates[q].link === -1 ? '−1' : '#' + liveStates[q].link) + '。',
+          cur: curState, p: p, q: q, clone: clone, char: c, charIndex: i,
+          activeTrans: null, activeLinks: [], final: false
+        });
+        /* redirect */
+        while (p !== -1 && liveStates[p].next[c] === q) {
+          oldP = p;
+          liveStates[oldP].next[c] = clone;
+          nextP = liveStates[oldP].link;
+          addStep({
+            line: ['e16', 'e17'], tag: 'redirect', stepKind: 'redirect',
+            desc: 'p=#' + oldP + ' 的 \'' + c + '\' 转移仍指向 q=#' + q + '：改指向 clone=#' + clone +
+              '；p ← link[#' + oldP + '] = ' + (nextP === -1 ? '−1' : '#' + nextP) + '。',
+            cur: curState, p: nextP, q: q, clone: clone, char: c, charIndex: i,
+            activeTrans: { from: oldP, char: c, to: clone }, activeLinks: [], final: false
+          });
+          p = nextP;
+        }
+        liveStates[q].link = clone;
+        liveStates[curState].link = clone;
+        addStep({
+          line: ['e18'], tag: 'link', stepKind: 'link',
+          desc: '修正后缀链接：link[q=#' + q + '] = clone #' + clone + '，link[cur=#' + curState +
+            '] = clone #' + clone + '。',
+          cur: curState, p: p, q: q, clone: clone, char: c, charIndex: i,
+          activeTrans: null,
+          activeLinks: [{ from: q, to: clone }, { from: curState, to: clone }], final: false
+        });
+      }
+    }
+
+    /* 4. 更新 last */
+    last = curState;
+    var isFinal = (i === n - 1);
+    addStep({
+      line: ['e19'], tag: isFinal ? 'done' : 'finish', stepKind: 'finish',
+      desc: '本字符 \'' + c + '\' 处理完毕：last ← cur = #' + curState + '。当前状态数 ' + liveStates.length +
+        '，转移数 ' + countTrans(liveStates) + '，不同子串数 Σ(len[v]−len[link[v]]) = ' +
+        countDistinct(liveStates) + '。' +
+        (isFinal ? ' 整个字符串构造完成，SAM 状态数 ' + liveStates.length + '（≤2n−1），不同子串共 ' +
+          countDistinct(liveStates) + ' 个。' : ''),
+      cur: curState, p: null, q: null, clone: null, char: c, charIndex: i,
+      activeTrans: null, activeLinks: [], final: isFinal
+    });
+  }
+
+  var maxLen = 0, si;
+  for (si = 0; si < liveStates.length; si++) {
+    if (liveStates[si].len > maxLen) { maxLen = liveStates[si].len; }
+  }
+  var layout = layoutStates(liveStates, maxLen);
+  CURRENT = {
+    str: s,
+    n: n,
+    states: copyStates(liveStates),
+    layout: layout,
+    stats: {
+      n: n,
+      states: liveStates.length,
+      transitions: countTrans(liveStates),
+      distinct: countDistinct(liveStates),
+      clones: cloneCount
+    }
+  };
+  return steps;
+}
+
+/* ===== 渲染：伪代码 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：SAM 图 ===== */
+function trimLine(x1, y1, x2, y2, r) {
+  var dx = x2 - x1, dy = y2 - y1;
+  var len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1) { return null; }
+  var ux = dx / len, uy = dy / len;
+  return { x1: x1 + ux * r, y1: y1 + uy * r, x2: x2 - ux * r, y2: y2 - uy * r, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 };
+}
+function renderGraph(st) {
+  var view = $('graphView');
+  if (!view) { return; }
+  if (!CURRENT) {
+    view.innerHTML = '<div class="placeholder">无 SAM 状态图</div>';
+    return;
+  }
+  var states = st.states;
+  var pos = CURRENT.layout.pos;
+  var W = CURRENT.layout.width, H = CURRENT.layout.height;
+  var html = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Suffix Automaton 状态图">';
+  html += '<defs>' +
+    '<marker id="arrT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b5b7d"/></marker>' +
+    '<marker id="arrTA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#38bdf8"/></marker>' +
+    '<marker id="arrL" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>' +
+    '<marker id="arrLA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd76a"/></marker>' +
+    '</defs>';
+
+  var i, j, id, stt, keys, ch, to, seg, active;
+  /* 转移边 */
+  for (id = 0; id < states.length; id++) {
+    stt = states[id];
+    keys = Object.keys(stt.next).sort();
+    for (i = 0; i < keys.length; i++) {
+      ch = keys[i];
+      to = stt.next[ch];
+      if (to === undefined || to < 0 || to >= states.length) { continue; }
+      if (!pos[id] || !pos[to]) { continue; }
+      seg = trimLine(pos[id].x, pos[id].y, pos[to].x, pos[to].y, 22);
+      if (!seg) { continue; }
+      active = st.activeTrans && st.activeTrans.from === id && st.activeTrans.char === ch && st.activeTrans.to === to;
+      html += '<line class="trans-edge' + (active ? ' active' : '') + '" x1="' + seg.x1.toFixed(1) +
+        '" y1="' + seg.y1.toFixed(1) + '" x2="' + seg.x2.toFixed(1) + '" y2="' + seg.y2.toFixed(1) +
+        '" marker-end="url(#' + (active ? 'arrTA' : 'arrT') + ')"></line>';
+      html += '<text class="edge-label" x="' + seg.mx.toFixed(1) + '" y="' + (seg.my - 4).toFixed(1) +
+        '" text-anchor="middle">' + escHtml(ch) + '</text>';
+    }
+  }
+  /* 后缀链接 */
+  var activeLinkSet = {};
+  for (i = 0; i < st.activeLinks.length; i++) {
+    activeLinkSet[st.activeLinks[i].from + '->' + st.activeLinks[i].to] = true;
+  }
+  for (id = 1; id < states.length; id++) {
+    stt = states[id];
+    if (stt.link < 0 || stt.link >= states.length) { continue; }
+    if (!pos[id] || !pos[stt.link]) { continue; }
+    seg = trimLine(pos[id].x, pos[id].y, pos[stt.link].x, pos[stt.link].y, 22);
+    if (!seg) { continue; }
+    active = !!activeLinkSet[id + '->' + stt.link];
+    html += '<line class="link-edge' + (active ? ' active' : '') + '" x1="' + seg.x1.toFixed(1) +
+      '" y1="' + seg.y1.toFixed(1) + '" x2="' + seg.x2.toFixed(1) + '" y2="' + seg.y2.toFixed(1) +
+      '" marker-end="url(#' + (active ? 'arrLA' : 'arrL') + ')"></line>';
+  }
+  /* 节点 */
+  for (id = 0; id < states.length; id++) {
+    stt = states[id];
+    if (!pos[id]) { continue; }
+    var cls = 'snode';
+    if (id === 0) { cls += ' root'; }
+    if (id === st.cur) { cls += ' cur'; }
+    if (id === st.clone) { cls += ' clone'; }
+    if (id === st.q) { cls += ' q'; }
+    if (id === st.p && st.p !== null && st.p !== undefined) { cls += ' p'; }
+    if (id === st.last) { cls += ' last'; }
+    var linkTxt = stt.link < 0 ? '−1' : ('#' + stt.link);
+    var nextTxt = Object.keys(stt.next).sort().map(function (k) { return k + '→#' + stt.next[k]; }).join(', ') || '空';
+    var tip = '状态 #' + id + ' · len=' + stt.len + ' · link=' + linkTxt + ' · next=' + nextTxt;
+    html += '<g class="' + cls + '" transform="translate(' + pos[id].x.toFixed(1) + ',' + pos[id].y.toFixed(1) + ')">';
+    html += '<title>' + escHtml(tip) + '</title>';
+    if (id === st.last) { html += '<circle class="ring" r="26"></circle>'; }
+    html += '<circle class="body" r="22"></circle>';
+    html += '<text class="idlab" y="-2">#' + id + '</text>';
+    html += '<text class="lenlab" y="10">len ' + stt.len + '</text>';
+    html += '</g>';
+  }
+  html += '</svg>';
+  view.innerHTML = html;
+}
+
+/* ===== 渲染：运行面板 / 文本 ===== */
+function chip(text, cls) {
+  return '<span class="schip' + (cls ? ' ' + cls : '') + '">' + escHtml(text) + '</span>';
+}
+function renderRun(st) {
+  var tv = $('textView'), rv = $('runView');
+  if (!tv || !rv) { return; }
+  if (!CURRENT) {
+    tv.innerHTML = '<span class="placeholder">无字符串数据</span>';
+    rv.innerHTML = '<div class="prow"><span class="plab">操作</span><div class="clist"><span class="placeholder">—</span></div></div>';
+    return;
+  }
+  var s = CURRENT.str;
+  var html = '';
+  for (var i = 0; i < s.length; i++) {
+    var cls = 'tch';
+    if (st.charIndex < 0) { cls += ' future'; }
+    else if (i < st.charIndex) { cls += ' done'; }
+    else if (i === st.charIndex) { cls += ' cur'; }
+    else { cls += ' future'; }
+    html += '<span class="' + cls + '" title="位置 ' + (i + 1) + '">' + escHtml(s.charAt(i)) + '<small>' + (i + 1) + '</small></span>';
+  }
+  tv.innerHTML = html;
+
+  var phaseNames = {
+    init: '初始化', create: '新建 cur', transition: '沿 link 补转移',
+    link: '设置 link', clone: '克隆 clone', redirect: '重定向转移', finish: '更新 last'
+  };
+  if ($('phaseTitle')) { $('phaseTitle').textContent = 'SAM-EXTEND · ' + (phaseNames[st.stepKind] || st.stepKind); }
+  var r = '';
+  r += '<div class="prow"><span class="plab">当前字符</span><div class="clist">';
+  if (st.charIndex >= 0) {
+    r += chip('\'' + st.char + '\' @ ' + (st.charIndex + 1) + '/' + CURRENT.n, 'cur');
+  } else {
+    r += '<span class="placeholder">尚未开始</span>';
+  }
+  r += '</div></div>';
+  r += '<div class="prow"><span class="plab">状态指针</span><div class="clist">';
+  if (st.cur !== null && st.cur !== undefined) { r += chip('cur #' + st.cur, 'cur'); }
+  if (st.p !== null && st.p !== undefined) {
+    r += chip('p ' + (st.p === -1 ? '−1' : '#' + st.p), 'ok');
+  }
+  if (st.q !== null && st.q !== undefined) { r += chip('q #' + st.q, ''); }
+  if (st.clone !== null && st.clone !== undefined) { r += chip('clone #' + st.clone, 'clone'); }
+  r += chip('last #' + st.last, '');
+  r += '</div></div>';
+  r += '<div class="prow"><span class="plab">本步动作</span><div class="clist">';
+  if (st.activeTrans) {
+    r += chip('next[' + (st.activeTrans.from === undefined ? '?' : '#' + st.activeTrans.from) + '][\'' +
+      st.activeTrans.char + '\'] = #' + st.activeTrans.to, 'warn');
+  }
+  if (st.activeLinks && st.activeLinks.length > 0) {
+    for (var li = 0; li < st.activeLinks.length; li++) {
+      r += chip('link[#' + st.activeLinks[li].from + '] = #' + st.activeLinks[li].to, 'ok');
+    }
+  }
+  if ((!st.activeTrans || st.activeTrans.from === undefined) && (!st.activeLinks || st.activeLinks.length === 0)) {
+    r += '<span class="placeholder">' + (st.stepKind === 'create' ? '新建状态，尚未改转移/link' :
+      (st.stepKind === 'clone' ? '复制转移生成 clone，尚未重定向' :
+      (st.stepKind === 'finish' ? '收尾：last 更新' : '—'))) + '</span>';
+  }
+  r += '</div></div>';
+  rv.innerHTML = r;
+}
+
+/* ===== 渲染：状态表 ===== */
+function renderTable(st) {
+  var body = $('stateBody');
+  if (!body) { return; }
+  if (!CURRENT) {
+    body.innerHTML = '<tr><td colspan="5"><span class="placeholder">无状态数据</span></td></tr>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < st.states.length; i++) {
+    var s = st.states[i];
+    var cls = '';
+    if (i === st.cur) { cls += ' cur'; }
+    if (i === st.clone) { cls += ' clone'; }
+    if (i === st.q) { cls += ' q'; }
+    if (i === st.p && st.p !== null && st.p !== undefined) { cls += ' p'; }
+    var linkTxt = s.link < 0 ? '<span class="dim">−1</span>' : ('<span class="linkto">#' + s.link + '</span>');
+    var keys = Object.keys(s.next).sort();
+    var nextTxt;
+    if (keys.length === 0) {
+      nextTxt = '<span class="dim">空</span>';
+    } else {
+      nextTxt = keys.map(function (ch) {
+        return escHtml(ch) + '<span class="arrow">→</span>#' + s.next[ch];
+      }).join('&nbsp;&nbsp;');
+    }
+    var contrib;
+    if (i === 0) {
+      contrib = '<span class="dim">—</span>';
+    } else {
+      var pl = (s.link >= 0) ? st.states[s.link].len : 0;
+      contrib = String(Math.max(0, s.len - pl));
+    }
+    html += '<tr' + (cls ? ' class="' + cls.trim() + '"' : '') + '>' +
+      '<td>#' + s.id + (i === 0 ? ' 根' : '') + '</td>' +
+      '<td class="num">' + s.len + '</td>' +
+      '<td class="num">' + linkTxt + '</td>' +
+      '<td class="next">' + nextTxt + '</td>' +
+      '<td class="num">' + contrib + '</td></tr>';
+  }
+  body.innerHTML = html;
+}
+
+/* ===== 状态 / 指标 ===== */
+function addChip(parent, cls, label, val) {
+  if (!parent) { return; }
+  var el = document.createElement('span');
+  el.className = 'chip' + (cls ? ' ' + cls : '');
+  el.innerHTML = '<b>' + escHtml(label) + '</b> ' + escHtml(val);
+  parent.appendChild(el);
+}
+function renderStatus(st) {
+  var d = $('desc');
+  if (d) {
+    d.textContent = st.desc;
+    d.className = 'desc t-' + st.tag;
+  }
+  var chips = $('chips');
+  if (chips) { clearChildren(chips); }
+  if (!CURRENT) { return; }
+  addChip(chips, '', 'n', String(CURRENT.n));
+  addChip(chips, 'cv', '已处理', st.charIndex >= 0 ? (st.charIndex + 1) + ' / ' + CURRENT.n : '0 / ' + CURRENT.n);
+  addChip(chips, '', '状态数', String(st.states.length));
+  addChip(chips, '', '转移数', String(countTrans(st.states)));
+  addChip(chips, 'cg', '不同子串数', String(countDistinct(st.states)));
+  addChip(chips, '', 'last', '#' + st.last);
+  addChip(chips, 'cx', '步骤', String(st.step));
+}
+
+/* ===== 总渲染 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) {
+    if ($('desc')) { $('desc').textContent = '准备开始…'; }
+    return;
+  }
+  renderGraph(st);
+  renderRun(st);
+  renderTable(st);
+  renderStatus(st);
+  renderCode(st.line);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例 / 配置 ===== */
+var SAMPLES = {
+  ababa: { str: 'ababa' },
+  abb: { str: 'abb' },
+  banana: { str: 'banana' },
+  aaaa: { str: 'aaaa' },
+  abc: { str: 'abc' }
+};
+function syncSampleSel() {
+  if (!$('sampleSel')) { return; }
+  var s = String($('strInput') ? $('strInput').value : '').toLowerCase().trim();
+  var key, found = 'custom';
+  for (key in SAMPLES) {
+    if (Object.prototype.hasOwnProperty.call(SAMPLES, key) && SAMPLES[key].str === s) { found = key; break; }
+  }
+  $('sampleSel').value = found;
+}
+function randomString() {
+  var alphabet = 'abc';
+  var len = 5 + Math.floor(Math.random() * 5);
+  var s = '';
+  for (var i = 0; i < len; i++) { s += alphabet.charAt(Math.floor(Math.random() * alphabet.length)); }
+  $('strInput').value = s;
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+function reload() {
+  pause();
+  var s = $('strInput') ? $('strInput').value : '';
+  buildSteps(s);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  $('sampleSel').addEventListener('change', function () {
+    var val = $('sampleSel').value;
+    if (SAMPLES[val]) {
+      $('strInput').value = SAMPLES[val].str;
+      reload();
+    } else if (val === 'custom') {
+      syncSampleSel();
+    }
+  });
+  $('btnApply').addEventListener('click', function () {
+    syncSampleSel();
+    reload();
+  });
+  $('btnRand').addEventListener('click', function () {
+    randomString();
+    reload();
+  });
+  $('strInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { syncSampleSel(); reload(); }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var SAM_API = {
+  buildSteps: function (strArg) { return buildSteps(strArg); },
+  getSteps: function () { return steps; },
+  getCurrent: function () { return CURRENT; },
+  getCur: function () { return cur; },
+  goTo: function (idx) {
+    cur = Math.max(0, Math.min(steps.length - 1, idx));
+    render();
+    return cur;
+  },
+  parseInput: parseInput,
+  distinctOf: function (states) { return countDistinct(states); },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.SAM_API = SAM_API; }
+</script>
+</body>
+</html>

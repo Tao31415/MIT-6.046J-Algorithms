@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欧拉路径与欧拉回路 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:280px;max-width:100%}
+  .txtinput::placeholder{color:#5a6f8f}
+  .txtinput.off,select.off,.lbl.off{opacity:.34;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.chk .fn{color:#a78bfa}
+  .blk.walk .fn{color:#34d399}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 14px 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d6}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* ---------- 图 ---------- */
+  .graph{
+    position:relative;height:384px;margin-top:4px;
+    border:1px solid #17243c;border-radius:12px;overflow:hidden;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .edges{z-index:1}
+  .graph .nodes{z-index:3;pointer-events:none}
+  .edge{
+    position:absolute;height:2px;background:currentColor;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,color .2s,box-shadow .2s;
+  }
+  .ehead{
+    position:absolute;width:0;height:0;pointer-events:none;z-index:2;
+    border-top:5px solid transparent;border-bottom:5px solid transparent;
+    border-left:9px solid currentColor;
+  }
+  .eloop{
+    position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:700;line-height:1;
+    border:1.5px solid currentColor;background:#0c1626;
+    pointer-events:none;z-index:2;
+  }
+  .e-plain{color:#24354f}
+  .e-count{color:#fbbf24}
+  .e-cur{color:#38bdf8}
+  .e-trail{color:#2dd4bf}
+  .e-used{color:#2e7d5c}
+  .edge.e-cur{box-shadow:0 0 12px rgba(56,189,248,.65)}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .node.n-comp{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .node.n-start{box-shadow:0 0 0 2px rgba(251,191,36,.72)}
+  .node.n-end{box-shadow:0 0 0 2px rgba(251,113,133,.72)}
+  .node.n-from{border-color:#fbbf24;background:#2a2008;color:#ffd76a}
+  .node.n-cur{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.75),0 0 16px rgba(56,189,248,.35);background:#103040;color:#b7ecff}
+  .node.n-pop{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,.75);background:#2a1a0b;color:#ffd69a}
+  .ntag{
+    position:absolute;transform:translate(-50%,0);z-index:5;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    white-space:nowrap;background:rgba(8,13,23,.82);padding:1px 4px;border-radius:5px;
+  }
+  .ntag span{margin-right:3px}
+  .tg-start{color:#fbbf24}
+  .tg-end{color:#fb7185}
+  .tg-bad{color:#ff9dab}
+
+  /* ---------- 度数表 ---------- */
+  .degwrap{overflow-x:auto;margin-top:10px;border:1px solid #17243c;border-radius:10px;background:#0b1524;padding:6px}
+  .deg{border-collapse:collapse;font-family:ui-monospace,monospace;font-size:12px;min-width:100%}
+  .deg th,.deg td{padding:4px 8px;text-align:center;border:1px solid #1b2942;white-space:nowrap}
+  .deg thead th{color:var(--dim);font-weight:600;background:#0e1727}
+  .deg tbody th{color:#b9ccea;background:#0e1727}
+  .deg td.c-out,.deg td.c-in,.deg td.c-d{color:#cfe0f5}
+  .deg td.c-hot{background:rgba(251,191,36,.25);color:#ffd76a;font-weight:700}
+  .deg td.c-pos{color:#63dcc2;font-weight:700}
+  .deg td.c-neg{color:#ff9dab;font-weight:700}
+  .deg tr.row-cur th{background:#0b2231;color:#b7ecff}
+  .deg tr.row-start th{color:#ffd76a}
+  .deg tr.row-end th{color:#ff9dab}
+
+  /* ---------- 栈 / 回路面板 ---------- */
+  .walkbox{margin-top:10px;border:1px solid #17243c;border-radius:10px;background:#0b1524;padding:6px 10px}
+  .wrow{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #17243c}
+  .wrow:last-child{border-bottom:none}
+  .wlab{flex:none;width:108px;font-size:11px;color:var(--dim);line-height:1.35;padding-top:3px}
+  .wlab small{display:block;color:#5a6f8f;font-size:10px}
+  .vlist{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:24px;flex:1 1 auto;min-width:0;font-family:ui-monospace,monospace}
+  .vchip{
+    display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;
+    padding:0 5px;border-radius:6px;background:#101c30;border:1px solid #1e2e49;
+    color:#b9ccea;font-size:11.5px;font-weight:700;
+  }
+  .vchip.top{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .vchip.last{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .vchip.tour{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .echip{
+    display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:6px;
+    font-size:10.5px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;
+  }
+  .echip.cur{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .echip.trail{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .varrow{color:#43587a;font-size:11px}
+  .placeholder{color:#5a6f8f;font-size:11px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-walk{border-left-color:#8aa3c2}
+  .desc.t-count{border-left-color:var(--pivot)}
+  .desc.t-check{border-left-color:#a78bfa}
+  .desc.t-start{border-left-color:#f59e0b}
+  .desc.t-connect{border-left-color:var(--leftc)}
+  .desc.t-take{border-left-color:var(--accent)}
+  .desc.t-pop{border-left-color:#fb923c;background:#1c1209}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .graph{height:330px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>欧拉路径与欧拉回路 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 22 章 图的基本算法 · 问题 22-3 <b>Euler tour</b>（有向图欧拉回路）· 栈式 <b>Hierholzer</b> 算法：先检查度数平衡与弱连通性，再用栈沿未使用的出边前进、回溯时写入 circuit，最后反转得到欧拉路<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/28_欧拉路径与欧拉回路.md"><code>notes/28_欧拉路径与欧拉回路.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="custom">自定义</option>
+      <option value="circuit1" selected>欧拉回路：两环拼接（默认）</option>
+      <option value="path1">欧拉路径：1→2→3→1→4→5</option>
+      <option value="splice3">三级拼接：7 点 9 边</option>
+      <option value="loops">自环与往返边</option>
+      <option value="baddegree">反例：度数不满足</option>
+      <option value="disconnected">反例：非连通（两个环）</option>
+    </select>
+    <span class="lbl">有向边</span>
+    <input class="txtinput" id="edgeInput" value="1->2, 2->3, 3->1, 3->4, 4->5, 5->3" placeholder="如 1->2, 2->3, 3->1">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="blk chk" data-blk="chk">
+        <div class="fn">CHECK-EULER(G) <span>← 度数平衡 + 连通性</span></div>
+        <div class="ln" data-line="c1"><span class="no">1</span><span>for each v in V: in[v] ← 0; out[v] ← 0</span></div>
+        <div class="ln" data-line="c2"><span class="no">2</span><span>for each edge e = (u, w) in E</span></div>
+        <div class="ln" data-line="c3"><span class="no">3</span><span>    out[u] ← out[u] + 1</span></div>
+        <div class="ln" data-line="c4"><span class="no">4</span><span>    in[w]  ← in[w]  + 1</span></div>
+        <div class="ln" data-line="c5"><span class="no">5</span><span>for each v in V: d[v] ← out[v] − in[v]</span></div>
+        <div class="ln" data-line="c6"><span class="no">6</span><span>if all d[v] = 0: type ← 回路, start ← 任一 out&gt;0 的 v</span></div>
+        <div class="ln" data-line="c7"><span class="no">7</span><span>else if 恰有 d=+1 与 d=−1 各一个: type ← 路径, start/end ← 它们</span></div>
+        <div class="ln" data-line="c8"><span class="no">8</span><span>else return “不存在欧拉路径 / 回路”</span></div>
+        <div class="ln" data-line="c9"><span class="no">9</span><span>从 start 在无向化图上 BFS/DFS；须覆盖所有非零度顶点</span></div>
+      </div>
+
+      <div class="blk walk" data-blk="walk">
+        <div class="fn">HIERHOLZER(G, s) <span>← 栈式拼接欧拉路</span></div>
+        <div class="ln" data-line="h1"><span class="no">1</span><span>stack ← EMPTY; circuit ← EMPTY</span></div>
+        <div class="ln" data-line="h2"><span class="no">2</span><span>USED[e] ← FALSE for all e; ptr[v] ← 0 for all v</span></div>
+        <div class="ln" data-line="h3"><span class="no">3</span><span>PUSH(stack, s)</span></div>
+        <div class="ln" data-line="h4"><span class="no">4</span><span>while stack is not empty</span></div>
+        <div class="ln" data-line="h5"><span class="no">5</span><span>    v ← TOP(stack)</span></div>
+        <div class="ln" data-line="h6"><span class="no">6</span><span>    while ptr[v] &lt; |adj[v]| and USED[adj[v][ptr[v]]]</span></div>
+        <div class="ln" data-line="h7"><span class="no">7</span><span>        ptr[v] ← ptr[v] + 1</span></div>
+        <div class="ln" data-line="h8"><span class="no">8</span><span>    if ptr[v] &lt; |adj[v]|</span></div>
+        <div class="ln" data-line="h9"><span class="no">9</span><span>        e ← adj[v][ptr[v]]          // 第一条未使用的出边 (v, w)</span></div>
+        <div class="ln" data-line="h10"><span class="no">10</span><span>        USED[e] ← TRUE</span></div>
+        <div class="ln" data-line="h11"><span class="no">11</span><span>        ptr[v] ← ptr[v] + 1</span></div>
+        <div class="ln" data-line="h12"><span class="no">12</span><span>        PUSH(stack, w)</span></div>
+        <div class="ln" data-line="h13"><span class="no">13</span><span>    else</span></div>
+        <div class="ln" data-line="h14"><span class="no">14</span><span>        APPEND(circuit, POP(stack))</span></div>
+        <div class="ln" data-line="h15"><span class="no">15</span><span>REVERSE(circuit)</span></div>
+        <div class="ln" data-line="h16"><span class="no">16</span><span>return circuit</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>存在条件（有向图）</b>：欧拉<u>回路</u>要求每个顶点 in = out，且所有非零度顶点在同一个弱连通分量中；欧拉<u>路径</u>要求恰有一个顶点 out−in = +1（起点）、一个 in−out = +1（终点），其余平衡，非零度顶点同样连通。平衡条件下「弱连通 ⇒ 强连通」，所以从起点能走遍每条边。<br>
+        <b>栈式 Hierholzer</b>：每次沿栈顶的第一条未使用出边前进；出边用尽就出栈并写入 circuit。先写入的是回退时先遇到的顶点，因此 popped 顺序是答案的<u>逆序</u>，最后必须 REVERSE。出栈回溯的过程等价于 CLRS 提示的「把新的边不相交回路拼接进已有回路」。<br>
+        <b>复杂度</b>：每个顶点有一条单调递增的指针 ptr[v]，每条边最多被检查一次、使用一次 ⇒ <b>O(V + E)</b> 时间；stack 与 circuit 各占 O(V) 空间（栈中最多 V 个顶点，边标记 O(E)）。
+      </div>
+
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graph" id="graph">
+        <div class="edges" id="edges"></div>
+        <div class="nodes" id="nodes"></div>
+      </div>
+
+      <div class="degwrap">
+        <table class="deg" id="degTable"></table>
+      </div>
+
+      <div class="walkbox">
+        <div class="wrow">
+          <span class="wlab">stack<small>底 → 顶（栈顶高亮）</small></span>
+          <div class="vlist" id="stackView"></div>
+        </div>
+        <div class="wrow">
+          <span class="wlab">当前路径<small>栈中的边 e#</small></span>
+          <div class="vlist" id="trailView"></div>
+        </div>
+        <div class="wrow">
+          <span class="wlab">circuit<small>回溯写入（逆序）</small></span>
+          <div class="vlist" id="circuitView"></div>
+        </div>
+        <div class="wrow">
+          <span class="wlab">最终欧拉路<small>反转 circuit</small></span>
+          <div class="vlist" id="tourView"></div>
+        </div>
+      </div>
+
+      <div class="legend" id="legend">
+        <span class="lg"><i class="dot" style="background:#24354f"></i>未使用的边</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>正在统计度数的边</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前边 / 当前顶点</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>栈中路径</span>
+        <span class="lg"><i class="dot" style="background:#2e7d5c"></i>已使用边</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>起点</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>终点</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];          /* 每一步的不可变快照 */
+var cur = 0;             /* 当前步号 */
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var CURRENT = null;      /* { n, edges: [{u,v}] } */
+var TYPE = 'none';       /* 'circuit' | 'path' | 'none' */
+var START_V = null;
+var END_V = null;
+
+var OUT_D = [];
+var IN_D = [];
+var DIFF = null;
+var DIFF_SHOWN = false;
+
+var USED = [];
+var PTR = [];
+var ADJ = [];
+var STACK = [];
+var TRAIL = [];
+var CIRCUIT = [];
+
+var CUR_V = null;
+var FROM_V = null;
+var POP_V = null;
+var CUR_E = null;
+
+/* ===== 小工具 ===== */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+function addChip(host, cls, label, value) {
+  var c = document.createElement('span');
+  c.className = 'chip' + (cls ? ' ' + cls : '');
+  var l = document.createElement('span');
+  l.textContent = label + ' = ';
+  var b = document.createElement('b');
+  b.textContent = value;
+  c.appendChild(l);
+  c.appendChild(b);
+  host.appendChild(c);
+}
+
+/* ===== 解析边列表 ===== */
+function parseEdges(text) {
+  var raw = (text === undefined || text === null) ? '' : String(text);
+  var parts = raw.split(/[,\n;，；]+/);
+  var edges = [], errors = [], n = 0, i;
+  for (i = 0; i < parts.length; i++) {
+    var t = parts[i].trim();
+    if (!t) { continue; }
+    var m = t.match(/^(\d+)\s*(?:->|→|=>|—|>|-)\s*(\d+)$/);
+    if (!m) { m = t.match(/^(\d+)\s+(\d+)$/); }
+    if (!m) { errors.push(t); continue; }
+    var u = parseInt(m[1], 10), w = parseInt(m[2], 10);
+    if (!(u >= 1) || !(w >= 1)) { errors.push(t); continue; }
+    edges.push({ u: u, v: w });
+    if (u > n) { n = u; }
+    if (w > n) { n = w; }
+  }
+  return { edges: edges, errors: errors, n: n };
+}
+
+/* ===== 纯函数：检查欧拉条件 ===== */
+function checkEuler(n, edges) {
+  n = parseInt(n, 10) || 0;
+  var E = edges || [];
+  var inDeg = [], outDeg = [], diff = [], v, i;
+  for (v = 0; v <= n; v++) { inDeg.push(0); outDeg.push(0); diff.push(0); }
+  for (i = 0; i < E.length; i++) {
+    var u = E[i].u, w = E[i].v;
+    if (u >= 1 && u <= n) { outDeg[u]++; }
+    if (w >= 1 && w <= n) { inDeg[w]++; }
+  }
+  var starts = [], ends = [], bad = [], nonzero = [];
+  for (v = 1; v <= n; v++) {
+    var d = outDeg[v] - inDeg[v];
+    diff[v] = d;
+    if (inDeg[v] + outDeg[v] > 0) { nonzero.push(v); }
+    if (d === 1) { starts.push(v); }
+    else if (d === -1) { ends.push(v); }
+    else if (d !== 0) { bad.push(v); }
+  }
+
+  var degreeType = 'none', start = null, end = null;
+  var degreeReasons = [];
+  if (E.length > 0) {
+    if (bad.length === 0 && starts.length === 0 && ends.length === 0) {
+      degreeType = 'circuit';
+      for (v = 1; v <= n; v++) {
+        if (outDeg[v] > 0) { start = v; break; }
+      }
+    } else if (bad.length === 0 && starts.length === 1 && ends.length === 1) {
+      degreeType = 'path';
+      start = starts[0];
+      end = ends[0];
+    }
+  }
+  if (E.length > 0 && degreeType === 'none') {
+    if (bad.length) {
+      var badParts = [];
+      for (i = 0; i < bad.length; i++) {
+        v = bad[i];
+        badParts.push('顶点 ' + v + ' 的 out−in = ' + (diff[v] > 0 ? '+' : '') + diff[v] + '（偏离 0/±1）');
+      }
+      degreeReasons.push(badParts.join('、'));
+    }
+    if (starts.length > 1) {
+      degreeReasons.push('d=+1 的顶点有 ' + starts.length + ' 个（' + starts.join('、') + '），欧拉路径只允许一个');
+    }
+    if (ends.length > 1) {
+      degreeReasons.push('d=−1 的顶点有 ' + ends.length + ' 个（' + ends.join('、') + '），欧拉路径只允许一个');
+    }
+    if (starts.length !== ends.length) {
+      degreeReasons.push('d=+1 与 d=−1 的顶点数不相等');
+    }
+    if (!degreeReasons.length) { degreeReasons.push('度数不平衡'); }
+  } else if (E.length === 0) {
+    degreeReasons.push('图中没有边');
+  }
+
+  /* 弱连通性：把每条有向边当成无向边 */
+  var adj = [];
+  for (v = 0; v <= n; v++) { adj.push([]); }
+  for (i = 0; i < E.length; i++) {
+    var a = E[i].u, b = E[i].v;
+    if (a >= 1 && a <= n && b >= 1 && b <= n && a !== b) {
+      adj[a].push(b);
+      adj[b].push(a);
+    }
+  }
+  var comp = [], weakOK = true, rest = [];
+  if (nonzero.length > 0) {
+    var src = (start !== null) ? start : nonzero[0];
+    var seen = {}, q = [src], qi = 0, k;
+    seen[src] = true;
+    while (qi < q.length) {
+      var x = q[qi++];
+      comp.push(x);
+      for (k = 0; k < adj[x].length; k++) {
+        if (!seen[adj[x][k]]) {
+          seen[adj[x][k]] = true;
+          q.push(adj[x][k]);
+        }
+      }
+    }
+    comp.sort(function (p, r) { return p - r; });
+    var inComp = {};
+    for (i = 0; i < comp.length; i++) { inComp[comp[i]] = true; }
+    for (i = 0; i < nonzero.length; i++) {
+      if (!inComp[nonzero[i]]) { rest.push(nonzero[i]); }
+    }
+    weakOK = (rest.length === 0);
+  }
+
+  var reasons = degreeReasons.slice();
+  if (degreeType !== 'none' && E.length > 0 && !weakOK) {
+    reasons.push('从 s = ' + start + ' 出发只能到达 {' + comp.join(', ') +
+      '}，无法到达非零度顶点 {' + rest.join(', ') + '}（非连通）');
+  }
+  var type = (degreeType !== 'none' && weakOK) ? degreeType : 'none';
+
+  return {
+    type: type,
+    degreeType: degreeType,
+    start: start,
+    end: end,
+    inDeg: inDeg,
+    outDeg: outDeg,
+    diff: diff,
+    starts: starts,
+    ends: ends,
+    bad: bad,
+    nonzero: nonzero,
+    comp: comp,
+    rest: rest,
+    weakOK: weakOK,
+    degreeReasons: degreeReasons,
+    reasons: reasons
+  };
+}
+
+/* ===== 纯函数：Hierholzer 栈式算法 ===== */
+function hierholzer(n, edges, start) {
+  n = parseInt(n, 10) || 0;
+  var E = edges || [], m = E.length, i;
+  var adj = [];
+  for (i = 0; i <= n; i++) { adj.push([]); }
+  for (i = 0; i < m; i++) { adj[E[i].u].push(i); }
+  var ptr = [], used = [];
+  for (i = 0; i <= n; i++) { ptr.push(0); }
+  for (i = 0; i < m; i++) { used.push(false); }
+  var stack = [], circuit = [], usedCount = 0;
+  if (start !== null && start !== undefined && start >= 1 && start <= n) {
+    stack.push(start);
+  }
+  while (stack.length > 0) {
+    var v = stack[stack.length - 1];
+    while (ptr[v] < adj[v].length && used[adj[v][ptr[v]]]) { ptr[v]++; }
+    if (ptr[v] < adj[v].length) {
+      var eid = adj[v][ptr[v]];
+      used[eid] = true;
+      usedCount++;
+      ptr[v]++;
+      stack.push(E[eid].v);
+    } else {
+      circuit.push(stack.pop());
+    }
+  }
+  circuit.reverse();
+  return { tour: circuit, usedCount: usedCount, allUsed: usedCount === m };
+}
+
+/* ===== 状态重置 / 快照 ===== */
+function resetState() {
+  steps = [];
+  cur = 0;
+  CURRENT = null;
+  TYPE = 'none';
+  START_V = null;
+  END_V = null;
+  OUT_D = [];
+  IN_D = [];
+  DIFF = null;
+  DIFF_SHOWN = false;
+  USED = [];
+  PTR = [];
+  ADJ = [];
+  STACK = [];
+  TRAIL = [];
+  CIRCUIT = [];
+  CUR_V = null;
+  FROM_V = null;
+  POP_V = null;
+  CUR_E = null;
+}
+
+function snap(o) {
+  o = o || {};
+  steps.push({
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    type: TYPE,
+    startV: START_V,
+    endV: END_V,
+    outD: OUT_D ? OUT_D.slice() : [],
+    inD: IN_D ? IN_D.slice() : [],
+    diffShown: (o.diffShown === undefined) ? DIFF_SHOWN : !!o.diffShown,
+    diff: DIFF ? DIFF.slice() : null,
+    countEdge: (o.countEdge === undefined) ? null : o.countEdge,
+    weakComp: o.weakComp ? o.weakComp.slice() : null,
+    weakOK: (o.weakOK === undefined) ? null : !!o.weakOK,
+    used: USED ? USED.slice() : [],
+    trail: TRAIL ? TRAIL.slice() : [],
+    stack: STACK ? STACK.slice() : [],
+    circuit: CIRCUIT ? CIRCUIT.slice() : [],
+    curV: (o.curV === undefined) ? null : o.curV,
+    fromV: (o.fromV === undefined) ? null : o.fromV,
+    popV: (o.popV === undefined) ? null : o.popV,
+    curE: (o.curE === undefined) ? null : o.curE,
+    finalTour: o.finalTour ? o.finalTour.slice() : null,
+    final: !!o.final,
+    fail: !!o.fail
+  });
+}
+
+/* ===== 仪器化：检查 + Hierholzer ===== */
+function buildSteps(edgeText) {
+  resetState();
+  var text = (edgeText === undefined || edgeText === null) ? '' : String(edgeText);
+  var parsed = parseEdges(text);
+  CURRENT = { n: parsed.n, edges: parsed.edges.slice() };
+  var n = parsed.n, edges = parsed.edges, m = edges.length;
+  var i;
+  OUT_D = [];
+  IN_D = [];
+  for (i = 0; i <= n; i++) { OUT_D.push(0); IN_D.push(0); }
+
+  if (parsed.errors.length > 0) {
+    snap({
+      line: null, tag: 'fail', fail: true, final: true,
+      desc: '输入格式错误：无法解析 “' + parsed.errors[0] + '”' +
+        (parsed.errors.length > 1 ? ' 等 ' + parsed.errors.length + ' 处' : '') +
+        '。请使用 u->v 的形式，用逗号、分号或换行分隔，例如 1->2, 2->3, 3->1。'
+    });
+    return steps;
+  }
+  if (m === 0) {
+    snap({
+      line: 'c1', tag: 'init', final: true,
+      desc: '图中没有边：请在工具栏输入边列表（例如 1->2, 2->3, 3->1），或选择一个样例。'
+    });
+    return steps;
+  }
+
+  var chk = checkEuler(n, edges);
+  DIFF = chk.diff.slice();
+
+  snap({
+    line: ['c1'], tag: 'init',
+    desc: 'CHECK-EULER(G)：图中有 ' + n + ' 个顶点、' + m + ' 条有向边。先把所有顶点的出度 out[v] 与入度 in[v] 清零，再逐条边统计。'
+  });
+
+  for (i = 0; i < m; i++) {
+    var eu = edges[i].u, ev = edges[i].v;
+    OUT_D[eu]++;
+    IN_D[ev]++;
+    snap({
+      line: ['c2', 'c3', 'c4'], tag: 'count', countEdge: i,
+      desc: '统计第 ' + (i + 1) + ' 条边 e' + (i + 1) + ' (' + eu + '→' + ev + ')：' +
+        'out[' + eu + '] ← ' + OUT_D[eu] + '，in[' + ev + '] ← ' + IN_D[ev] + '。'
+    });
+  }
+
+  DIFF_SHOWN = true;
+  var nzTxt = [], v;
+  for (v = 1; v <= n; v++) {
+    if (DIFF[v] !== 0) {
+      nzTxt.push('d[' + v + '] = ' + (DIFF[v] > 0 ? '+' : '') + DIFF[v]);
+    }
+  }
+  snap({
+    line: ['c5'], tag: 'check',
+    desc: '逐顶点计算 d[v] = out[v] − in[v]：' +
+      (nzTxt.length ? nzTxt.join('，') + '；其余顶点 d = 0。' : '所有顶点的 d[v] = 0，出度与入度完全平衡。')
+  });
+
+  if (chk.degreeType === 'none') {
+    snap({
+      line: ['c8'], tag: 'fail', fail: true, final: true,
+      desc: '度数条件不满足：' + (chk.degreeReasons.length ? chk.degreeReasons.join('；') : '无法判定') +
+        '。因此不存在欧拉路径 / 欧拉回路。'
+    });
+    return steps;
+  }
+
+  if (chk.degreeType === 'circuit') {
+    TYPE = 'circuit';
+    START_V = chk.start;
+    snap({
+      line: ['c6'], tag: 'start',
+      desc: '所有顶点 d[v] = 0 ⇒ 存在欧拉回路。欧拉回路可以从任一非零度顶点出发，这里取编号最小的 s = ' +
+        START_V + '。'
+    });
+  } else {
+    TYPE = 'path';
+    START_V = chk.start;
+    END_V = chk.end;
+    snap({
+      line: ['c7'], tag: 'start',
+      desc: '恰有一个顶点 d = +1（s = ' + START_V + '，起点）和一个顶点 d = −1（t = ' + END_V +
+        '，终点），其余 d = 0 ⇒ 存在欧拉路径。'
+    });
+  }
+
+  var weakOK = chk.weakOK;
+  if (!weakOK) { TYPE = 'none'; }
+  snap({
+    line: ['c9'], tag: weakOK ? 'connect' : 'fail',
+    weakComp: chk.comp, weakOK: weakOK,
+    fail: !weakOK, final: !weakOK,
+    desc: weakOK
+      ? '连通性检查：把有向边当成无向边，从 s = ' + START_V + ' 出发 BFS 可访问 {' +
+        chk.comp.join(', ') + '}；所有 ' + chk.nonzero.length + ' 个非零度顶点都被覆盖 ⇒ 满足欧拉' +
+        (TYPE === 'path' ? '路径' : '回路') + '的全部条件。'
+      : '连通性检查失败：从 s = ' + START_V + ' 出发只能访问 {' + chk.comp.join(', ') +
+        '}，其余非零度顶点 {' + chk.rest.join(', ') + '} 不可达 ⇒ 非连通，不存在欧拉路径 / 欧拉回路。'
+  });
+  if (!weakOK) { return steps; }
+
+  /* ===== HIERHOLZER(G, s) ===== */
+  ADJ = [];
+  for (i = 0; i <= n; i++) { ADJ.push([]); }
+  for (i = 0; i < m; i++) { ADJ[edges[i].u].push(i); }
+  USED = [];
+  for (i = 0; i < m; i++) { USED.push(false); }
+  PTR = [];
+  for (i = 0; i <= n; i++) { PTR.push(0); }
+  STACK = [START_V];
+  TRAIL = [];
+  CIRCUIT = [];
+  CUR_V = START_V;
+  FROM_V = null;
+  POP_V = null;
+  CUR_E = null;
+
+  snap({
+    line: ['h1', 'h2', 'h3'], tag: 'walk', curV: START_V,
+    desc: 'HIERHOLZER(G, s)：初始化 stack ← [' + START_V + ']，circuit ← []，所有 USED[e] ← FALSE，' +
+      '每个顶点的邻接表指针 ptr[v] ← 0。从 s = ' + START_V + ' 开始沿未使用的出边行走。'
+  });
+
+  while (STACK.length > 0) {
+    var top = STACK[STACK.length - 1];
+    var adj = ADJ[top];
+    var skipped = 0;
+    while (PTR[top] < adj.length && USED[adj[PTR[top]]]) {
+      PTR[top]++;
+      skipped++;
+    }
+    if (skipped > 0) {
+      CUR_V = top;
+      CUR_E = null;
+      FROM_V = null;
+      POP_V = null;
+      snap({
+        line: ['h6', 'h7'], tag: 'check', curV: top,
+        desc: 'ptr[' + top + '] 跳过 ' + skipped + ' 条已经使用过的出边，现在 ptr[' + top + '] = ' + PTR[top] + '。'
+      });
+    }
+    if (PTR[top] < adj.length) {
+      var eid = adj[PTR[top]];
+      var e2 = edges[eid];
+      var w = e2.v;
+      USED[eid] = true;
+      PTR[top]++;
+      STACK.push(w);
+      TRAIL.push(eid);
+      CUR_E = eid;
+      FROM_V = top;
+      CUR_V = w;
+      POP_V = null;
+      snap({
+        line: ['h4', 'h5', 'h8', 'h9', 'h10', 'h11', 'h12'], tag: 'take',
+        curE: eid, fromV: top, curV: w,
+        desc: '栈顶 v = ' + top + '：邻接表 ptr[' + top + '] 指向第一条未使用的出边 e' + (eid + 1) +
+          ' (' + top + '→' + w + ')。标记 USED[e' + (eid + 1) + '] ← TRUE，ptr[' + top + '] ← ' + PTR[top] +
+          '，PUSH(stack, ' + w + ')。当前栈：' + STACK.join(' → ') + '。'
+      });
+    } else {
+      var popped = STACK.pop();
+      CIRCUIT.push(popped);
+      if (STACK.length >= 1) { TRAIL.pop(); }
+      CUR_E = null;
+      FROM_V = null;
+      CUR_V = null;
+      POP_V = popped;
+      snap({
+        line: ['h4', 'h5', 'h13', 'h14'], tag: 'pop', popV: popped,
+        desc: '栈顶 v = ' + popped + ' 已无未使用的出边（ptr[' + popped + '] = ' + ADJ[popped].length +
+          '）：POP(stack) 得 ' + popped + '，并 APPEND(circuit, ' + popped + ')。' +
+          (STACK.length ? '新的栈顶是 ' + STACK[STACK.length - 1] + '。' : 'stack 已空，循环结束。') +
+          'circuit（回溯写入，逆序）现有 ' + CIRCUIT.length + ' 个顶点。'
+      });
+    }
+  }
+
+  var tour = CIRCUIT.slice().reverse();
+  var usedCount = 0;
+  for (i = 0; i < m; i++) { if (USED[i]) { usedCount++; } }
+  CUR_E = null;
+  FROM_V = null;
+  CUR_V = null;
+  POP_V = null;
+  snap({
+    line: ['h15', 'h16'], tag: 'finish', final: true, finalTour: tour,
+    desc: '栈已空，循环结束：把回溯写入的 circuit 反转，得到欧拉' +
+      (TYPE === 'path' ? '路径' : '回路') + ' ' + tour.join(' → ') + '。共有 ' + tour.length + ' 个顶点、' +
+      usedCount + ' / ' + m + ' 条边' +
+      (usedCount === m ? '，每条边恰好经过一次 ✓。' : '（仍有边未使用，请检查图是否满足条件）。')
+  });
+
+  return steps;
+}
+
+/* ===== 渲染：主图 ===== */
+function renderGraph(st) {
+  var G = CURRENT;
+  if (!G) {
+    if ($('edges')) { $('edges').innerHTML = ''; }
+    if ($('nodes')) { $('nodes').innerHTML = ''; }
+    return;
+  }
+  var box = $('graph');
+  var w = (box && box.clientWidth) ? box.clientWidth : 660;
+  var h = (box && box.clientHeight) ? box.clientHeight : 384;
+  var n = G.n, edges = G.edges, m = edges.length;
+  var pos = [], i;
+  var cx = w / 2, cy = h / 2;
+  if (n > 0) {
+    var R = Math.max(44, Math.min(w, h) / 2 - 46);
+    if (n === 1) {
+      pos[1] = { x: cx, y: cy };
+    } else {
+      for (i = 1; i <= n; i++) {
+        var ang = -Math.PI / 2 + (2 * Math.PI * (i - 1)) / n;
+        pos[i] = { x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R };
+      }
+    }
+  }
+
+  /* 同一对顶点之间的平行 / 反向边做垂直偏移，避免完全重叠 */
+  var groups = {};
+  for (i = 0; i < m; i++) {
+    var e0 = edges[i];
+    if (e0.u === e0.v) { continue; }
+    var gk0 = Math.min(e0.u, e0.v) + '_' + Math.max(e0.u, e0.v);
+    if (!groups[gk0]) { groups[gk0] = []; }
+    groups[gk0].push(i);
+  }
+  function stateCls(eid) {
+    if (st.countEdge === eid) { return 'e-count'; }
+    if (st.curE === eid) { return 'e-cur'; }
+    if (st.trail && st.trail.indexOf(eid) >= 0) { return 'e-trail'; }
+    if (st.used && st.used[eid]) { return 'e-used'; }
+    return 'e-plain';
+  }
+
+  var ehtml = '';
+  for (i = 0; i < m; i++) {
+    var e = edges[i];
+    var sc = stateCls(i);
+    var p1 = pos[e.u], p2 = pos[e.v];
+    if (!p1 || !p2) { continue; }
+    if (e.u === e.v) {
+      ehtml += '<div class="eloop ' + sc + '" style="left:' + (p1.x + 16).toFixed(1) +
+        'px;top:' + (p1.y - 16).toFixed(1) + 'px;">↻</div>';
+      continue;
+    }
+    var off = 0;
+    var gkey = Math.min(e.u, e.v) + '_' + Math.max(e.u, e.v);
+    var grp = groups[gkey];
+    if (grp && grp.length > 1) {
+      var gi = grp.indexOf(i);
+      off = (gi - (grp.length - 1) / 2) * 14;
+    }
+    var q1 = { x: p1.x, y: p1.y }, q2 = { x: p2.x, y: p2.y };
+    if (off !== 0) {
+      var c1 = pos[Math.min(e.u, e.v)], c2 = pos[Math.max(e.u, e.v)];
+      var cdx = c2.x - c1.x, cdy = c2.y - c1.y;
+      var clen = Math.sqrt(cdx * cdx + cdy * cdy) || 1;
+      var ox = -cdy / clen * off, oy = cdx / clen * off;
+      q1 = { x: p1.x + ox, y: p1.y + oy };
+      q2 = { x: p2.x + ox, y: p2.y + oy };
+    }
+    var dx = q2.x - q1.x, dy = q2.y - q1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 18;
+    var sx = q1.x + ux * pad, sy = q1.y + uy * pad;
+    var ex = q2.x - ux * pad, ey = q2.y - uy * pad;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    if (slen < 2) { continue; }
+    var ang2 = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="edge ' + sc + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;transform:rotate(' +
+      ang2.toFixed(2) + 'deg);"></div>';
+    var hx = ex - ux * 4.5, hy = ey - uy * 4.5;
+    ehtml += '<div class="ehead ' + sc + '" style="left:' + hx.toFixed(1) + 'px;top:' +
+      hy.toFixed(1) + 'px;transform:translate(-50%,-50%) rotate(' +
+      ang2.toFixed(2) + 'deg);"></div>';
+  }
+  if ($('edges')) { $('edges').innerHTML = ehtml; }
+
+  var nhtml = '';
+  for (i = 1; i <= n; i++) {
+    var ncls = 'node';
+    if (st.weakComp && st.weakComp.indexOf(i) >= 0) { ncls += ' n-comp'; }
+    if (st.startV === i) { ncls += ' n-start'; }
+    if (st.endV === i) { ncls += ' n-end'; }
+    if (st.fromV === i && st.fromV !== st.curV) { ncls += ' n-from'; }
+    if (st.curV === i) { ncls += ' n-cur'; }
+    if (st.popV === i) { ncls += ' n-pop'; }
+    var nx = pos[i].x.toFixed(1), ny = pos[i].y.toFixed(1);
+    nhtml += '<div class="' + ncls + '" style="left:' + nx + 'px;top:' + ny + 'px;">' + i + '</div>';
+    var tags = '';
+    if (st.startV === i) { tags += '<span class="tg-start">起</span>'; }
+    if (st.endV === i) { tags += '<span class="tg-end">终</span>'; }
+    if (st.diffShown && st.diff && st.diff[i] !== 0) {
+      tags += '<span class="tg-bad">d=' + (st.diff[i] > 0 ? '+' : '') + st.diff[i] + '</span>';
+    }
+    if (tags !== '') {
+      var ty = pos[i].y + 23;
+      if (ty > h - 14) { ty = pos[i].y - 33; }
+      nhtml += '<div class="ntag" style="left:' + nx + 'px;top:' + ty.toFixed(1) + 'px">' + tags + '</div>';
+    }
+  }
+  if ($('nodes')) { $('nodes').innerHTML = nhtml; }
+}
+
+/* ===== 渲染：度数表 ===== */
+function renderDegTable(st) {
+  var G = CURRENT;
+  var tbl = $('degTable');
+  if (!tbl) { return; }
+  if (!G || G.n === 0) {
+    tbl.innerHTML = '<tbody><tr><td>（空）</td></tr></tbody>';
+    return;
+  }
+  var n = G.n, html = '', v;
+  html += '<thead><tr><th>顶点 v</th><th>out</th><th>in</th><th>d = out − in</th></tr></thead><tbody>';
+  var ce = (st.countEdge !== null && G.edges[st.countEdge]) ? G.edges[st.countEdge] : null;
+  for (v = 1; v <= n; v++) {
+    var rcls = '';
+    if (st.startV === v) { rcls += ' row-start'; }
+    if (st.endV === v) { rcls += ' row-end'; }
+    if (st.curV === v || st.popV === v) { rcls += ' row-cur'; }
+    var outV = (st.outD && st.outD[v] !== undefined) ? st.outD[v] : 0;
+    var inV = (st.inD && st.inD[v] !== undefined) ? st.inD[v] : 0;
+    var outHot = (ce && ce.u === v) ? ' c-hot' : '';
+    var inHot = (ce && ce.v === v) ? ' c-hot' : '';
+    var dTxt = '·', dCls = '';
+    if (st.diffShown && st.diff && st.diff[v] !== undefined) {
+      var d = st.diff[v];
+      dTxt = (d > 0 ? '+' : '') + d;
+      if (d > 0) { dCls = ' c-pos'; }
+      else if (d < 0) { dCls = ' c-neg'; }
+    }
+    html += '<tr class="' + rcls.trim() + '"><th>' + v + '</th>' +
+      '<td class="c-out' + outHot + '">' + outV + '</td>' +
+      '<td class="c-in' + inHot + '">' + inV + '</td>' +
+      '<td class="c-d' + dCls + '">' + dTxt + '</td></tr>';
+  }
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+/* ===== 渲染：栈 / 回路面板 ===== */
+function addPlaceholder(host, txt) {
+  var s = document.createElement('span');
+  s.className = 'placeholder';
+  s.textContent = txt;
+  host.appendChild(s);
+}
+function fillVertList(host, arr, chipCls, lastCls) {
+  clearChildren(host);
+  if (!arr || !arr.length) { addPlaceholder(host, '（空）'); return; }
+  var i, last = arr.length - 1;
+  for (i = 0; i < arr.length; i++) {
+    if (i > 0) {
+      var ar = document.createElement('span');
+      ar.className = 'varrow';
+      ar.textContent = '→';
+      host.appendChild(ar);
+    }
+    var c = document.createElement('span');
+    var cls = 'vchip';
+    if (chipCls) { cls += ' ' + chipCls; }
+    if (lastCls && i === last) { cls += ' ' + lastCls; }
+    c.className = cls;
+    c.textContent = String(arr[i]);
+    host.appendChild(c);
+  }
+}
+function fillTrailList(host, arr, curE) {
+  clearChildren(host);
+  if (!arr || !arr.length) { addPlaceholder(host, '（空）'); return; }
+  var G = CURRENT, i;
+  for (i = 0; i < arr.length; i++) {
+    var eid = arr[i];
+    var c = document.createElement('span');
+    var cls = 'echip';
+    if (curE !== null && curE === eid) { cls += ' cur'; }
+    else { cls += ' trail'; }
+    c.className = cls;
+    var txt = 'e' + (eid + 1);
+    if (G && G.edges[eid]) { txt += ' ' + G.edges[eid].u + '→' + G.edges[eid].v; }
+    c.textContent = txt;
+    host.appendChild(c);
+  }
+}
+function renderWalk(st) {
+  fillVertList($('stackView'), st.stack, '', 'top');
+  fillTrailList($('trailView'), st.trail, st.curE);
+  fillVertList($('circuitView'), st.circuit, '', 'last');
+  var tv = $('tourView');
+  clearChildren(tv);
+  if (!st.finalTour || !st.finalTour.length) {
+    addPlaceholder(tv, '（全部边用完后显示）');
+    return;
+  }
+  var i;
+  for (i = 0; i < st.finalTour.length; i++) {
+    if (i > 0) {
+      var ar = document.createElement('span');
+      ar.className = 'varrow';
+      ar.textContent = '→';
+      tv.appendChild(ar);
+    }
+    var c = document.createElement('span');
+    c.className = 'vchip tour';
+    c.textContent = String(st.finalTour[i]);
+    tv.appendChild(c);
+  }
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：描述与指标 ===== */
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = $('chips');
+  clearChildren(chips);
+  var G = CURRENT;
+  var n = G ? G.n : 0, m = G ? G.edges.length : 0;
+  var usedCount = 0, i;
+  for (i = 0; i < st.used.length; i++) { if (st.used[i]) { usedCount++; } }
+  var typeTxt = (st.type === 'circuit') ? '欧拉回路' : (st.type === 'path' ? '欧拉路径' : '—');
+  addChip(chips, '', '|V|', String(n));
+  addChip(chips, '', '|E|', String(m));
+  addChip(chips, '', '类型', typeTxt);
+  addChip(chips, 'cx', '起点', st.startV === null ? '—' : String(st.startV));
+  if (st.endV !== null) { addChip(chips, 'cj', '终点', String(st.endV)); }
+  addChip(chips, '', '已用边', usedCount + ' / ' + m);
+  addChip(chips, '', '栈深', String(st.stack.length));
+  addChip(chips, '', 'circuit', String(st.circuit.length));
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) {
+    if ($('desc')) { $('desc').textContent = '准备开始…'; }
+    return;
+  }
+  renderGraph(st);
+  renderDegTable(st);
+  renderWalk(st);
+  renderCode(st.line);
+  renderStatus(st);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例 / 随机 / 装载 ===== */
+var SAMPLES = {
+  circuit1: '1->2, 2->3, 3->1, 3->4, 4->5, 5->3',
+  path1: '1->2, 2->3, 3->1, 1->4, 4->5',
+  splice3: '1->2, 2->3, 3->1, 2->4, 4->5, 5->2, 5->6, 6->7, 7->5',
+  loops: '1->1, 1->2, 2->1',
+  baddegree: '1->2, 1->3, 2->3',
+  disconnected: '1->2, 2->1, 3->4, 4->3'
+};
+
+function randomDataset() {
+  var n = 4 + Math.floor(Math.random() * 4); /* 4..7 */
+  var order = [], i;
+  for (i = 1; i <= n; i++) { order.push(i); }
+  for (i = n - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+  }
+  var edges = [], usedSet = {};
+  function addEdge(u, v) {
+    var k = u + '>' + v;
+    if (usedSet[k]) { return false; }
+    usedSet[k] = true;
+    edges.push(u + '->' + v);
+    return true;
+  }
+  for (i = 0; i < n; i++) { addEdge(order[i], order[(i + 1) % n]); }
+  var extra = 1 + Math.floor(Math.random() * 3);
+  var t, tries;
+  for (t = 0; t < extra; t++) {
+    for (tries = 0; tries < 40; tries++) {
+      var a = 1 + Math.floor(Math.random() * n);
+      var b = 1 + Math.floor(Math.random() * n);
+      var c = 1 + Math.floor(Math.random() * n);
+      if (a === b || b === c || a === c) { continue; }
+      if (usedSet[a + '>' + b] || usedSet[b + '>' + c] || usedSet[c + '>' + a]) { continue; }
+      addEdge(a, b);
+      addEdge(b, c);
+      addEdge(c, a);
+      break;
+    }
+  }
+  $('edgeInput').value = edges.join(', ');
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+
+function reload() {
+  pause();
+  var txt = $('edgeInput') ? ($('edgeInput').value || '') : '';
+  buildSteps(txt);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('edgeInput') && !$('edgeInput').value) {
+    $('edgeInput').value = SAMPLES.circuit1;
+  }
+  $('sampleSel').addEventListener('change', function () {
+    var val = $('sampleSel').value;
+    if (SAMPLES[val]) {
+      $('edgeInput').value = SAMPLES[val];
+      reload();
+    }
+  });
+  $('btnApply').addEventListener('click', function () {
+    $('sampleSel').value = 'custom';
+    reload();
+  });
+  $('btnRand').addEventListener('click', function () {
+    randomDataset();
+    reload();
+  });
+  $('edgeInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      $('sampleSel').value = 'custom';
+      reload();
+    }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var EULER_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  parseEdges: parseEdges,
+  checkEuler: checkEuler,
+  hierholzer: hierholzer,
+  getType: function () { return TYPE; },
+  getCur: function () { return cur; },
+  goTo: function (idx) {
+    cur = Math.max(0, Math.min(steps.length - 1, idx));
+    render();
+    return cur;
+  },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.EULER_API = EULER_API; }
+</script>
+</body>
+</html>

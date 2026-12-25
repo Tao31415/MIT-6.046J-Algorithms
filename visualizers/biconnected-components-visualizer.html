@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点双连通分量 · Tarjan 边栈分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+    max-width:100%;
+  }
+  .txtinput{width:238px}
+  .txtinput::placeholder{color:#5a6f8f}
+  select:focus,.txtinput:focus{border-color:#2c4267}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.dfs .fn{color:#a78bfa}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:15px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#b9ccea;font-weight:600}
+  .code-note code{font-family:ui-monospace,monospace;color:#8fd8ff}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .banner{
+    display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;
+    border:1px solid #4c3d7a;border-left:4px solid #a78bfa;
+    background:linear-gradient(90deg,#1c1634,#100d1e);
+    color:#e7e1ff;font-size:13px;line-height:1.75;
+  }
+  .banner.show{display:block;animation:flash .55s ease-out}
+  .banner b{color:#fff}
+  @keyframes flash{from{box-shadow:0 0 0 0 rgba(167,139,250,.55)}to{box-shadow:0 0 0 14px rgba(167,139,250,0)}}
+
+  .graph{
+    position:relative;width:100%;height:384px;overflow:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 260px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .graph .edges,.graph .nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .graph .nodes{z-index:2}
+  .graph-empty{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    color:#5a6f8f;font-size:13px;font-family:ui-monospace,monospace;z-index:3;
+    text-align:center;padding:16px;
+  }
+  .edge{
+    position:absolute;height:2px;background:#24354f;color:#24354f;
+    border-radius:2px;transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:background .2s,height .2s,box-shadow .2s;
+  }
+  .edge.e-plain{background:#24354f;color:#24354f}
+  .edge.e-stack{background:var(--accent);color:var(--accent);height:3px;box-shadow:0 0 8px rgba(56,189,248,.55)}
+  .edge.e-pending{background:#a78bfa;color:#a78bfa;height:4px;box-shadow:0 0 13px rgba(167,139,250,.85)}
+  .edge.e-comp{height:3px}
+  .edge.e-cur{background:var(--pivot);color:var(--pivot);height:4px;box-shadow:0 0 12px rgba(251,191,36,.85)}
+  .node{
+    position:absolute;width:34px;height:34px;border-radius:50%;
+    transform:translate(-50%,-50%);z-index:4;
+    display:flex;align-items:center;justify-content:center;
+    font-family:ui-monospace,monospace;font-size:13px;font-weight:700;
+    border:2px solid #2b3d5c;background:#16233a;color:#cfe0f5;
+    transition:background .2s,border-color .2s,box-shadow .2s,color .2s;
+  }
+  .node.n-visited{border-color:#3d5a7d;color:#8ea6c5}
+  .node.n-root{border-color:#38bdf8;border-style:dashed}
+  .node.n-cur{background:linear-gradient(180deg,#ffd76a,#f0a91c);color:#402700;border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.4)}
+  .ntag{
+    position:absolute;transform:translate(-50%,0);z-index:5;pointer-events:none;
+    font-family:ui-monospace,monospace;font-size:9.5px;line-height:1.2;
+    white-space:nowrap;background:rgba(8,13,23,.82);padding:1px 4px;border-radius:5px;
+  }
+  .ntag .dt{color:#7defd6}
+  .ntag .lt{color:#ffd76a}
+  .ntag .rt{color:#7dd3fc}
+
+  .legend{display:flex;flex-wrap:wrap;gap:11px;margin:6px 0 6px;font-size:11px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .legend-note{margin:0 0 10px;font-size:11px;color:#5f7799;line-height:1.6}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init,.desc.t-scan,.desc.t-call,.desc.t-edge{border-left-color:#8aa3c2}
+  .desc.t-disc{border-left-color:var(--pivot)}
+  .desc.t-low{border-left-color:#7dd3fc}
+  .desc.t-back{border-left-color:var(--rightc);background:#180c13}
+  .desc.t-check{border-left-color:#a78bfa}
+  .desc.t-push{border-left-color:#38bdf8;background:#0b1c2b}
+  .desc.t-pop{border-left-color:#a78bfa;background:#17132a}
+  .desc.t-place{border-left-color:#34d399;background:#0b1e19}
+  .desc.t-skip{border-left-color:#64748b}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cv{border-color:#4c3d7a;background:#1a1630;color:#c4b5fd}
+  .chip.cblock{background:#101c30}
+
+  /* ---------- 三张实时表 ---------- */
+  .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px;min-width:0}
+  .mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea;font-weight:700;letter-spacing:.3px}
+  .mini h4 em{font-style:normal;color:var(--dim);font-weight:400;font-family:ui-monospace,monospace}
+  .mini table{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mini th,.mini td{padding:3px 6px;text-align:right;border-bottom:1px solid #18253c;font-family:ui-monospace,monospace}
+  .mini th{color:var(--dim);font-weight:600}
+  .mini th:first-child,.mini td:first-child{text-align:left}
+  .mini tr.chg td{background:rgba(251,191,36,.16);color:#ffd76a;font-weight:700}
+  .mini td.yes{color:#7defd6;font-weight:700}
+  .mini td.no{color:#5f7799}
+  .mini td.ok{color:#7defd6}
+  .mini td.bad{color:#fb7185;font-weight:700}
+  .mini td.na{color:#3f5170}
+
+  /* ---------- 栈与结果 ---------- */
+  .stackarea{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;margin-top:12px;align-items:start}
+  .sbox{border:1px solid #17243c;border-radius:10px;background:#0e1727;padding:8px 10px;min-width:0}
+  .sbox .st{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:11px;color:#6b82a3;margin:0 0 6px}
+  .sbox .st + .st{margin-top:10px;padding-top:9px;border-top:1px dashed #17243c}
+  .sbox .st b{color:#b9ccea;font-weight:600}
+  .sbox .st .r{margin-left:auto;font-family:ui-monospace,monospace;color:#8ea6c5}
+  .stackrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:#7e94b4;min-height:24px}
+  .fr{font-family:ui-monospace,monospace;font-size:11px;padding:3px 7px;border-radius:6px;background:#111d31;border:1px solid #1d2c44;color:#8fa6c6;white-space:nowrap}
+  .fr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .fr.edgefr{background:#0b1c2b;border-color:#1f4e68;color:#8fd8ff}
+  .fr.edgefr.top{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .fr.pendfr{background:#241f45;border-color:#a78bfa;color:#e2d8ff}
+  .arrow{color:#43587a}
+  .resline{display:flex;gap:6px;align-items:flex-start;margin-top:7px}
+  .resline .rl{flex:none;font-size:11px;color:#6b82a3;padding-top:4px;width:46px}
+  .resline .chips{margin-top:0;min-height:20px}
+  .ph{font-size:11px;color:#5f7799;line-height:1.7}
+  .empty-note{font-size:11px;color:#5f7799;font-family:ui-monospace,monospace}
+
+  /* ---------- 独立校验 ---------- */
+  .cmpwrap{margin-top:0;border:1px solid #17243c;border-radius:11px;background:#0b1524;padding:10px 12px;overflow-x:auto}
+  .cmp-head{font-size:12.5px;line-height:1.75;color:#b9ccea;margin-bottom:8px}
+  .cmp-head b{color:#ffd76a}
+  .cmp-head .ok{color:#7defd6}
+  .cmp-head .bad{color:#fb7185}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .tri{grid-template-columns:1fr}
+    .stackarea{grid-template-columns:1fr}
+    .graph{height:320px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>点双连通分量（Biconnected Components）· <em>Tarjan 边栈分步可视化</em></h1>
+    <p class="sub">《算法导论》第 22 章 §22.3 DFS / 问题 22-2 · <b>无向图的点双连通分量</b>（块 / blocks，按边集定义）· 沿用 DFS 的 <code>disc</code> 与 <code>low</code>，额外维护一个<b>边栈</b> <code>estack</code>：树边第一次走向未访问邻点时压栈，指向祖先的后向边也压栈；回溯时一旦 <code>low[w] ≥ disc[v]</code>，就不断弹栈直到弹出树边 <code>(v,w)</code>，弹出的边集即一个点双连通分量（桥单独成块）。每一步都对应伪代码的一行，可单步、回退、拖动和自动播放。<br>
+      <b>页面模型</b>：以无向简单图边列表输入（<code>1-2, 2-3, ...</code>，顶点 1–12、边最多 24 条）；随步骤着色的边：<b>蓝</b> = 仍在边栈中，<b>紫</b> = 正从栈中弹出到当前块，<b>彩色</b> = 已归属某个块，<b>黄</b> = 当前考察边。<br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/45_点双连通分量.md"><code>notes/45_点双连通分量.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="twoCycleBridge" selected>两环一桥（3 个块）</option>
+      <option value="figureEight">8 字形（两环共点）</option>
+      <option value="triangleChain">三环串联（共享割点）</option>
+      <option value="tree">二叉树（每条边都是桥）</option>
+      <option value="singleCycle">单环（1 个块）</option>
+      <option value="disconnected">非连通图（多个 DFS 根）</option>
+      <option value="custom">自定义</option>
+    </select>
+    <span class="lbl">边列表</span>
+    <input class="txtinput" id="opInput" value="1-2,2-3,3-4,4-1,5-6,6-7,7-8,8-5,4-5" placeholder="如 1-2,2-3,3-1（顶点 1–12）">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机图</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+      <div class="blk" data-blk="main">
+        <div class="fn">BICONNECTED-COMPONENTS(G) <span>← 主过程</span></div>
+        <div class="ln" data-line="m1"><span class="no">1</span><span>time ← 0; estack ← ∅; comps ← ∅</span></div>
+        <div class="ln" data-line="m2"><span class="no">2</span><span>for each v in V: disc[v] ← 0; low[v] ← 0; parent[v] ← nil</span></div>
+        <div class="ln" data-line="m3"><span class="no">3</span><span>for each v in V</span></div>
+        <div class="ln" data-line="m4"><span class="no">4</span><span>    if disc[v] == 0</span></div>
+        <div class="ln" data-line="m5"><span class="no">5</span><span>        DFS-BCC(v, nil)</span></div>
+        <div class="ln" data-line="m6"><span class="no">6</span><span>return comps</span></div>
+      </div>
+
+      <div class="blk dfs" data-blk="dfs">
+        <div class="fn">DFS-BCC(v, pe) <span>← 递归子过程</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>disc[v] ← low[v] ← ++time</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>child ← 0</span></div>
+        <div class="ln" data-line="d9"><span class="no">9</span><span>for each edge e = (v, w) in Adj[v]</span></div>
+        <div class="ln" data-line="d10"><span class="no">10</span><span>    if e == pe: continue       // 跳过父边（按边编号）</span></div>
+        <div class="ln" data-line="d11"><span class="no">11</span><span>    if disc[w] == 0</span></div>
+        <div class="ln" data-line="d12"><span class="no">12</span><span>        parent[w] ← v; child ← child + 1</span></div>
+        <div class="ln" data-line="d13"><span class="no">13</span><span>        PUSH(estack, e)        // 树边入栈</span></div>
+        <div class="ln" data-line="d14"><span class="no">14</span><span>        DFS-BCC(w, e)</span></div>
+        <div class="ln" data-line="d15"><span class="no">15</span><span>        low[v] ← min(low[v], low[w])</span></div>
+        <div class="ln" data-line="d16"><span class="no">16</span><span>        if low[w] ≥ disc[v]</span></div>
+        <div class="ln" data-line="d17"><span class="no">17</span><span>            C ← ∅; repeat</span></div>
+        <div class="ln" data-line="d18"><span class="no">18</span><span>                f ← POP(estack)</span></div>
+        <div class="ln" data-line="d19"><span class="no">19</span><span>                C ← C ∪ {f}</span></div>
+        <div class="ln" data-line="d20"><span class="no">20</span><span>            until f == e</span></div>
+        <div class="ln" data-line="d21"><span class="no">21</span><span>            comps ← comps ∪ {C}</span></div>
+        <div class="ln" data-line="d22"><span class="no">22</span><span>    else if disc[w] &lt; disc[v]    // 后向边指向祖先</span></div>
+        <div class="ln" data-line="d23"><span class="no">23</span><span>        PUSH(estack, e)</span></div>
+        <div class="ln" data-line="d24"><span class="no">24</span><span>        low[v] ← min(low[v], disc[w])</span></div>
+        <div class="ln" data-line="d25"><span class="no">25</span><span>return</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>disc[v]</b>：DFS 首次发现 v 的时间戳；<b>low[v]</b>：v 的 DFS 子树经至多一条后向边能回到的最小 disc。<br>
+        <b>边栈 estack</b>：保存「尚未归属任何块」的边。遇到未访问邻点 <code>w</code> 时把树边 <code>(v,w)</code> 压栈；遇到指向祖先的后向边也压栈。指向后代或父边的边不重复处理。<br>
+        <b>弹栈条件</b>：递归返回后若 <code>low[w] ≥ disc[v]</code>，说明 <code>w</code> 的子树无法绕过 <code>v</code> 回到更早祖先；此时从栈顶不断弹出边，直到弹出树边 <code>(v,w)</code>，这些边构成一个点双连通分量。桥（<code>low[w] &gt; disc[v]</code>）会作为只有 1 条边的块弹出。<br>
+        <b>根与不连通图</b>：算法对每个未访问顶点启动一次 DFS；根不需要特殊判据——根每个孩子返回时都有 <code>low[w] ≥ disc[root]</code>，因此每个孩子子树各自闭合出一个块。孤立顶点没有边，不产生边块。
+      </div>
+    </section>
+
+    <!-- ===== 主图 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="banner" id="banner"></div>
+
+      <div class="graph" id="graph">
+        <div class="edges" id="edges"></div>
+        <div class="nodes" id="nodes"></div>
+        <div class="graph-empty" id="graphEmpty">输入无效：请检查边列表（如 1-2, 2-3）</div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>仍在边栈 estack</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>正在弹出 / 当前块 C</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>当前考察边</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>已完成块（每块一色）</span>
+        <span class="lg"><i class="dot" style="background:#24354f"></i>未入栈 / 普通边</span>
+      </div>
+      <div class="legend-note">顶点下方标签：<b>d = disc</b>、<b>l = low</b>、<b>root</b>（DFS 根）。顶点为黄色高亮表示当前顶点；虚线描边表示当前 DFS 根。边着色优先级：当前考察边 → 正在弹出的当前块 → 已完成块 → 边栈中 → 普通边。</div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <!-- ===== 状态表 + 栈 + 结果 ===== -->
+    <section class="card">
+      <div class="tri">
+        <div class="mini">
+          <h4>发现时间 <em>disc[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>disc</th></tr></thead>
+            <tbody id="discBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>最小可达发现时间 <em>low[v]</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>low</th></tr></thead>
+            <tbody id="lowBody"></tbody>
+          </table>
+        </div>
+        <div class="mini">
+          <h4>根与孩子数 <em>child, root</em></h4>
+          <table>
+            <thead><tr><th>顶点</th><th>孩子</th><th>根?</th></tr></thead>
+            <tbody id="infoBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="stackarea">
+        <div class="sbox">
+          <div class="st"><b>DFS 递归调用栈</b><span>最右 = 栈顶</span><span class="r" id="recDepth">深度 0</span></div>
+          <div class="stackrow" id="recStack"></div>
+
+          <div class="st"><b>边栈 estack</b><span>左 = 栈底，右 = 栈顶</span><span class="r" id="estackLen">0 条边</span></div>
+          <div class="stackrow" id="edgeStack"></div>
+
+          <div class="st"><b>当前块 C（弹栈中）</b><span>条件成立后开始收集</span><span class="r" id="pendingLen">0 条边</span></div>
+          <div class="stackrow" id="pendingList"></div>
+          <div class="ph" style="margin-top:8px">后向边只从后代指向祖先方向压栈一次；祖先后来扫到指向后代的同一条边时会忽略，不会重复入栈。树边与后向边共同留在 estack 中，直到某个 <code>low[w] ≥ disc[v]</code> 的边界把整块弹出。</div>
+        </div>
+        <div class="sbox">
+          <div class="st"><b>点双连通分量 comps</b><span>随步骤累积</span><span class="r" id="compCount">0 块</span></div>
+          <div class="chips" id="compList"></div>
+          <div class="ph" style="margin-top:8px">每个块是极大点双连通子图的边集；两个块至多共享一个顶点（割点），桥单独成块。块按被 DFS 弹出的顺序编号，颜色与主图边颜色对应。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 独立校验 ===== -->
+    <section class="card">
+      <div class="cmpwrap">
+        <div class="cmp-head" id="cmpHead"></div>
+        <div class="mini">
+          <table>
+            <thead><tr><th>分量</th><th>边</th><th>顶点</th><th>边数</th><th>独立校验</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var CURRENT = null;
+var SEED = 20241219;
+var PALETTE = ['#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#2dd4bf', '#f87171', '#c084fc', '#84cc16'];
+
+/* 追踪用的可变状态 */
+var tDisc = [], tLow = [], tParent = [], tParentEdge = [], tChildren = [];
+var tRec = [], tEstack = [], tComps = [], tPending = [], tClock = 0;
+var BRUTE_BLOCKS = [];
+
+/* ===== 小工具 ===== */
+function vname(i) { return 'v' + (i + 1); }
+function edgeTxt(e) {
+  if (!e) { return '—'; }
+  return vname(e.u) + '–' + vname(e.v);
+}
+function copyEdge(e) { return e ? { id: e.id, u: e.u, v: e.v } : null; }
+function edgeById(id) {
+  if (!CURRENT || id < 0 || id >= CURRENT.edges.length) { return null; }
+  return CURRENT.edges[id];
+}
+function hasEdgeId(list, id) {
+  var i;
+  for (i = 0; i < list.length; i++) {
+    if (list[i].id === id) { return true; }
+  }
+  return false;
+}
+function compKey(edgeIds) {
+  return edgeIds.slice().sort(function (a, b) { return a - b; }).join(',');
+}
+function verticesOfEdges(edgeIds, graph) {
+  var g = graph || CURRENT;
+  var seen = {}, out = [], i, e;
+  if (!g) { return out; }
+  for (i = 0; i < edgeIds.length; i++) {
+    e = g.edges[edgeIds[i]];
+    if (!e) { continue; }
+    if (!seen[e.u]) { seen[e.u] = true; out.push(e.u); }
+    if (!seen[e.v]) { seen[e.v] = true; out.push(e.v); }
+  }
+  out.sort(function (a, b) { return a - b; });
+  return out;
+}
+
+/* ===== 边列表解析（输入 1-based） ===== */
+function parseEdgeInput(arg) {
+  var errors = [];
+  var tokens;
+  if (Array.isArray(arg)) {
+    tokens = arg.map(function (x) { return String(x).trim(); });
+  } else {
+    tokens = String(arg === undefined || arg === null ? '' : arg)
+      .split(/[,，;；\s]+/).filter(function (x) { return x.length > 0; });
+  }
+  if (tokens.length === 0) { errors.push('至少需要 1 条边'); }
+  if (tokens.length > 24) { errors.push('边数量最多 24 条'); }
+  var seen = {}, edges = [], maxV = 0, i;
+  for (i = 0; i < tokens.length; i++) {
+    var t = tokens[i];
+    var m = t.match(/^(\d+)-(\d+)$/);
+    if (!m) {
+      errors.push('边 "' + t + '" 格式错误（应为 1-2）');
+      continue;
+    }
+    var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+    if (a < 1 || a > 12 || b < 1 || b > 12) {
+      errors.push('顶点在边 "' + t + '" 中超出范围 1–12');
+      continue;
+    }
+    if (a === b) {
+      errors.push('不允许自环 "' + t + '"');
+      continue;
+    }
+    var u = Math.min(a, b) - 1, v = Math.max(a, b) - 1;
+    var key = u + '_' + v;
+    if (seen[key]) {
+      errors.push('重复边 "' + t + '"');
+      continue;
+    }
+    seen[key] = true;
+    edges.push({ u: u, v: v });
+    if (a > maxV) { maxV = a; }
+    if (b > maxV) { maxV = b; }
+  }
+  if (edges.length === 0 && errors.length === 0) { errors.push('至少需要 1 条有效边'); }
+  return { n: maxV, edges: edges, errors: errors };
+}
+
+/* ===== 图的规范化：无向简单图，0-based ===== */
+function normGraph(G) {
+  G = G || {};
+  var n = (G.n === undefined || G.n === null) ? 0 : G.n;
+  if (n < 0) { n = 0; }
+  var seen = {}, raw = [];
+  function addPair(a, b) {
+    if (a === b || a < 0 || b < 0 || a >= n || b >= n) { return; }
+    var u = Math.min(a, b), v = Math.max(a, b);
+    var key = u + '_' + v;
+    if (seen[key]) { return; }
+    seen[key] = true;
+    raw.push({ u: u, v: v });
+  }
+  if (G.edges && G.edges.length) {
+    var i, e;
+    for (i = 0; i < G.edges.length; i++) {
+      e = G.edges[i];
+      if (Array.isArray(e)) { addPair(e[0], e[1]); }
+      else if (e) { addPair(e.u, e.v); }
+    }
+  }
+  if (G.adj && G.adj.length) {
+    for (i = 0; i < G.adj.length && i < n; i++) {
+      var a = G.adj[i] || [];
+      for (var j = 0; j < a.length; j++) { addPair(i, a[j]); }
+    }
+  }
+  raw.sort(function (a, b) { return a.u - b.u || a.v - b.v; });
+  var edges = [], k;
+  for (k = 0; k < raw.length; k++) {
+    edges.push({ id: k, u: raw[k].u, v: raw[k].v });
+  }
+  var adj = [], adjEdges = [];
+  for (k = 0; k < n; k++) { adj.push([]); adjEdges.push([]); }
+  for (k = 0; k < edges.length; k++) {
+    var ed = edges[k];
+    adj[ed.u].push(ed.v);
+    adj[ed.v].push(ed.u);
+    adjEdges[ed.u].push(ed.id);
+    adjEdges[ed.v].push(ed.id);
+  }
+  for (k = 0; k < n; k++) {
+    adj[k].sort(function (x, y) { return x - y; });
+    adjEdges[k].sort(function (id1, id2) {
+      var e1 = edges[id1], e2 = edges[id2];
+      var o1 = (e1.u === k) ? e1.v : e1.u;
+      var o2 = (e2.u === k) ? e2.v : e2.u;
+      return o1 - o2;
+    });
+  }
+  return { n: n, edges: edges, adj: adj, adjEdges: adjEdges };
+}
+
+/* ===== 独立校验：删除每个顶点后按连通分量合并邻边 ===== */
+function bruteBlocks(G) {
+  var g = normGraph(G), n = g.n, edges = g.edges, m = edges.length, i, j, v;
+  var dsu = [];
+  for (i = 0; i < m; i++) { dsu[i] = i; }
+  function find(x) {
+    while (dsu[x] !== x) { dsu[x] = dsu[dsu[x]]; x = dsu[x]; }
+    return x;
+  }
+  function unite(a, b) {
+    var ra = find(a), rb = find(b);
+    if (ra !== rb) { dsu[rb] = ra; }
+  }
+  var incident = [];
+  for (v = 0; v < n; v++) { incident.push([]); }
+  for (i = 0; i < m; i++) {
+    incident[edges[i].u].push(i);
+    incident[edges[i].v].push(i);
+  }
+  for (v = 0; v < n; v++) {
+    /* 在 G - v 上 BFS 求连通分量 */
+    var comp = [], cid = 0, s;
+    for (i = 0; i < n; i++) { comp[i] = -1; }
+    comp[v] = -2;
+    for (s = 0; s < n; s++) {
+      if (comp[s] !== -1) { continue; }
+      comp[s] = cid;
+      var q = [s], head = 0;
+      while (head < q.length) {
+        var u = q[head]; head++;
+        var a = g.adj[u] || [];
+        for (j = 0; j < a.length; j++) {
+          var w = a[j];
+          if (w === v || comp[w] !== -1) { continue; }
+          comp[w] = cid;
+          q.push(w);
+        }
+      }
+      cid++;
+    }
+    var groups = {};
+    var inc = incident[v];
+    for (i = 0; i < inc.length; i++) {
+      var eid = inc[i], e = edges[eid];
+      var other = (e.u === v) ? e.v : e.u;
+      var c = comp[other];
+      if (c < 0) { continue; }
+      if (!groups[c]) { groups[c] = []; }
+      groups[c].push(eid);
+    }
+    var key, arr;
+    for (key in groups) {
+      if (!Object.prototype.hasOwnProperty.call(groups, key)) { continue; }
+      arr = groups[key];
+      for (i = 1; i < arr.length; i++) { unite(arr[0], arr[i]); }
+    }
+  }
+  var map = {}, out = [];
+  for (i = 0; i < m; i++) {
+    var r = find(i);
+    if (!map[r]) { map[r] = []; }
+    map[r].push(i);
+  }
+  for (var k in map) {
+    if (!Object.prototype.hasOwnProperty.call(map, k)) { continue; }
+    var ids = map[k].slice().sort(function (x, y) { return x - y; });
+    out.push(ids);
+  }
+  out.sort(function (a, b) { return a[0] - b[0]; });
+  return out;
+}
+
+/* ===== 纯算法（供 API 交叉比对） ===== */
+function analyze(G) {
+  var g = normGraph(G), n = g.n, adjEdges = g.adjEdges;
+  var disc = [], low = [], parent = [], parentEdge = [], children = [], i;
+  for (i = 0; i < n; i++) {
+    disc[i] = 0; low[i] = 0; parent[i] = -1; parentEdge[i] = -1; children[i] = 0;
+  }
+  var timer = 0, estack = [], comps = [];
+  function dfs(v, pe) {
+    timer++;
+    disc[v] = timer;
+    low[v] = timer;
+    children[v] = 0;
+    var list = adjEdges[v], k, eid, e, w;
+    for (k = 0; k < list.length; k++) {
+      eid = list[k];
+      e = g.edges[eid];
+      w = (e.u === v) ? e.v : e.u;
+      if (eid === pe) { continue; }
+      if (disc[w] === 0) {
+        parent[w] = v;
+        parentEdge[w] = eid;
+        children[v]++;
+        estack.push(eid);
+        dfs(w, eid);
+        if (low[w] < low[v]) { low[v] = low[w]; }
+        if (low[w] >= disc[v]) {
+          var comp = [];
+          while (estack.length > 0) {
+            var f = estack.pop();
+            comp.push(f);
+            if (f === eid) { break; }
+          }
+          comp.sort(function (a, b) { return a - b; });
+          var es = [], vs = [];
+          for (var t = 0; t < comp.length; t++) {
+            var ce = g.edges[comp[t]];
+            es.push({ id: ce.id, u: ce.u, v: ce.v });
+          }
+          vs = verticesOfEdges(comp, g);
+          comps.push({ edges: es, vertices: vs });
+        }
+      } else if (disc[w] < disc[v]) {
+        estack.push(eid);
+        if (disc[w] < low[v]) { low[v] = disc[w]; }
+      }
+    }
+  }
+  for (i = 0; i < n; i++) {
+    if (disc[i] === 0) { dfs(i, -1); }
+  }
+  return {
+    n: n, disc: disc, low: low, parent: parent, parentEdge: parentEdge,
+    children: children, components: comps, componentCount: comps.length,
+    remainingStack: estack.slice()
+  };
+}
+
+/* ===== 步骤快照（不可变） ===== */
+function snapshotComponents() {
+  var out = [], i, j, c;
+  for (i = 0; i < tComps.length; i++) {
+    c = tComps[i];
+    var es = [];
+    for (j = 0; j < c.edges.length; j++) { es.push(copyEdge(edgeById(c.edges[j]))); }
+    out.push({ index: i, edgeIds: c.edges.slice(), edges: es, vertices: c.vertices.slice() });
+  }
+  return out;
+}
+function snap(o) {
+  o = o || {};
+  var i, es = [], pend = [], rec = [];
+  for (i = 0; i < tEstack.length; i++) { es.push(copyEdge(edgeById(tEstack[i]))); }
+  for (i = 0; i < tPending.length; i++) { pend.push(copyEdge(edgeById(tPending[i]))); }
+  for (i = 0; i < tRec.length; i++) { rec.push(tRec[i]); }
+  steps.push({
+    n: CURRENT ? CURRENT.n : 0,
+    edgeCount: CURRENT ? CURRENT.edges.length : 0,
+    disc: tDisc.slice(),
+    low: tLow.slice(),
+    parent: tParent.slice(),
+    parentEdge: tParentEdge.slice(),
+    children: tChildren.slice(),
+    recStack: rec,
+    edgeStack: es,
+    pending: pend,
+    components: snapshotComponents(),
+    clock: tClock,
+    curV: (o.curV === undefined ? null : o.curV),
+    curEdge: copyEdge(o.curEdge),
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    chgDisc: (o.chgDisc || []).slice(),
+    chgLow: (o.chgLow || []).slice(),
+    chgChildren: (o.chgChildren || []).slice(),
+    chgStack: !!o.chgStack,
+    pushedEdge: copyEdge(o.pushedEdge),
+    poppedEdge: copyEdge(o.poppedEdge),
+    newComp: (o.newComp === undefined ? null : o.newComp),
+    final: !!o.final
+  });
+}
+
+/* ===== 带仪器的 DFS-BCC ===== */
+function traceDFS(v, pe) {
+  var i, eid, e, w;
+  tRec.push(v);
+  tClock++;
+  tDisc[v] = tClock;
+  tLow[v] = tClock;
+  tChildren[v] = 0;
+  snap({
+    line: 'd7', tag: 'disc', curV: v, chgDisc: [v], chgLow: [v], chgChildren: [v],
+    desc: '进入 DFS-BCC(' + vname(v) + ')：disc[' + vname(v) + '] ← low[' + vname(v) + '] ← ++time = ' +
+      tClock + '；child ← 0。parentEdge 记录进入 ' + vname(v) + ' 的那条树边，用于跳过父边。'
+  });
+
+  var list = CURRENT.adjEdges[v] || [];
+  for (i = 0; i < list.length; i++) {
+    eid = list[i];
+    e = CURRENT.edges[eid];
+    w = (e.u === v) ? e.v : e.u;
+
+    snap({
+      line: 'd9', tag: 'edge', curV: v, curEdge: e,
+      desc: '考察 ' + vname(v) + ' 的邻接边 ' + edgeTxt(e) + '（边编号 #' + eid + '），另一端是 ' + vname(w) + '。'
+    });
+
+    if (eid === pe) {
+      snap({
+        line: ['d10'], tag: 'skip', curV: v, curEdge: e,
+        desc: edgeTxt(e) + ' 是进入 ' + vname(v) + ' 的父边（e == pe）：无向图中必须跳过，避免把父边误当成后向边重复压栈。'
+      });
+      continue;
+    }
+
+    if (tDisc[w] === 0) {
+      snap({
+        line: ['d11'], tag: 'check', curV: v, curEdge: e,
+        desc: 'disc[' + vname(w) + '] == 0：' + vname(w) + ' 尚未访问，边 ' + edgeTxt(e) + ' 将成为一条 DFS 树边。'
+      });
+      tParent[w] = v;
+      tParentEdge[w] = eid;
+      tChildren[v]++;
+      snap({
+        line: ['d12'], tag: 'call', curV: v, curEdge: e, chgChildren: [v],
+        desc: 'parent[' + vname(w) + '] ← ' + vname(v) + '，parentEdge[' + vname(w) + '] ← #' + eid +
+          '；child ← child + 1 = ' + tChildren[v] + '。'
+      });
+      tEstack.push(eid);
+      snap({
+        line: ['d13'], tag: 'push', curV: v, curEdge: e, chgStack: true, pushedEdge: e,
+        desc: '把树边 ' + edgeTxt(e) + ' 压入边栈 estack（当前栈内 ' + tEstack.length + ' 条边）。这条边要等子树回溯并闭合块时才会弹出。'
+      });
+      snap({
+        line: ['d14'], tag: 'call', curV: v, curEdge: e,
+        desc: '递归调用 DFS-BCC(' + vname(w) + ', #' + eid + ') 探索 ' + vname(w) + ' 的子树。'
+      });
+      traceDFS(w, eid);
+
+      var beforeLow = tLow[v];
+      if (tLow[w] < tLow[v]) { tLow[v] = tLow[w]; }
+      snap({
+        line: ['d15'], tag: 'low', curV: v, curEdge: e,
+        chgLow: (tLow[v] !== beforeLow ? [v] : []),
+        desc: 'DFS-BCC(' + vname(w) + ') 返回：low[' + vname(v) + '] ← min(low[' + vname(v) + '] = ' +
+          beforeLow + ', low[' + vname(w) + '] = ' + tLow[w] + ') = ' + tLow[v] + '。'
+      });
+
+      var close = (tLow[w] >= tDisc[v]);
+      snap({
+        line: ['d16'], tag: 'check', curV: v, curEdge: e,
+        desc: '检查弹栈条件：low[' + vname(w) + '] = ' + tLow[w] + ' ' + (close ? '≥' : '<') +
+          ' disc[' + vname(v) + '] = ' + tDisc[v] + '。' +
+          (close ? '成立：' + vname(w) + ' 的子树无法绕过 ' + vname(v) + ' 回到更早祖先，应从栈顶弹到树边 ' + edgeTxt(e) + ' 形成一个块。'
+                 : '不成立：' + vname(w) + ' 的子树有后向边回到 ' + vname(v) + ' 的严格祖先，相关边继续留在边栈中等待外层闭合。')
+      });
+
+      if (close) {
+        snap({
+          line: ['d17'], tag: 'pop', curV: v, curEdge: e,
+          desc: '条件成立：初始化空块 C ← ∅，开始 repeat 弹栈循环，目标是弹出树边 ' + edgeTxt(e) + '。'
+        });
+        while (tEstack.length > 0) {
+          var fid = tEstack.pop();
+          var fe = CURRENT.edges[fid];
+          tPending.push(fid);
+          snap({
+            line: ['d18', 'd19'], tag: 'pop', curV: v, curEdge: e, chgStack: true, poppedEdge: fe,
+            desc: 'POP(estack) 弹出栈顶边 #' + fid + ' ' + edgeTxt(fe) + '，加入当前块 C（C 现有 ' + tPending.length +
+              ' 条边；边栈剩余 ' + tEstack.length + ' 条）。' +
+              (fid === eid ? '它正是树边 ' + edgeTxt(e) + '，即将关闭当前块。' : '继续弹栈直到遇到树边 ' + edgeTxt(e) + '。')
+          });
+          if (fid === eid) { break; }
+        }
+        snap({
+          line: ['d20'], tag: 'check', curV: v, curEdge: e,
+          desc: '刚弹出的边 f == ' + edgeTxt(e) + '，until 条件满足：当前块 C 已收集完整，共 ' + tPending.length + ' 条边。'
+        });
+
+        var compIds = tPending.slice().sort(function (a, b) { return a - b; });
+        var verts = verticesOfEdges(compIds);
+        tComps.push({ edges: compIds, vertices: verts });
+        var compIdx = tComps.length - 1;
+        tPending = [];
+        var vlist = '';
+        for (var vi = 0; vi < verts.length; vi++) {
+          if (vi > 0) { vlist += ', '; }
+          vlist += vname(verts[vi]);
+        }
+        var elist = '';
+        for (var ei = 0; ei < compIds.length; ei++) {
+          if (ei > 0) { elist += ', '; }
+          elist += edgeTxt(CURRENT.edges[compIds[ei]]);
+        }
+        snap({
+          line: ['d21'], tag: 'place', curV: v, curEdge: e, newComp: compIdx,
+          desc: '把块 C' + (compIdx + 1) + ' 加入 comps：边集 {' + elist + '}，顶点集 {' + vlist + '}（' +
+            compIds.length + ' 条边、' + verts.length + ' 个顶点）。' +
+            (compIds.length === 1 ? '该块只有 1 条边，即一座桥。' : '块内任意两条边都位于某个公共简单环上。')
+        });
+      }
+    } else if (tDisc[w] < tDisc[v]) {
+      snap({
+        line: ['d22'], tag: 'back', curV: v, curEdge: e,
+        desc: 'disc[' + vname(w) + '] = ' + tDisc[w] + ' < disc[' + vname(v) + '] = ' + tDisc[v] +
+          '：' + vname(w) + ' 是 ' + vname(v) + ' 的祖先，边 ' + edgeTxt(e) + ' 是后向边，进入压栈分支。'
+      });
+      tEstack.push(eid);
+      snap({
+        line: ['d23'], tag: 'push', curV: v, curEdge: e, chgStack: true, pushedEdge: e,
+        desc: '把后向边 ' + edgeTxt(e) + ' 压入边栈 estack（当前栈内 ' + tEstack.length + ' 条边）。它会在某个祖先边界弹栈时与树边一起组成块。'
+      });
+      var beforeBack = tLow[v];
+      if (tDisc[w] < tLow[v]) { tLow[v] = tDisc[w]; }
+      snap({
+        line: ['d24'], tag: 'low', curV: v, curEdge: e,
+        chgLow: (tLow[v] !== beforeBack ? [v] : []),
+        desc: 'low[' + vname(v) + '] ← min(low[' + vname(v) + '] = ' + beforeBack + ', disc[' + vname(w) + '] = ' +
+          tDisc[w] + ') = ' + tLow[v] + '。后向边把 ' + vname(v) + ' 的子树可达的最高祖先拉低到 ' + vname(w) + '。'
+      });
+    } else {
+      snap({
+        line: ['d22'], tag: 'skip', curV: v, curEdge: e,
+        desc: 'disc[' + vname(w) + '] = ' + tDisc[w] + ' > disc[' + vname(v) + '] = ' + tDisc[v] +
+          '：' + vname(w) + ' 是后代，这条边在从后代一侧探索时已经处理过（树边或后向边只压栈一次），这里忽略，不重复入栈。'
+      });
+    }
+  }
+
+  snap({
+    line: ['d25'], tag: 'call', curV: v,
+    desc: 'DFS-BCC(' + vname(v) + ') 结束，返回父节点。' +
+      (tParent[v] === -1 ? '这是一次 DFS 树的根调用结束，根的所有孩子块均已闭合。' : '')
+  });
+  tRec.pop();
+}
+
+/* ===== 失败快照 ===== */
+function failSteps(msg) {
+  CURRENT = null;
+  BRUTE_BLOCKS = [];
+  steps = [{
+    n: 0, edgeCount: 0,
+    disc: [], low: [], parent: [], parentEdge: [], children: [],
+    recStack: [], edgeStack: [], pending: [], components: [], clock: 0,
+    curV: null, curEdge: null, line: null,
+    desc: '输入错误：' + msg,
+    tag: 'fail', chgDisc: [], chgLow: [], chgChildren: [], chgStack: false,
+    pushedEdge: null, poppedEdge: null, newComp: null, final: true
+  }];
+  return steps;
+}
+
+/* ===== 构建全部步骤 ===== */
+function buildSteps(arg) {
+  var graph = null;
+  if (typeof arg === 'string' || Array.isArray(arg)) {
+    var parsed = parseEdgeInput(arg);
+    if (parsed.errors.length > 0) { return failSteps(parsed.errors.join('；')); }
+    graph = { n: parsed.n, edges: parsed.edges };
+  } else if (arg && typeof arg === 'object') {
+    graph = arg;
+  } else {
+    return failSteps('需要边列表字符串或图对象');
+  }
+
+  CURRENT = normGraph(graph);
+  if (!CURRENT || CURRENT.n < 1 || CURRENT.edges.length === 0) {
+    return failSteps('至少需要 1 条有效边');
+  }
+  var n = CURRENT.n, i;
+  steps = [];
+  tDisc = []; tLow = []; tParent = []; tParentEdge = []; tChildren = [];
+  for (i = 0; i < n; i++) {
+    tDisc[i] = 0; tLow[i] = 0; tParent[i] = -1; tParentEdge[i] = -1; tChildren[i] = 0;
+  }
+  tRec = []; tEstack = []; tComps = []; tPending = []; tClock = 0;
+  BRUTE_BLOCKS = bruteBlocks(CURRENT);
+
+  snap({
+    line: ['m1'], tag: 'init',
+    desc: '初始化：time ← 0，边栈 estack ← ∅，块集合 comps ← ∅。本图有 ' + n + ' 个顶点、' +
+      CURRENT.edges.length + ' 条边。'
+  });
+  snap({
+    line: ['m2'], tag: 'init',
+    desc: '对所有顶点初始化：disc[v] ← 0（0 表示未访问）、low[v] ← 0、parent[v] ← nil、parentEdge[v] ← nil。'
+  });
+
+  for (i = 0; i < n; i++) {
+    snap({
+      line: ['m3'], tag: 'scan', curV: i,
+      desc: '外层循环：按编号检查顶点 ' + vname(i) + '。' +
+        (CURRENT.adj[i].length === 0 ? '（该顶点没有邻边，是孤立点，不会产生边块。）' : '')
+    });
+    if (tDisc[i] === 0) {
+      snap({
+        line: ['m4'], tag: 'call', curV: i,
+        desc: 'disc[' + vname(i) + '] == 0：' + vname(i) + ' 尚未访问，启动一次新的 DFS 树。'
+      });
+      snap({
+        line: ['m5'], tag: 'call', curV: i,
+        desc: '调用 DFS-BCC(' + vname(i) + ', nil)：' + vname(i) + ' 是这棵 DFS 树的根（parent = nil）。'
+      });
+      traceDFS(i, -1);
+    } else {
+      snap({
+        line: ['m4'], tag: 'skip', curV: i,
+        desc: 'disc[' + vname(i) + '] ≠ 0：' + vname(i) + ' 已在之前的 DFS 中访问过，跳过。'
+      });
+    }
+  }
+
+  var compTxt = [];
+  for (i = 0; i < tComps.length; i++) {
+    var vs = tComps[i].vertices, j, s = '';
+    for (j = 0; j < vs.length; j++) {
+      if (j > 0) { s += ','; }
+      s += vname(vs[j]);
+    }
+    compTxt.push('C' + (i + 1) + '={' + s + '}');
+  }
+  snap({
+    line: ['m6'], tag: 'finish', final: true,
+    desc: '算法结束：共得到 ' + tComps.length + ' 个点双连通分量' +
+      (compTxt.length ? '（' + compTxt.join('、') + '）' : '') +
+      '，边栈剩余 ' + tEstack.length + ' 条边。下方「独立校验」用“删去每个顶点后按连通分量合并邻边”的独立划分做了比对。'
+  });
+  return steps;
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：主图 ===== */
+function compOfEdge(st, eid) {
+  var i, j;
+  for (i = 0; i < st.components.length; i++) {
+    for (j = 0; j < st.components[i].edgeIds.length; j++) {
+      if (st.components[i].edgeIds[j] === eid) { return i; }
+    }
+  }
+  return -1;
+}
+function pendingHas(st, eid) {
+  var i;
+  for (i = 0; i < st.pending.length; i++) {
+    if (st.pending[i].id === eid) { return true; }
+  }
+  return false;
+}
+function renderGraph(st) {
+  var G = CURRENT;
+  var ge = $('graphEmpty');
+  if (!G) {
+    if ($('edges')) { $('edges').innerHTML = ''; }
+    if ($('nodes')) { $('nodes').innerHTML = ''; }
+    if (ge) { ge.style.display = 'flex'; }
+    return;
+  }
+  if (ge) { ge.style.display = 'none'; }
+  var box = $('graph');
+  var w = (box && box.clientWidth) ? box.clientWidth : 660;
+  var h = (box && box.clientHeight) ? box.clientHeight : 384;
+  var cx = w / 2, cy = h / 2;
+  var R = Math.max(30, Math.min(w, h) / 2 - 48);
+  var pos = [], i, j;
+  for (i = 0; i < G.n; i++) {
+    var ang = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, G.n);
+    pos.push({ x: cx + Math.cos(ang) * R, y: cy + Math.sin(ang) * R });
+  }
+
+  /* ---- 边 ---- */
+  var ehtml = '';
+  for (i = 0; i < G.edges.length; i++) {
+    var e = G.edges[i];
+    var ci = compOfEdge(st, e.id);
+    var isPend = pendingHas(st, e.id);
+    var isStack = hasEdgeId(st.edgeStack, e.id);
+    var isCur = st.curEdge && st.curEdge.id === e.id;
+    var cls = 'edge';
+    var col = '#24354f', eh = 2, glow = '';
+    if (ci >= 0) {
+      cls += ' e-comp';
+      col = PALETTE[ci % PALETTE.length];
+      eh = 3;
+      if (st.newComp === ci) { glow = '0 0 14px ' + col; }
+    } else if (isPend) {
+      cls += ' e-pending';
+      col = '#a78bfa';
+      eh = 4;
+      glow = '0 0 13px rgba(167,139,250,.85)';
+    } else if (isStack) {
+      cls += ' e-stack';
+      col = '#38bdf8';
+      eh = 3;
+      glow = '0 0 8px rgba(56,189,248,.55)';
+    } else {
+      cls += ' e-plain';
+    }
+    if (isCur) {
+      cls += ' e-cur';
+      col = '#fbbf24';
+      eh = 4;
+      glow = '0 0 12px rgba(251,191,36,.85)';
+    }
+
+    var p1 = pos[e.u], p2 = pos[e.v];
+    if (!p1 || !p2) { continue; }
+    var dx = p2.x - p1.x, dy = p2.y - p1.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ux = dx / len, uy = dy / len;
+    var pad = 19;
+    var sx = p1.x + ux * pad, sy = p1.y + uy * pad;
+    var ex = p2.x - ux * pad, ey = p2.y - uy * pad;
+    var slen = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    var ang2 = Math.atan2(ey - sy, ex - sx) * 180 / Math.PI;
+    ehtml += '<div class="' + cls + '" data-eid="' + e.id + '" style="left:' + sx.toFixed(1) + 'px;top:' +
+      sy.toFixed(1) + 'px;width:' + slen.toFixed(1) + 'px;height:' + eh + 'px;background:' + col +
+      ';color:' + col + ';transform:rotate(' + ang2.toFixed(2) + 'deg);' +
+      (glow ? 'box-shadow:' + glow + ';' : '') + '"></div>';
+  }
+  if ($('edges')) { $('edges').innerHTML = ehtml; }
+
+  /* ---- 顶点 ---- */
+  var nhtml = '';
+  for (i = 0; i < G.n; i++) {
+    var ncls = 'node';
+    if (st.disc[i] > 0) { ncls += ' n-visited'; }
+    if (st.disc[i] > 0 && st.parent[i] === -1) { ncls += ' n-root'; }
+    if (st.curV === i) { ncls += ' n-cur'; }
+    var px = pos[i].x.toFixed(1), py = pos[i].y.toFixed(1);
+    nhtml += '<div class="' + ncls + '" data-v="' + i + '" style="left:' + px + 'px;top:' + py + 'px;">' +
+      (i + 1) + '</div>';
+
+    var dtxt = (st.disc[i] === 0) ? '' : 'd' + st.disc[i];
+    var ltxt = (st.low[i] === 0) ? '' : 'l' + st.low[i];
+    var rtxt = (st.disc[i] > 0 && st.parent[i] === -1) ? 'root' : '';
+    if (dtxt !== '' || ltxt !== '' || rtxt !== '') {
+      var ty = pos[i].y + 22;
+      if (ty > h - 12) { ty = pos[i].y - 34; }
+      nhtml += '<div class="ntag" style="left:' + px + 'px;top:' + ty.toFixed(1) + 'px">' +
+        (dtxt !== '' ? '<span class="dt">' + dtxt + '</span> ' : '') +
+        (ltxt !== '' ? '<span class="lt">' + ltxt + '</span> ' : '') +
+        (rtxt !== '' ? '<span class="rt">' + rtxt + '</span>' : '') +
+        '</div>';
+    }
+  }
+  if ($('nodes')) { $('nodes').innerHTML = nhtml; }
+}
+
+/* ===== 渲染：说明 + chips + banner ===== */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = [];
+  chips.push(pill('', '|V|', CURRENT ? CURRENT.n : 0));
+  chips.push(pill('', '|E|', CURRENT ? CURRENT.edges.length : 0));
+  chips.push(pill('ci', 'time', st.clock));
+  chips.push(pill('', '当前顶点', st.curV === null ? '—' : vname(st.curV)));
+  chips.push(pill('cx', '边栈', st.edgeStack.length));
+  chips.push(pill('cv', '块数', st.components.length));
+  chips.push(pill('', '递归深度', st.recStack.length));
+  if ($('chips')) { $('chips').innerHTML = chips.join(''); }
+
+  var ban = $('banner');
+  if (st.newComp !== null && st.newComp !== undefined && st.components[st.newComp]) {
+    var c = st.components[st.newComp];
+    var el = [], i, vs = [];
+    for (i = 0; i < c.edges.length; i++) { el.push(edgeTxt(c.edges[i])); }
+    for (i = 0; i < c.vertices.length; i++) { vs.push(vname(c.vertices[i])); }
+    ban.className = 'banner show';
+    ban.innerHTML = '🧩 新发现<b>点双连通分量 C' + (st.newComp + 1) + '</b>：边 {' + el.join(', ') +
+      '}，顶点 {' + vs.join(', ') + '}' + (c.edges.length === 1 ? '（只有 1 条边 ⇒ 这是一座桥）' : '') + '。';
+  } else {
+    ban.className = 'banner';
+    ban.innerHTML = '';
+  }
+}
+
+/* ===== 渲染：三张实时表 ===== */
+function fillDiscLow(bodyId, st, kind) {
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var chg = (kind === 'disc') ? (st.chgDisc.indexOf(i) >= 0) : (st.chgLow.indexOf(i) >= 0);
+    var val = (kind === 'disc') ? st.disc[i] : st.low[i];
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>' + vname(i) + '</td><td>' +
+      (val === 0 ? '—' : val) + '</td></tr>';
+  }
+  if ($(bodyId)) { $(bodyId).innerHTML = html; }
+}
+function renderTables(st) {
+  fillDiscLow('discBody', st, 'disc');
+  fillDiscLow('lowBody', st, 'low');
+  var html = '', i;
+  for (i = 0; i < st.disc.length; i++) {
+    var chg = (st.chgChildren.indexOf(i) >= 0);
+    var isRoot = (st.disc[i] > 0 && st.parent[i] === -1);
+    html += '<tr class="' + (chg ? 'chg' : '') + '"><td>' + vname(i) + '</td><td>' +
+      (st.disc[i] === 0 ? '—' : st.children[i]) + '</td><td class="' +
+      (isRoot ? 'yes' : 'no') + '">' + (isRoot ? '是' : '—') + '</td></tr>';
+  }
+  if ($('infoBody')) { $('infoBody').innerHTML = html; }
+}
+
+/* ===== 渲染：递归栈 / 边栈 / 结果 ===== */
+function renderStack(st) {
+  var html = '', i;
+  for (i = 0; i < st.recStack.length; i++) {
+    if (i > 0) { html += '<span class="arrow">→</span>'; }
+    html += '<span class="fr' + (i === st.recStack.length - 1 ? ' top' : '') + '">DFS-BCC(' +
+      vname(st.recStack[i]) + ')</span>';
+  }
+  if (!html) { html = '<span class="empty-note">（空）</span>'; }
+  if ($('recStack')) { $('recStack').innerHTML = html; }
+  if ($('recDepth')) { $('recDepth').textContent = '深度 ' + st.recStack.length; }
+
+  var esHtml = '';
+  for (i = 0; i < st.edgeStack.length; i++) {
+    if (i > 0) { esHtml += '<span class="arrow">→</span>'; }
+    esHtml += '<span class="fr edgefr' + (i === st.edgeStack.length - 1 ? ' top' : '') + '">' +
+      edgeTxt(st.edgeStack[i]) + '</span>';
+  }
+  if (!esHtml) { esHtml = '<span class="empty-note">（空）</span>'; }
+  if ($('edgeStack')) { $('edgeStack').innerHTML = esHtml; }
+  if ($('estackLen')) { $('estackLen').textContent = st.edgeStack.length + ' 条边'; }
+
+  var pendHtml = '';
+  for (i = 0; i < st.pending.length; i++) {
+    if (i > 0) { pendHtml += '<span class="arrow">+</span>'; }
+    pendHtml += '<span class="fr pendfr">' + edgeTxt(st.pending[i]) + '</span>';
+  }
+  if (!pendHtml) { pendHtml = '<span class="empty-note">（尚未弹栈）</span>'; }
+  if ($('pendingList')) { $('pendingList').innerHTML = pendHtml; }
+  if ($('pendingLen')) { $('pendingLen').textContent = st.pending.length + ' 条边'; }
+
+  var compHtml = '';
+  for (i = 0; i < st.components.length; i++) {
+    var c = st.components[i];
+    var col = PALETTE[i % PALETTE.length];
+    var vs = [], j;
+    for (j = 0; j < c.vertices.length; j++) { vs.push(vname(c.vertices[j])); }
+    compHtml += '<span class="chip cblock" style="border-color:' + col + ';color:' + col + '">C' +
+      (i + 1) + ' · {' + vs.join(',') + '} · ' + c.edges.length + ' 边</span>';
+  }
+  if (!compHtml) { compHtml = '<span class="empty-note">（尚未形成完整的块）</span>'; }
+  if ($('compList')) { $('compList').innerHTML = compHtml; }
+  if ($('compCount')) { $('compCount').textContent = st.components.length + ' 块'; }
+}
+
+/* ===== 渲染：独立校验对照表 ===== */
+function renderCompare(st) {
+  var html = '', i, j;
+  var bruteKeys = {}, bruteCount = BRUTE_BLOCKS.length;
+  for (i = 0; i < BRUTE_BLOCKS.length; i++) {
+    bruteKeys[compKey(BRUTE_BLOCKS[i])] = true;
+  }
+  var markedOK = true;
+  var seenIds = {};
+  for (i = 0; i < st.components.length; i++) {
+    var c = st.components[i];
+    var ids = c.edgeIds;
+    var key = compKey(ids);
+    var match = !!bruteKeys[key];
+    if (!match) { markedOK = false; }
+    for (j = 0; j < ids.length; j++) {
+      if (seenIds[ids[j]]) { markedOK = false; }
+      seenIds[ids[j]] = true;
+    }
+    var eTxt = [], vTxt = [];
+    for (j = 0; j < c.edges.length; j++) { eTxt.push(edgeTxt(c.edges[j])); }
+    for (j = 0; j < c.vertices.length; j++) { vTxt.push(vname(c.vertices[j])); }
+    html += '<tr><td>C' + (i + 1) + '</td><td>' + eTxt.join(' ') + '</td><td>{' + vTxt.join(', ') +
+      '}</td><td>' + c.edges.length + '</td><td class="' + (match ? 'ok' : 'bad') + '">' +
+      (match ? '✓ 与独立划分一致' : '✗ 不一致') + '</td></tr>';
+  }
+  if (!html) {
+    html = '<tr><td colspan="5" class="na">（尚未形成完整的点双连通分量；弹栈闭合后会在这里出现并立即校验）</td></tr>';
+  }
+  if ($('cmpBody')) { $('cmpBody').innerHTML = html; }
+
+  var covered = 0, k;
+  for (k in seenIds) { if (Object.prototype.hasOwnProperty.call(seenIds, k)) { covered++; } }
+  var totalEdges = CURRENT ? CURRENT.edges.length : 0;
+
+  var finalTxt;
+  if (st.final) {
+    var exact = (st.components.length === bruteCount) && (covered === totalEdges) && markedOK;
+    if (!CURRENT) {
+      exact = false;
+      finalTxt = '输入无效，未做独立校验。';
+    } else {
+      finalTxt = exact ? '最终划分与独立真值<b class="ok">完全一致 ✓</b>。'
+        : '最终划分与独立真值不一致：' + (exact ? '<b class="ok">✓</b>' : '<b class="bad">✗</b>') + '。';
+    }
+  } else {
+    finalTxt = 'DFS 仍在进行中 —— 每形成一个块就立即与独立真值比对；到达最后一步后检查完整划分。';
+  }
+
+  var head = '<b>独立校验</b>（不复用 disc / low：对每个顶点 v，删去 v 后用 BFS 求 G−v 的连通分量，把 v 的邻边按“另一端在 G−v 中属于哪个连通分量”合并；合并的传递闭包即点双连通块）：';
+  if (CURRENT) {
+    head += '已生成 <b>' + st.components.length + '/' + bruteCount + '</b> 个块，覆盖 <b>' + covered + '/' +
+      totalEdges + '</b> 条边（独立真值共 <b>' + bruteCount + '</b> 块）。已生成块校验：' +
+      (markedOK ? '<b class="ok">✓ 通过</b>' : '<b class="bad">✗ 存在不一致</b>') + '；' + finalTxt;
+  } else {
+    head += finalTxt;
+  }
+  if ($('cmpHead')) { $('cmpHead').innerHTML = head; }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderGraph(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderTables(st);
+  renderStack(st);
+  renderCompare(st);
+  if ($('scrub')) { $('scrub').value = String(cur); }
+  if ($('counter')) { $('counter').textContent = (cur + 1) + ' / ' + steps.length; }
+  if ($('btnPrev')) { $('btnPrev').disabled = (cur === 0); }
+  if ($('btnNext')) { $('btnNext').disabled = (cur === steps.length - 1); }
+  if ($('btnFirst')) { $('btnFirst').disabled = (cur === 0); }
+  if ($('btnLast')) { $('btnLast').disabled = (cur === steps.length - 1); }
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  if ($('btnPlay')) { $('btnPlay').textContent = '⏸ 暂停'; }
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 预置样例图 ===== */
+function edgesToInput(edges) {
+  var out = [], i, e;
+  for (i = 0; i < edges.length; i++) {
+    e = edges[i];
+    out.push((e.u + 1) + '-' + (e.v + 1));
+  }
+  return out.join(',');
+}
+function sampleGraph(kind) {
+  var ed = [], i;
+  function add(u, v) { ed.push({ u: u - 1, v: v - 1 }); }
+  if (kind === 'figureEight') {
+    add(1, 2); add(2, 3); add(3, 1); add(3, 4); add(4, 5); add(5, 3);
+  } else if (kind === 'triangleChain') {
+    add(1, 2); add(2, 3); add(3, 1); add(3, 4); add(4, 5); add(5, 3);
+    add(5, 6); add(6, 7); add(7, 5);
+  } else if (kind === 'tree') {
+    add(1, 2); add(1, 3); add(2, 4); add(2, 5); add(3, 6); add(3, 7);
+  } else if (kind === 'singleCycle') {
+    add(1, 2); add(2, 3); add(3, 4); add(4, 5); add(5, 6); add(6, 1);
+  } else if (kind === 'disconnected') {
+    add(1, 2); add(2, 3); add(3, 1); add(4, 5); add(5, 6); add(6, 4); add(7, 8);
+  } else {
+    /* twoCycleBridge（默认）：两环一桥，8 顶点 9 边 */
+    add(1, 2); add(2, 3); add(3, 4); add(4, 1);
+    add(5, 6); add(6, 7); add(7, 8); add(8, 5); add(4, 5);
+  }
+  return { n: 0, edges: ed };
+}
+function sampleText(kind) {
+  var g = sampleGraph(kind);
+  return edgesToInput(g.edges);
+}
+
+/* ===== 随机图 ===== */
+function lcg(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function randomGraph() {
+  SEED = Math.floor(Math.random() * 2147483646) + 1;
+  var rnd = lcg(SEED);
+  var n = 6 + Math.floor(rnd() * 4); /* 6..9 */
+  var set = {}, edges = [];
+  function add(u, v) {
+    if (u === v) { return; }
+    var a = Math.min(u, v), b = Math.max(u, v), key = a + '_' + b;
+    if (set[key]) { return; }
+    set[key] = true;
+    edges.push({ u: a, v: b });
+  }
+  /* 随机生成树保证连通 */
+  var i, j;
+  for (i = 1; i < n; i++) {
+    add(Math.floor(rnd() * i), i);
+  }
+  /* 加少量额外边制造环 */
+  var target = Math.min(24, edges.length + 2 + Math.floor(n / 2));
+  var guard = 0;
+  while (edges.length < target && guard < 200) {
+    guard++;
+    i = Math.floor(rnd() * n);
+    j = Math.floor(rnd() * n);
+    add(i, j);
+  }
+  /* 打乱顺序 */
+  for (i = edges.length - 1; i > 0; i--) {
+    j = Math.floor(rnd() * (i + 1));
+    var tmp = edges[i]; edges[i] = edges[j]; edges[j] = tmp;
+  }
+  return { n: n, edges: edges };
+}
+
+/* ===== 应用数据集 ===== */
+function applyDataset(arg, updateInput) {
+  pause();
+  if (typeof arg === 'string' || Array.isArray(arg)) {
+    if (updateInput !== false && $('opInput')) { $('opInput').value = Array.isArray(arg) ? arg.join(',') : String(arg); }
+  }
+  buildSteps(arg);
+  cur = 0;
+  if ($('scrub')) {
+    $('scrub').max = String(Math.max(0, steps.length - 1));
+    $('scrub').value = '0';
+  }
+  render();
+}
+function applySample(kind) {
+  var txt = sampleText(kind);
+  applyDataset(txt);
+  if ($('sampleSel')) { $('sampleSel').value = kind; }
+}
+function applyCustom() {
+  var txt = $('opInput') ? $('opInput').value : '';
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(txt);
+}
+function randApply() {
+  var g = randomGraph();
+  var txt = edgesToInput(g.edges);
+  if ($('opInput')) { $('opInput').value = txt; }
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+  applyDataset(txt);
+}
+
+/* ===== 对外测试接口 ===== */
+var BCC_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  getCur: function () { return cur; },
+  getCurrent: function () { return CURRENT; },
+  goTo: function (idx) { cur = idx; render(); return cur; },
+  render: render,
+  parseEdgeInput: parseEdgeInput,
+  normGraph: normGraph,
+  analyze: analyze,
+  biconnectedComponents: function (G) { return analyze(G).components; },
+  bruteBlocks: bruteBlocks,
+  sampleText: sampleText,
+  sampleGraph: sampleGraph,
+  randomGraph: function () { return randomGraph(); }
+};
+if (typeof globalThis !== 'undefined') { globalThis.BCC_API = BCC_API; }
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('sampleSel')) {
+    $('sampleSel').addEventListener('change', function () {
+      var v = $('sampleSel').value;
+      if (v === 'custom') { return; }
+      applySample(v);
+    });
+  }
+  if ($('btnApply')) { $('btnApply').addEventListener('click', applyCustom); }
+  if ($('btnRand')) { $('btnRand').addEventListener('click', randApply); }
+  if ($('opInput')) {
+    $('opInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustom(); }
+    });
+  }
+
+  if ($('btnFirst')) { $('btnFirst').addEventListener('click', function () { pause(); go(0); }); }
+  if ($('btnPrev')) { $('btnPrev').addEventListener('click', function () { stepBy(-1); }); }
+  if ($('btnNext')) { $('btnNext').addEventListener('click', function () { stepBy(1); }); }
+  if ($('btnLast')) { $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); }); }
+  if ($('btnPlay')) { $('btnPlay').addEventListener('click', play); }
+
+  if ($('scrub')) {
+    $('scrub').addEventListener('input', function () {
+      pause();
+      go(parseInt($('scrub').value, 10));
+    });
+  }
+  if ($('speedSel')) {
+    $('speedSel').addEventListener('change', function () {
+      speed = parseFloat($('speedSel').value);
+      if (playing) { schedule(); }
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  applySample($('sampleSel') ? $('sampleSel').value : 'twoCycleBridge');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下一个更大元素（单调栈）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#f472b6; --stack:#fbbf24; --res:#34d399; --none:#fb7185; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .arrbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .arow{display:flex;gap:5px;align-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;line-height:1.3;flex-wrap:nowrap}
+  .ch{width:40px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;background:#13203a;border:1px solid #22334f;color:#cfe0f7;transition:background .18s,border-color .18s,box-shadow .18s;position:relative;flex:none}
+  .ch .val{font-size:18px;font-weight:700}
+  .ch .res{font-size:9px;color:#5f7799;margin-top:2px}
+  .ch.cur{box-shadow:0 0 0 3px rgba(244,114,182,.4)}
+  .ch.stack{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .ch.done{background:#0e2b28;border-color:#1d5f57;color:#8ef0cd}
+  .ch .idx{position:absolute;bottom:-2px;font-size:7.5px;color:#5f7799}
+  .stackbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .slabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .srow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px}
+  .spill{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .spill.top{background:#3a2c08;border-color:#fbbf24;color:#fff}
+  .sempty{color:#5f7799;font-size:12px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-pop{border-left-color:var(--cur)}
+  .desc.t-push{border-left-color:var(--stack)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cc{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cs{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cd{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>下一个更大元素（单调栈）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 496 · <b>单调栈</b> · 对每个元素找其<b>右侧第一个更大</b>的元素，从右往左维护单调递减栈<br>
+      配套笔记：<a href="../notes/13_动态规划.md"><code>notes/13_动态规划.md</code></a>（单调栈思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">数组</span>
+    <select id="arrSel">
+      <option value="0" selected>[2,1,2,4,3]</option>
+      <option value="1">[4,5,2,25]</option>
+      <option value="2">[13,7,6,12]</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">NEXT-GREATER(nums) <span>← 单调递减栈</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>stack = [], res = {}</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>for i = n−1 downto 0</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    while 栈非空 and 栈顶 ≤ nums[i]</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>        stack.pop()   ← 弹出更小的</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    res[i] = 栈空 ? −1 : 栈顶</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    stack.push(nums[i])</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>return res</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：从<b>右往左</b>遍历，维护一个<b>单调递减栈</b>（栈底到栈顶递减）。
+        对当前元素 nums[i]，弹出栈中所有 <span class="hl">≤ nums[i]</span> 的元素（它们不可能是 nums[i] 的「下一个更大元素」，
+        因为 nums[i] 比它们大且更靠左），此时<b>栈顶就是右侧第一个比 nums[i] 大的元素</b>；栈空则说明右侧没有更大的。
+      </div>
+      <div class="code-note">
+        <b>为什么从右往左</b>：「下一个更大」是<b>向右看</b>的信息。从右往左处理，可以保证处理到 i 时，
+        栈里保存的都是 i <b>右侧</b>的元素，且按递减排列，栈顶即右侧最近的更大者。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个元素入栈、出栈各一次，时间 <span class="hl">O(n)</span>，空间 <span class="hl2">O(n)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="arrbox">
+        <div class="arow" id="arow"></div>
+      </div>
+
+      <div class="stackbox">
+        <div class="slabel">单调递减栈（栈顶在右，存元素值）</div>
+        <div class="srow" id="srow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前元素（从右往左处理）</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>栈中元素</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>已求出结果</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前下标 · 栈 · 该元素的结果</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nums = [];
+var stack = [];
+var res = {};
+var curI = -1;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    cur: o.cur === undefined ? null : o.cur,
+    stack: o.stack === undefined ? null : o.stack,
+    res: o.res === undefined ? null : o.res,
+    popped: o.popped === undefined ? null : o.popped,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function nextGreater(){
+  stack = [];
+  res = {};
+  var n = nums.length;
+  snap({cur:n, stack:[], res:{}, line:'a1', tag:'init',
+    desc:'初始化：单调递减栈为空，结果表 res 为空。从最右端开始向左遍历。'});
+
+  for (var i = n - 1; i >= 0; i--){
+    curI = i;
+    snap({cur:i, stack:stack.slice(), res:Object.assign({}, res), line:'a2', tag:'init',
+      desc:'处理元素 i = ' + i + '，nums[' + i + '] = <b>' + nums[i] + '</b>。检查栈顶是否 ≤ 它，决定是否弹出。'});
+    while (stack.length > 0 && stack[stack.length - 1] <= nums[i]){
+      var popped = stack.pop();
+      snap({cur:i, stack:stack.slice(), res:Object.assign({}, res), popped:popped, line:'a4', tag:'pop',
+        desc:'栈顶 = ' + popped + ' ≤ nums[' + i + '] = ' + nums[i] + '，它不可能是 nums[' + i + '] 的下一个更大元素（nums[' + i + '] 更大且更靠左），<b>弹出</b>。'});
+    }
+    if (stack.length === 0){
+      res[i] = -1;
+      snap({cur:i, stack:[], res:Object.assign({}, res), popped:null, line:'a5', tag:'pop',
+        desc:'栈已空，说明 nums[' + i + '] 右侧没有比它更大的元素，res[' + i + '] = <b>−1</b>。'});
+    } else {
+      res[i] = stack[stack.length - 1];
+      snap({cur:i, stack:stack.slice(), res:Object.assign({}, res), popped:null, line:'a5', tag:'pop',
+        desc:'栈顶 = <b>' + stack[stack.length-1] + '</b>，就是 nums[' + i + '] 右侧第一个更大的元素，res[' + i + '] = ' + res[i] + '。'});
+    }
+    stack.push(nums[i]);
+    snap({cur:i, stack:stack.slice(), res:Object.assign({}, res), popped:null, line:'a6', tag:'push',
+      desc:'将 nums[' + i + '] = ' + nums[i] + ' 入栈，栈保持单调递减：' + (stack.length ? stack.join(', ') : '（空）') + '。'});
+  }
+
+  snap({cur:-1, stack:stack.slice(), res:Object.assign({}, res), line:'a7', tag:'done', done:true,
+    desc:'遍历完成。每个元素的下一个更大元素：' + nums.map(function(v,k){return 'nums[' + k + ']=' + v + '→' + (res[k]===undefined?'—':res[k]);}).join('，') + '。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  nums = arr.slice();
+  nextGreater();
+}
+
+function renderArr(st){
+  var row = $('arow');
+  var html = '';
+  for (var i = 0; i < nums.length; i++){
+    var cls = 'ch';
+    if (st.cur === i) cls += ' cur';
+    else if (st.stack && st.stack.indexOf(nums[i]) >= 0 && (st.cur !== i)) cls += ' stack';
+    else if (st.res && st.res[i] !== undefined) cls += ' done';
+    var r = (st.res && st.res[i] !== undefined) ? st.res[i] : '';
+    html += '<div class="' + cls + '"><span class="val">' + nums[i] + '</span><span class="res">' + (r === -1 ? '无' : r) + '</span><span class="idx">' + i + '</span></div>';
+  }
+  row.innerHTML = html;
+}
+
+function renderStack(st){
+  var box = $('srow');
+  var stk = st.stack || [];
+  var html = '';
+  for (var i = 0; i < stk.length; i++){
+    var cls = 'spill' + (i === stk.length - 1 ? ' top' : '');
+    html += '<span class="' + cls + '">' + stk[i] + '</span>';
+  }
+  if (!html) html = '<span class="sempty">（栈空）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  if (st.cur !== null && st.cur >= 0) chips.push('<span class="chip cc">i = <b>' + st.cur + '</b></span>');
+  chips.push('<span class="chip cs">栈 = [' + (st.stack ? st.stack.join(', ') : '空') + ']</span>');
+  if (st.cur !== null && st.cur >= 0 && st.res && st.res[st.cur] !== undefined) chips.push('<span class="chip cd">res = <b>' + st.res[st.cur] + '</b></span>');
+  if (st.done) chips.push('<span class="chip cd">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '当前处理 i = ' + (st.cur===null?'—':st.cur) + '，栈 = [' + (st.stack ? st.stack.join(', ') : '空') + ']。' +
+    '从右往左维护单调递减栈，每个元素入栈出栈各一次，O(n)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderArr(st);
+  renderStack(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [2,1,2,4,3];
+  else if ($('arrSel').value === '1') arr = [4,5,2,25];
+  else arr = [13,7,6,12];
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

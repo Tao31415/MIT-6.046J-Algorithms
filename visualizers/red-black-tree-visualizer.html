@@ -1,0 +1,1727 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>红黑树 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:240px}
+  .txtinput::placeholder{color:#5a6f8f}
+  .chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#8ea6c5;cursor:pointer;user-select:none}
+  .chk input{accent-color:#38bdf8;margin:0}
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;position:sticky;top:70px;max-height:calc(100vh - 88px);overflow-y:auto;overflow-x:auto;max-width:100%}
+  .code-card::-webkit-scrollbar{width:8px}
+  .code-card::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:11.5px;line-height:1.6;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:20px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .ln .cm{color:#6b82a3}
+  .code-note{
+    margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9db6d6;font-weight:600}
+  .code-note .em{color:#b7ecff;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  /* ---------- 可视化 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  /* 树视图 */
+  .sect{display:flex;align-items:baseline;gap:8px;margin:10px 0 8px;font-size:12px;color:#7e94b4}
+  .sect b{color:#b9ccea;font-weight:600;font-size:12.5px}
+  .sect .hint{color:#5f7699;font-size:11px;margin-left:auto}
+  .tree{
+    position:relative;width:100%;overflow-x:auto;overflow-y:hidden;
+    border:1px solid #17243c;border-radius:12px;
+    background:radial-gradient(560px 240px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .tree::-webkit-scrollbar{height:8px}
+  .tree::-webkit-scrollbar-thumb{background:#1e2e49;border-radius:8px}
+  .tcanvas{position:relative}
+  .edges,.nodes{position:absolute;left:0;top:0;width:100%;height:100%}
+  .tedge{
+    position:absolute;height:2px;background:#24354f;border-radius:2px;
+    transform-origin:0 50%;pointer-events:none;z-index:1;
+    transition:left .3s,top .3s,width .3s,transform .3s,background .2s;
+  }
+  .tedge.e-hot{background:rgba(56,189,248,.75);box-shadow:0 0 8px rgba(56,189,248,.45)}
+  .tedge.e-rot{background:rgba(251,191,36,.85);box-shadow:0 0 9px rgba(251,191,36,.5)}
+  .tnode{
+    position:absolute;width:46px;height:44px;border-radius:11px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    transform:translate(-50%,-50%);z-index:2;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    border:1px solid #2b3d5c;background:linear-gradient(180deg,#41566f,#33445c);color:#d3e2f5;
+    transition:left .3s cubic-bezier(.4,0,.2,1),top .3s cubic-bezier(.4,0,.2,1),background .2s,box-shadow .2s,border-color .2s;
+  }
+  .tnode .kv{font-size:13.5px;font-weight:700;line-height:1}
+  .tnode .kb{font-size:8.5px;opacity:.72;line-height:1;letter-spacing:.2px}
+  .tnode.black{background:linear-gradient(180deg,#2b3a52,#1d2839);color:#cfe0f5;border-color:#3d5273}
+  .tnode.red{background:linear-gradient(180deg,#fb7185,#d8394f);color:#2a0710;border-color:#ff97a8}
+  .tnode.h-z{box-shadow:0 0 0 2px var(--accent),0 0 16px rgba(56,189,248,.45)}
+  .tnode.h-p{box-shadow:0 0 0 2px var(--pivot),0 0 16px rgba(251,191,36,.4)}
+  .tnode.h-g{box-shadow:0 0 0 2px var(--leftc),0 0 16px rgba(45,212,191,.4)}
+  .tnode.h-u{box-shadow:0 0 0 2px #a78bfa,0 0 14px rgba(167,139,250,.45)}
+  .tnode.h-x{box-shadow:0 0 0 2px var(--rightc),0 0 14px rgba(251,113,133,.4)}
+  .tnode.h-w{box-shadow:0 0 0 2px #f472b6,0 0 14px rgba(244,114,182,.4)}
+  .tnode.h-rx{box-shadow:0 0 0 3px var(--accent),0 0 22px rgba(56,189,248,.75);border-color:#7dd3fc;z-index:4}
+  .tnode.h-ry{box-shadow:0 0 0 3px var(--pivot),0 0 22px rgba(251,191,36,.7);border-color:#ffe08f;z-index:4}
+  .tnode.h-rb{box-shadow:0 0 0 3px var(--leftc),0 0 22px rgba(45,212,191,.7);border-color:#7defd6;z-index:4}
+  .tnode.h-path{outline:1px dashed rgba(56,189,248,.55);outline-offset:2px}
+  .tnil{
+    position:absolute;min-width:22px;height:15px;padding:0 3px;border-radius:4px;
+    display:flex;align-items:center;justify-content:center;
+    transform:translate(-50%,-50%);z-index:2;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8px;letter-spacing:.3px;
+    background:#0a111c;border:1px solid #33455f;color:#6f8bab;
+  }
+  .tempty{
+    position:absolute;left:0;top:0;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;color:#5f7699;
+  }
+  .inorder{
+    margin-top:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;
+    color:#7e94b4;word-break:break-all;line-height:1.7;
+  }
+  .inorder b{color:#b9ccea;font-weight:600}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-pivot,.desc.t-place{border-left-color:var(--pivot)}
+  .desc.t-compare{border-left-color:#8aa3c2}
+  .desc.t-swap{border-left-color:var(--rightc)}
+  .desc.t-inc{border-left-color:var(--leftc)}
+  .desc.t-base{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-init,.desc.t-call,.desc.t-descend,.desc.t-return{border-left-color:var(--accent)}
+  .desc.t-rot{border-left-color:#f472b6}
+  .desc.t-fix{border-left-color:var(--pivot)}
+  .desc.t-del{border-left-color:#fb923c}
+  .desc.t-warn{border-left-color:var(--rightc)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.ci{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cp{border-color:#3d2f6b;background:#1a1430;color:#c4b5fd}
+
+  /* 性质面板 */
+  .panel{
+    margin-top:12px;border:1px solid #1b2942;border-radius:12px;background:#0b1524;overflow:hidden;
+  }
+  .panel-h{
+    padding:9px 12px;border-bottom:1px solid #1b2942;background:#0e1a2c;
+    font-size:12.5px;color:#b9ccea;font-weight:600;display:flex;align-items:center;gap:8px;
+  }
+  .panel-h .tagx{margin-left:auto;font-family:ui-monospace,monospace;font-size:11px;color:#8298b8;font-weight:400}
+  .plist{padding:10px 12px}
+  .prow{
+    display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.6;
+    padding:5px 8px;border-radius:8px;background:#0d1929;border:1px solid #18273f;margin-bottom:6px;
+  }
+  .prow .pmark{flex:none;font-weight:800;font-family:ui-monospace,monospace}
+  .prow.ok .pmark{color:#34d399}
+  .prow.ok{border-color:#183b34}
+  .prow.bad .pmark{color:#fb7185}
+  .prow.bad{border-color:#5d2a35;background:#180f16}
+  .prow .ptext{color:#c4d5ea}
+  .prow .ptext i{font-style:normal;color:#8298b8;font-size:11.5px}
+  .pnote{
+    margin:8px 0 2px;font-size:11.5px;line-height:1.7;color:#8298b8;
+    padding:7px 9px;border-radius:8px;background:#101c2e;border:1px dashed #23344f;
+  }
+  .pnote.warn{color:#f3c98b;border-color:#5b4718;background:#1d1809}
+  .pnote.ok{color:#7ee0bd;border-color:#1c4a3c;background:#0c2019}
+  .meterwrap{margin-top:8px}
+  .meter{height:9px;border-radius:6px;background:#131f33;border:1px solid #1e2e49;overflow:hidden}
+  .meter .fill{height:100%;background:linear-gradient(90deg,#2dd4bf,#38bdf8)}
+  .meter .fill.over{background:linear-gradient(90deg,#fbbf24,#fb7185)}
+  .meterlbl{display:flex;justify-content:space-between;font-size:11px;color:#8298b8;margin-top:5px;font-family:ui-monospace,monospace}
+
+  /* 教学要点 */
+  .notes{margin-top:14px}
+  .notes h3{margin:0 0 10px;font-size:14px;color:#b9ccea}
+  .notes ul{margin:0;padding-left:18px}
+  .notes li{margin-bottom:8px;font-size:12.8px;line-height:1.8;color:#9fb4d0}
+  .notes li b{color:#dbe8fb}
+  .notes code{
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;
+    background:#13203a;border:1px solid #1e2e49;border-radius:5px;padding:1px 5px;color:#b7ecff;
+  }
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .code-card{position:static;max-height:none;max-width:100%}
+    .wrap{padding:16px 12px 36px}
+  }
+
+  /* --- 目录导航（迁移到 visualizers 后新增） --- */
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>红黑树 · <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 13 章 · <b>Red-Black Tree（RB-TREE）</b> · 树高 ≤ 2·lg(n+1) ⇒ 查找/插入/删除都是 O(lg n) · 插入与删除的每一步都能单步回退<br>
+      配套笔记：<a class="notelink" href="../notes/53_红黑树.md"><code>notes/53_红黑树.md</code></a>（CLRS 第 13 章；红黑树属于 L10 讲次的内容）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">操作序列</span>
+    <input class="txtinput" id="opsInput" value="10,30,20,40,25,5" placeholder="10,d:20,30（数字=插入，d:数字=删除）">
+    <button class="btn primary" id="btnRun">执行序列</button>
+    <span class="lbl">样例</span>
+    <select id="kindSel">
+      <option value="rand" selected>随机插入</option>
+      <option value="mix">随机增删</option>
+      <option value="asc">递增插入</option>
+      <option value="desc">递减插入</option>
+      <option value="demo">五种修复分支</option>
+    </select>
+    <span class="lbl">数量</span>
+    <select id="sizeSel">
+      <option value="6">6</option>
+      <option value="8" selected>8</option>
+      <option value="10">10</option>
+      <option value="12">12</option>
+      <option value="16">16</option>
+      <option value="20">20</option>
+    </select>
+    <button class="btn" id="btnNew">生成</button>
+    <button class="btn" id="btnClear">清空</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+    <span class="lbl">显示</span>
+    <label class="chk"><input type="checkbox" id="ckNil" checked>NIL 叶子</label>
+    <label class="chk"><input type="checkbox" id="ckBH" checked>黑高</label>
+    <label class="chk"><input type="checkbox" id="ckProps" checked>红黑性质</label>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card" id="codeCard">
+      <div class="blk" data-blk="ri">
+        <div class="fn">RB-INSERT(T, z)</div>
+        <div class="ln" data-line="ri1"><span class="no">1</span><span>RB-INSERT(T, z)</span></div>
+        <div class="ln" data-line="ri2"><span class="no">2</span><span>  y = T.nil</span></div>
+        <div class="ln" data-line="ri3"><span class="no">3</span><span>  x = T.root</span></div>
+        <div class="ln" data-line="ri4"><span class="no">4</span><span>  <span class="cm">while</span> x ≠ T.nil</span></div>
+        <div class="ln" data-line="ri5"><span class="no">5</span><span>    y = x</span></div>
+        <div class="ln" data-line="ri6"><span class="no">6</span><span>    <span class="cm">if</span> z.key &lt; x.key</span></div>
+        <div class="ln" data-line="ri7"><span class="no">7</span><span>      x = x.left</span></div>
+        <div class="ln" data-line="ri8"><span class="no">8</span><span>    <span class="cm">else</span></span></div>
+        <div class="ln" data-line="ri9"><span class="no">9</span><span>      x = x.right</span></div>
+        <div class="ln" data-line="ri10"><span class="no">10</span><span>  z.p = y</span></div>
+        <div class="ln" data-line="ri11"><span class="no">11</span><span>  <span class="cm">if</span> y == T.nil</span></div>
+        <div class="ln" data-line="ri12"><span class="no">12</span><span>    T.root = z</span></div>
+        <div class="ln" data-line="ri13"><span class="no">13</span><span>  <span class="cm">else if</span> z.key &lt; y.key</span></div>
+        <div class="ln" data-line="ri14"><span class="no">14</span><span>    y.left = z</span></div>
+        <div class="ln" data-line="ri15"><span class="no">15</span><span>  <span class="cm">else</span></span></div>
+        <div class="ln" data-line="ri16"><span class="no">16</span><span>    y.right = z</span></div>
+        <div class="ln" data-line="ri17"><span class="no">17</span><span>  z.left = T.nil</span></div>
+        <div class="ln" data-line="ri18"><span class="no">18</span><span>  z.right = T.nil</span></div>
+        <div class="ln" data-line="ri19"><span class="no">19</span><span>  z.color = <span class="cm">RED</span></span></div>
+        <div class="ln" data-line="ri20"><span class="no">20</span><span>  RB-INSERT-FIXUP(T, z)</span></div>
+      </div>
+
+      <div class="blk" data-blk="rif">
+        <div class="fn">RB-INSERT-FIXUP(T, z) <span>← 修复红红冲突</span></div>
+        <div class="ln" data-line="rif1"><span class="no">1</span><span>RB-INSERT-FIXUP(T, z)</span></div>
+        <div class="ln" data-line="rif2"><span class="no">2</span><span>  <span class="cm">while</span> z.p.color == RED</span></div>
+        <div class="ln" data-line="rif3"><span class="no">3</span><span>    <span class="cm">if</span> z.p == z.p.p.left</span></div>
+        <div class="ln" data-line="rif4"><span class="no">4</span><span>      y = z.p.p.right   <span class="cm">▷ 叔节点</span></span></div>
+        <div class="ln" data-line="rif5"><span class="no">5</span><span>      <span class="cm">if</span> y.color == RED</span></div>
+        <div class="ln" data-line="rif6"><span class="no">6</span><span>        z.p.color = BLACK  <span class="cm">▷ case 1</span></span></div>
+        <div class="ln" data-line="rif7"><span class="no">7</span><span>        y.color = BLACK</span></div>
+        <div class="ln" data-line="rif8"><span class="no">8</span><span>        z.p.p.color = RED</span></div>
+        <div class="ln" data-line="rif9"><span class="no">9</span><span>        z = z.p.p</span></div>
+        <div class="ln" data-line="rif10"><span class="no">10</span><span>      <span class="cm">else</span></span></div>
+        <div class="ln" data-line="rif11"><span class="no">11</span><span>        <span class="cm">if</span> z == z.p.right  <span class="cm">▷ case 2 三角形</span></span></div>
+        <div class="ln" data-line="rif12"><span class="no">12</span><span>          z = z.p</span></div>
+        <div class="ln" data-line="rif13"><span class="no">13</span><span>          LEFT-ROTATE(T, z)</span></div>
+        <div class="ln" data-line="rif14"><span class="no">14</span><span>        z.p.color = BLACK  <span class="cm">▷ case 3 直线形</span></span></div>
+        <div class="ln" data-line="rif15"><span class="no">15</span><span>        z.p.p.color = RED</span></div>
+        <div class="ln" data-line="rif16"><span class="no">16</span><span>        RIGHT-ROTATE(T, z.p.p)</span></div>
+        <div class="ln" data-line="rif17"><span class="no">17</span><span>    <span class="cm">else</span>  <span class="cm">▷ 镜像分支（左右对称）</span></span></div>
+        <div class="ln" data-line="rif18"><span class="no">18</span><span>      y = z.p.p.left</span></div>
+        <div class="ln" data-line="rif19"><span class="no">19</span><span>      <span class="cm">if</span> y.color == RED  <span class="cm">▷ case 1</span></span></div>
+        <div class="ln" data-line="rif20"><span class="no">20</span><span>        z.p.color = BLACK; y.color = BLACK</span></div>
+        <div class="ln" data-line="rif21"><span class="no">21</span><span>        z.p.p.color = RED; z = z.p.p</span></div>
+        <div class="ln" data-line="rif23"><span class="no">22</span><span>      <span class="cm">else</span>  <span class="cm">▷ case 2 / case 3</span></span></div>
+        <div class="ln" data-line="rif24"><span class="no">23</span><span>        <span class="cm">if</span> z == z.p.left: z = z.p</span></div>
+        <div class="ln" data-line="rif25"><span class="no">24</span><span>           RIGHT-ROTATE(T, z)</span></div>
+        <div class="ln" data-line="rif26"><span class="no">25</span><span>        z.p.color = BLACK; z.p.p.color = RED</span></div>
+        <div class="ln" data-line="rif28"><span class="no">26</span><span>        LEFT-ROTATE(T, z.p.p)</span></div>
+        <div class="ln" data-line="rif30"><span class="no">27</span><span>  T.root.color = BLACK  <span class="cm">▷ 性质 2</span></span></div>
+      </div>
+
+      <div class="blk" data-blk="lr">
+        <div class="fn">LEFT-ROTATE(T, x) <span>← 左旋</span></div>
+        <div class="ln" data-line="lr1"><span class="no">1</span><span>LEFT-ROTATE(T, x)</span></div>
+        <div class="ln" data-line="lr2"><span class="no">2</span><span>  y = x.right</span></div>
+        <div class="ln" data-line="lr3"><span class="no">3</span><span>  x.right = y.left</span></div>
+        <div class="ln" data-line="lr4"><span class="no">4</span><span>  <span class="cm">if</span> y.left ≠ T.nil</span></div>
+        <div class="ln" data-line="lr5"><span class="no">5</span><span>    y.left.p = x</span></div>
+        <div class="ln" data-line="lr6"><span class="no">6</span><span>  y.p = x.p</span></div>
+        <div class="ln" data-line="lr7"><span class="no">7</span><span>  <span class="cm">if</span> x.p == T.nil</span></div>
+        <div class="ln" data-line="lr8"><span class="no">8</span><span>    T.root = y</span></div>
+        <div class="ln" data-line="lr9"><span class="no">9</span><span>  <span class="cm">else if</span> x == x.p.left</span></div>
+        <div class="ln" data-line="lr10"><span class="no">10</span><span>    x.p.left = y</span></div>
+        <div class="ln" data-line="lr12"><span class="no">11</span><span>  <span class="cm">else</span></span></div>
+        <div class="ln" data-line="lr13"><span class="no">12</span><span>    x.p.right = y</span></div>
+        <div class="ln" data-line="lr14"><span class="no">13</span><span>  y.left = x</span></div>
+        <div class="ln" data-line="lr15"><span class="no">14</span><span>  x.p = y</span></div>
+      </div>
+
+      <div class="blk" data-blk="rr">
+        <div class="fn">RIGHT-ROTATE(T, x) <span>← 右旋</span></div>
+        <div class="ln" data-line="rr1"><span class="no">1</span><span>RIGHT-ROTATE(T, x)</span></div>
+        <div class="ln" data-line="rr2"><span class="no">2</span><span>  y = x.left</span></div>
+        <div class="ln" data-line="rr3"><span class="no">3</span><span>  x.left = y.right</span></div>
+        <div class="ln" data-line="rr4"><span class="no">4</span><span>  <span class="cm">if</span> y.right ≠ T.nil</span></div>
+        <div class="ln" data-line="rr5"><span class="no">5</span><span>    y.right.p = x</span></div>
+        <div class="ln" data-line="rr6"><span class="no">6</span><span>  y.p = x.p</span></div>
+        <div class="ln" data-line="rr7"><span class="no">7</span><span>  <span class="cm">if</span> x.p == T.nil</span></div>
+        <div class="ln" data-line="rr8"><span class="no">8</span><span>    T.root = y</span></div>
+        <div class="ln" data-line="rr9"><span class="no">9</span><span>  <span class="cm">else if</span> x == x.p.right</span></div>
+        <div class="ln" data-line="rr10"><span class="no">10</span><span>    x.p.right = y</span></div>
+        <div class="ln" data-line="rr12"><span class="no">11</span><span>  <span class="cm">else</span></span></div>
+        <div class="ln" data-line="rr13"><span class="no">12</span><span>    x.p.left = y</span></div>
+        <div class="ln" data-line="rr14"><span class="no">13</span><span>  y.right = x</span></div>
+        <div class="ln" data-line="rr15"><span class="no">14</span><span>  x.p = y</span></div>
+      </div>
+
+      <div class="blk" data-blk="rd">
+        <div class="fn">RB-DELETE(T, z) <span>← 用后继顶替</span></div>
+        <div class="ln" data-line="rd1"><span class="no">1</span><span>RB-DELETE(T, z)</span></div>
+        <div class="ln" data-line="rd2"><span class="no">2</span><span>  y = z; y-orig-color = y.color</span></div>
+        <div class="ln" data-line="rd4"><span class="no">3</span><span>  <span class="cm">if</span> z.left == T.nil</span></div>
+        <div class="ln" data-line="rd5"><span class="no">4</span><span>    x = z.right</span></div>
+        <div class="ln" data-line="rd6"><span class="no">5</span><span>    RB-TRANSPLANT(T, z, z.right)</span></div>
+        <div class="ln" data-line="rd7"><span class="no">6</span><span>  <span class="cm">elif</span> z.right == T.nil</span></div>
+        <div class="ln" data-line="rd9"><span class="no">7</span><span>    x = z.left; RB-TRANSPLANT(T, z, z.left)</span></div>
+        <div class="ln" data-line="rd10"><span class="no">8</span><span>  <span class="cm">else</span>  <span class="cm">▷ z 有两个孩子</span></span></div>
+        <div class="ln" data-line="rd11"><span class="no">9</span><span>    y = TREE-MINIMUM(z.right)  <span class="cm">▷ 后继</span></span></div>
+        <div class="ln" data-line="rd12"><span class="no">10</span><span>    y-orig-color = y.color; x = y.right</span></div>
+        <div class="ln" data-line="rd14"><span class="no">11</span><span>    <span class="cm">if</span> y.p == z</span></div>
+        <div class="ln" data-line="rd15"><span class="no">12</span><span>      x.p = y</span></div>
+        <div class="ln" data-line="rd17"><span class="no">13</span><span>    <span class="cm">else</span></span></div>
+        <div class="ln" data-line="rd18"><span class="no">14</span><span>      RB-TRANSPLANT(T, y, y.right)</span></div>
+        <div class="ln" data-line="rd19"><span class="no">15</span><span>      y.right = z.right; y.right.p = y</span></div>
+        <div class="ln" data-line="rd20"><span class="no">16</span><span>    RB-TRANSPLANT(T, z, y)</span></div>
+        <div class="ln" data-line="rd21"><span class="no">17</span><span>    y.left = z.left; y.left.p = y</span></div>
+        <div class="ln" data-line="rd23"><span class="no">18</span><span>    y.color = z.color  <span class="cm">▷ 继承颜色</span></span></div>
+        <div class="ln" data-line="rd24"><span class="no">19</span><span>  <span class="cm">if</span> y-orig-color == BLACK</span></div>
+        <div class="ln" data-line="rd25"><span class="no">20</span><span>    RB-DELETE-FIXUP(T, x)</span></div>
+      </div>
+
+      <div class="blk" data-blk="rdf">
+        <div class="fn">RB-DELETE-FIXUP(T, x) <span>← 补回黑高</span></div>
+        <div class="ln" data-line="rdf1"><span class="no">1</span><span>RB-DELETE-FIXUP(T, x)</span></div>
+        <div class="ln" data-line="rdf2"><span class="no">2</span><span>  <span class="cm">while</span> x ≠ T.root <span class="cm">and</span> x.color == BLACK</span></div>
+        <div class="ln" data-line="rdf3"><span class="no">3</span><span>    <span class="cm">if</span> x == x.p.left</span></div>
+        <div class="ln" data-line="rdf4"><span class="no">4</span><span>      w = x.p.right   <span class="cm">▷ 兄弟</span></span></div>
+        <div class="ln" data-line="rdf5"><span class="no">5</span><span>      <span class="cm">if</span> w.color == RED  <span class="cm">▷ case 1</span></span></div>
+        <div class="ln" data-line="rdf6"><span class="no">6</span><span>        w.color = BLACK; x.p.color = RED</span></div>
+        <div class="ln" data-line="rdf8"><span class="no">7</span><span>        LEFT-ROTATE(T, x.p); w = x.p.right</span></div>
+        <div class="ln" data-line="rdf10"><span class="no">8</span><span>      <span class="cm">if</span> w.left 与 w.right 都是 BLACK  <span class="cm">▷ case 2</span></span></div>
+        <div class="ln" data-line="rdf11"><span class="no">9</span><span>        w.color = RED</span></div>
+        <div class="ln" data-line="rdf12"><span class="no">10</span><span>        x = x.p</span></div>
+        <div class="ln" data-line="rdf14"><span class="no">11</span><span>      <span class="cm">else if</span> w.right == BLACK  <span class="cm">▷ case 3</span></span></div>
+        <div class="ln" data-line="rdf15"><span class="no">12</span><span>        w.left.color = BLACK; w.color = RED</span></div>
+        <div class="ln" data-line="rdf17"><span class="no">13</span><span>        RIGHT-ROTATE(T, w); w = x.p.right</span></div>
+        <div class="ln" data-line="rdf19"><span class="no">14</span><span>      w.color = x.p.color  <span class="cm">▷ case 4</span></span></div>
+        <div class="ln" data-line="rdf20"><span class="no">15</span><span>      x.p.color = BLACK; w.right.color = BLACK</span></div>
+        <div class="ln" data-line="rdf22"><span class="no">16</span><span>      LEFT-ROTATE(T, x.p); x = T.root</span></div>
+        <div class="ln" data-line="rdf27"><span class="no">17</span><span>    <span class="cm">else</span>  <span class="cm">▷ 镜像分支</span></span></div>
+        <div class="ln" data-line="rdf28"><span class="no">18</span><span>      w = x.p.left</span></div>
+        <div class="ln" data-line="rdf29"><span class="no">19</span><span>      <span class="cm">if</span> w.color == RED: w→黑, x.p→红</span></div>
+        <div class="ln" data-line="rdf30"><span class="no">20</span><span>        RIGHT-ROTATE(T, x.p); w = x.p.left</span></div>
+        <div class="ln" data-line="rdf31"><span class="no">21</span><span>      <span class="cm">if</span> w 的两个孩子都黑: w→红, x = x.p</span></div>
+        <div class="ln" data-line="rdf32"><span class="no">22</span><span>      <span class="cm">else if</span> w.left == BLACK</span></div>
+        <div class="ln" data-line="rdf33"><span class="no">23</span><span>        w.right→黑, w→红, LEFT-ROTATE(T, w)</span></div>
+        <div class="ln" data-line="rdf34"><span class="no">24</span><span>      w.color = x.p.color; x.p→黑; w.left→黑</span></div>
+        <div class="ln" data-line="rdf36"><span class="no">25</span><span>      RIGHT-ROTATE(T, x.p); x = T.root</span></div>
+        <div class="ln" data-line="rdf38"><span class="no">26</span><span>  x.color = BLACK</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>循环不变式</b>（插入修复）：<br>
+        · 唯一可能违反的是<b>性质 4</b>（红节点的孩子必须是黑）<br>
+        · 每次迭代都把冲突「上推」一层，最多推到根 ⇒ O(lg n)<br>
+        <b>循环不变式</b>（删除修复）：<br>
+        · x 相当于「多了一个黑」的节点，需要从兄弟 w 那里借<br>
+        · 借不到就染色上推 ⇒ 最多推到根 ⇒ O(lg n)
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="sect">
+        <b>树视图</b>
+        <span>红黑树（任意形状 BST）· 横向可滚动</span>
+        <span class="hint">节点上的小字 = 该子树的<b>黑高 bh</b></span>
+      </div>
+      <div class="tree" id="tree">
+        <div class="tcanvas" id="tcanvas">
+          <div class="edges" id="edges"></div>
+          <div class="nodes" id="nodes"></div>
+        </div>
+      </div>
+      <div class="inorder" id="inorder"></div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>红节点</span>
+        <span class="lg"><i class="dot" style="background:#2b3a52"></i>黑节点</span>
+        <span class="lg"><i class="dot" style="background:#0a111c;border:1px solid #33455f"></i>NIL 叶子（哨兵）</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前节点 z</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>父 / 旋转轴</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>祖父 / 转接子树</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>叔节点</span>
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>兄弟 / 被删除</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel" id="propsPanel">
+        <div class="panel-h">
+          <span>红黑性质 · 实时验证</span>
+          <span class="tagx" id="propState"></span>
+        </div>
+        <div class="plist" id="plist"></div>
+      </div>
+
+      <div class="notes">
+        <h3>教学要点</h3>
+        <ul>
+          <li><b>为什么要红黑树？</b>普通 BST 一旦有序输入就退化成链表，查找变成 O(n)。红黑树用 5 条性质把树高锁死在 <code>2·lg(n+1)</code> 以内，于是查找/插入/删除全部是 <code>O(lg n)</code>。右侧「树高 vs 上界」实时对比当前树高与 <code>2·lg(n+1)</code>。</li>
+          <li><b>旋转不改变中序序列。</b><code>LEFT-ROTATE</code> / <code>RIGHT-ROTATE</code> 只重新接父子关系，中序遍历顺序一模一样 —— 所以旋转后仍然是二叉搜索树。旋转改变的只有「树形」和「颜色」，这两样正是红黑树控制高度的旋钮。</li>
+          <li><b>性质 4 驱动了全部修复分支。</b>新节点染成红色，只可能与红色父节点冲突（违反性质 4）。叔节点为红 ⇒ 一次变色就修好（case 1）；叔节点为黑 ⇒ 只能靠旋转把「红色」挪到合适位置（case 2 三角形先拉直，case 3 直线形再旋转+变色）。</li>
+          <li><b>插入修复与删除修复互为镜像。</b>插入是「多了一个红节点」，冲突往上推；删除是「少了一个黑节点」，缺口往下补 —— 靠兄弟节点 w 的颜色与旋转来借一个黑色。</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== CORE-START ===== */
+/* =========================================================================
+   红黑树核心算法（与视图无关，可单独抽出在 Node 中做随机对拍测试）
+   参考：CLRS 第 3 版 第 13 章 §13.1 性质 / §13.2 旋转 / §13.3 插入 / §13.4 删除
+   ========================================================================= */
+
+var nilSentinel = null;   /* NIL 哨兵叶子（黑色，被所有空孩子共享） */
+var root = null;          /* 树根 */
+var nodeCounter = 0;      /* 节点 id 计数器（id 0 留给哨兵） */
+var steps = [];           /* 每一步的不可变快照 */
+var rotCount = 0;         /* 旋转次数累计 */
+/* 阶段标记：idle=空闲 insert=插入查找中 await=已改动待修复
+   fixup=插入修复中 delete=删除中 delfix=删除修复中 done=已合法 */
+var phase = 'idle';
+var pendingAlso = null;   /* 旋转时额外高亮的伪代码行（由调用方设置） */
+
+/* 初始化哨兵：一个自环的黑色 NIL 叶子 */
+function initTree() {
+  nilSentinel = { id: 0, key: null, color: 'B', left: null, right: null, parent: null };
+  nilSentinel.left = nilSentinel;
+  nilSentinel.right = nilSentinel;
+  nilSentinel.parent = nilSentinel;
+  root = nilSentinel;
+  nodeCounter = 0;
+}
+
+/* 新建一个普通节点 */
+function newNode(key, color) {
+  nodeCounter++;
+  return {
+    id: nodeCounter, key: key, color: color,
+    left: nilSentinel, right: nilSentinel, parent: nilSentinel
+  };
+}
+
+/* 把当前树序列化成纯数据（快照用，保证每一步互不影响） */
+function serializeTree() {
+  var map = {};
+  var count = 0;
+  (function walk(n) {
+    if (n === nilSentinel) { return; }
+    count++;
+    map[n.id] = {
+      id: n.id, key: n.key, color: n.color,
+      left: n.left === nilSentinel ? null : n.left.id,
+      right: n.right === nilSentinel ? null : n.right.id,
+      parent: n.parent === nilSentinel ? null : n.parent.id
+    };
+    walk(n.left);
+    walk(n.right);
+  })(root);
+  return { nodes: map, root: root === nilSentinel ? null : root.id, count: count };
+}
+
+/* 当前树的快照（测试用） */
+function currentTree() { return serializeTree(); }
+
+/* 中序遍历：红黑树的中序序列永远等于键的升序序列 */
+function inorderKeys(tree) {
+  var out = [];
+  (function walk(id) {
+    if (id === null) { return; }
+    var n = tree.nodes[id];
+    walk(n.left);
+    out.push(n.key);
+    walk(n.right);
+  })(tree.root);
+  return out;
+}
+
+/* 分析一棵（序列化的）树：五条性质 + 黑高 + 树高 */
+function analyzeTree(tree) {
+  var nodes = tree.nodes;
+  var res = { ok: [true, true, true, true, true], bh: 0, height: 0, count: tree.count, n: tree.count };
+  var id, n;
+
+  /* 性质 1：每个节点不是红就是黑 */
+  for (id in nodes) {
+    n = nodes[id];
+    if (n.color !== 'R' && n.color !== 'B') { res.ok[0] = false; }
+  }
+
+  /* 性质 2：根是黑色（空树除外） */
+  res.ok[1] = (tree.root === null) ? true : (nodes[tree.root].color === 'B');
+
+  /* 性质 3：所有 NIL 叶子都是黑色 —— 由哨兵结构天然保证 */
+  res.ok[2] = (nilSentinel.color === 'B');
+
+  /* 性质 4：红节点的孩子都是黑色 */
+  for (id in nodes) {
+    n = nodes[id];
+    if (n.color === 'R') {
+      if (n.left !== null && nodes[n.left].color === 'R') { res.ok[3] = false; }
+      if (n.right !== null && nodes[n.right].color === 'R') { res.ok[3] = false; }
+    }
+  }
+
+  /* 性质 5：黑高相等（每条根→叶路径上的黑节点数相同） */
+  var p5 = true;
+  function bhOf(idx) {
+    if (idx === null) { return 0; }
+    var nd = nodes[idx];
+    var l = bhOf(nd.left);
+    var r = bhOf(nd.right);
+    if (l !== r) { p5 = false; }
+    return l + (nd.color === 'B' ? 1 : 0);
+  }
+  res.bh = (tree.root === null) ? 0 : bhOf(tree.root);
+  res.ok[4] = p5;
+
+  /* 树高（根到 NIL 叶子经过的边数） */
+  function depthOf(idx, d) {
+    if (idx === null) { return d; }
+    var nd = nodes[idx];
+    var a = depthOf(nd.left, d + 1);
+    var b = depthOf(nd.right, d + 1);
+    return a > b ? a : b;
+  }
+  res.height = (tree.root === null) ? 0 : depthOf(tree.root, 0);
+
+  /* 每个节点所在子树的黑高（用于在节点上标 bh） */
+  res.bhOf = function (idx) {
+    if (idx === null) { return 0; }
+    var nd = nodes[idx];
+    var l = res.bhOf(nd.left);
+    var r = res.bhOf(nd.right);
+    return l + (nd.color === 'B' ? 1 : 0);
+  };
+
+  return res;
+}
+
+/* 生成一步快照：把树、说明、伪代码行、高亮角色全部冻结下来 */
+function emit(o) {
+  var tree = serializeTree();
+  var an = analyzeTree(tree);
+  var hl = {};
+  if (o.hl) {
+    for (var i = 0; i < o.hl.length; i++) {
+      var it = o.hl[i];
+      if (!it) { continue; }
+      hl[it[0]] = it[1];
+    }
+  }
+  steps.push({
+    tree: tree,
+    desc: o.desc || '',
+    line: o.line || null,
+    also: o.also || null,
+    tag: o.tag || 'call',
+    hl: hl,
+    caseName: o.caseName || '',
+    phase: o.phase || phase,
+    rot: o.rot || null,
+    rots: rotCount,
+    an: an,
+    op: o.op || ''
+  });
+}
+
+/* ---------- 查找 ---------- */
+function findNode(key) {
+  var x = root;
+  while (x !== nilSentinel && x.key !== key) {
+    x = (key < x.key) ? x.left : x.right;
+  }
+  return (x === nilSentinel) ? null : x;
+}
+
+function treeMinimum(n) {
+  while (n.left !== nilSentinel) { n = n.left; }
+  return n;
+}
+
+/* ---------- 旋转 ---------- */
+function leftRotate(x) {
+  var y = x.right;
+  var beta = y.left;
+  var ino = inorderKeys(serializeTree());
+  emit({
+    line: 'lr2', tag: 'rot', op: '旋转',
+    also: ['lr1', 'lr3', 'lr4', 'lr5', 'lr6', 'lr7', 'lr8', 'lr9', 'lr10', 'lr12'].concat(pendingAlso || []),
+    rot: { type: 'left', x: x.id, y: y.id, beta: (beta === nilSentinel ? null : beta.id) },
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === nilSentinel ? null : beta.id, 'rb']],
+    desc: '即将执行 LEFT-ROTATE(T, ' + x.key + ')：x = ' + x.key + ' 的右孩子 y = ' + y.key +
+          ' 顶上来成为子树根；x 降为 y 的左孩子；' +
+          (beta === nilSentinel ? 'y 的左子树是 NIL' : 'y 的左子树 ' + beta.key + ' 转交给 x 的右边') + '。'
+  });
+  x.right = y.left;
+  if (y.left !== nilSentinel) { y.left.parent = x; }
+  y.parent = x.parent;
+  if (x.parent === nilSentinel) { root = y; }
+  else if (x === x.parent.left) { x.parent.left = y; }
+  else { x.parent.right = y; }
+  y.left = x;
+  x.parent = y;
+  rotCount++;
+  var ino2 = inorderKeys(serializeTree());
+  emit({
+    line: 'lr14', tag: 'rot', op: '旋转',
+    also: ['lr13', 'lr15'],
+    rot: { type: 'left', x: x.id, y: y.id, beta: (beta === nilSentinel ? null : beta.id) },
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === nilSentinel ? null : beta.id, 'rb']],
+    desc: '左旋完成：' + y.key + ' 成为该子树的根，' + x.key + ' 变成它的左孩子。' +
+          '注意 —— 旋转只改树形不改键序：中序序列旋转前后完全相同（' + ino.join(' ') + '），所以仍是二叉搜索树。'
+  });
+  pendingAlso = null;
+}
+
+function rightRotate(x) {
+  var y = x.left;
+  var beta = y.right;
+  emit({
+    line: 'rr2', tag: 'rot', op: '旋转',
+    also: ['rr1', 'rr3', 'rr4', 'rr5', 'rr6', 'rr7', 'rr8', 'rr9', 'rr10', 'rr12'].concat(pendingAlso || []),
+    rot: { type: 'right', x: x.id, y: y.id, beta: (beta === nilSentinel ? null : beta.id) },
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === nilSentinel ? null : beta.id, 'rb']],
+    desc: '即将执行 RIGHT-ROTATE(T, ' + x.key + ')：x = ' + x.key + ' 的左孩子 y = ' + y.key +
+          ' 顶上来成为子树根；x 降为 y 的右孩子；' +
+          (beta === nilSentinel ? 'y 的右子树是 NIL' : 'y 的右子树 ' + beta.key + ' 转交给 x 的左边') + '。'
+  });
+  x.left = y.right;
+  if (y.right !== nilSentinel) { y.right.parent = x; }
+  y.parent = x.parent;
+  if (x.parent === nilSentinel) { root = y; }
+  else if (x === x.parent.right) { x.parent.right = y; }
+  else { x.parent.left = y; }
+  y.right = x;
+  x.parent = y;
+  rotCount++;
+  emit({
+    line: 'rr14', tag: 'rot', op: '旋转',
+    also: ['rr13', 'rr15'],
+    rot: { type: 'right', x: x.id, y: y.id, beta: (beta === nilSentinel ? null : beta.id) },
+    hl: [[x.id, 'rx'], [y.id, 'ry'], [beta === nilSentinel ? null : beta.id, 'rb']],
+    desc: '右旋完成：' + y.key + ' 成为该子树的根，' + x.key + ' 变成它的右孩子。' +
+          '旋转只改树形不改键序，中序序列保持不变 ⇒ 仍是二叉搜索树。'
+  });
+  pendingAlso = null;
+}
+
+/* ---------- RB-INSERT ---------- */
+function rbInsert(key) {
+  phase = 'insert';
+  var z = newNode(key, 'R');
+  var y = nilSentinel;
+  var x = root;
+  var path = [];
+  emit({
+    line: 'ri1', tag: 'call', op: '插入',
+    also: ['ri2', 'ri3'],
+    desc: 'RB-INSERT(T, z)：准备插入 z = ' + key + '。新节点一律先染成 RED（红色不增加黑高，' +
+          '插入只会破坏性质 4，不会破坏性质 5）。'
+  });
+  while (x !== nilSentinel) {
+    y = x;
+    if (z.key < x.key) {
+      path.push([x.id, 'path']);
+      emit({
+        line: 'ri6', tag: 'descend', op: '插入',
+        also: ['ri4', 'ri5', 'ri7'],
+        hl: path.concat([[x.id, 'z']]),
+        desc: 'z.key (' + key + ') < ' + x.key + ' ⇒ 往左子树走，当前节点 ' + x.key + '。'
+      });
+      x = x.left;
+    } else {
+      path.push([x.id, 'path']);
+      emit({
+        line: 'ri8', tag: 'descend', op: '插入',
+        also: ['ri4', 'ri5', 'ri9'],
+        hl: path.concat([[x.id, 'z']]),
+        desc: 'z.key (' + key + ') ≥ ' + x.key + ' ⇒ 往右子树走，当前节点 ' + x.key + '。'
+      });
+      x = x.right;
+    }
+  }
+  /* 从这里开始树被改动（挂上红色 z），性质 4 可能暂时被破坏 */
+  phase = 'await';
+  z.parent = y;
+  if (y === nilSentinel) { root = z; }
+  else if (z.key < y.key) { y.left = z; }
+  else { y.right = z; }
+  emit({
+    line: (y === nilSentinel) ? 'ri12' : (z.key < y.key ? 'ri14' : 'ri16'),
+    tag: 'place', op: '插入',
+    also: ['ri10', 'ri11', 'ri13', 'ri15', 'ri17', 'ri18'],
+    hl: [[z.id, 'z'], [y === nilSentinel ? null : y.id, 'p']],
+    desc: 'z.p = y 后把 z 挂上去：' + (y === nilSentinel ? '（空树，z 直接成为根）' :
+          y.key + ' 的' + (z.key < y.key ? '左' : '右') + '孩子位置') +
+          '；z 的左右孩子都置为 NIL。'
+  });
+  emit({
+    line: 'ri19', tag: 'init', op: '插入',
+    also: ['ri17', 'ri18'],
+    hl: [[z.id, 'z'], [y === nilSentinel ? null : y.id, 'p']],
+    desc: 'z.color = RED：z 是红色叶节点（左、右孩子都是 NIL）。' +
+          '若它的父节点也是红色，就出现了「红红冲突」，需要 RB-INSERT-FIXUP 修复。'
+  });
+  emit({
+    line: 'ri20', tag: 'call', op: '插入',
+    hl: [[z.id, 'z'], [y === nilSentinel ? null : y.id, 'p']],
+    desc: '调用 RB-INSERT-FIXUP(T, z)：如果 z 的父节点是红色，就进入修复循环。'
+  });
+  rbInsertFixup(z);
+}
+
+function rbInsertFixup(z) {
+  phase = 'fixup';
+  var guard = 0;
+  emit({
+    line: 'rif1', tag: 'fix', op: '修复', caseName: '开始',
+    also: ['rif2'],
+    desc: 'RB-INSERT-FIXUP(T, z)：只要 z 的父节点是红色就继续修（性质 4）。' +
+          '叔节点的颜色决定了走哪个分支。'
+  });
+  while (z.parent.color === 'R' && guard++ < 400) {
+    var p = z.parent;
+    var g = p.parent;
+    var isLeft = (p === g.left);
+    var uncle = isLeft ? g.right : g.left;
+
+    if (uncle.color === 'R') {
+      /* ---- case 1：叔节点是红色 ---- */
+      emit({
+        line: isLeft ? 'rif5' : 'rif19', tag: 'fix', op: '修复', caseName: 'case 1',
+        also: isLeft ? ['rif3', 'rif4'] : ['rif17', 'rif18'],
+        hl: [[z.id, 'z'], [p.id, 'p'], [g.id, 'g'], [uncle.id, 'u']],
+        desc: 'case 1（叔节点 u = ' + uncle.key + ' 是红色）：p = ' + p.key + ' 与 u 同时染黑、' +
+              '祖父 g = ' + g.key + ' 染红，然后把 z 移到 g 继续向上。' +
+              '直观理解：p 与 u 是兄弟，一个变黑另一个不变会让两条路径黑高不同，所以要「一起变黑」；' +
+              'g 变红后它的两个孩子都是黑的，性质 4 重新满足。'
+      });
+      p.color = 'B';
+      uncle.color = 'B';
+      g.color = 'R';
+      emit({
+        line: isLeft ? 'rif6' : 'rif20', tag: 'fix', op: '修复', caseName: 'case 1',
+        also: isLeft ? ['rif7', 'rif8'] : [],
+        hl: [[z.id, 'z'], [p.id, 'p'], [g.id, 'g'], [uncle.id, 'u']],
+        desc: '变色完成：' + p.key + ' → 黑、' + uncle.key + ' → 黑、' + g.key + ' → 红。' +
+              '此时 g 子树的两条路径黑高相同（黑节点 +1 后抵消），性质 5 在这一层被保住。'
+      });
+      z = g;
+      emit({
+        line: isLeft ? 'rif9' : 'rif21', tag: 'fix', op: '修复', caseName: 'case 1',
+        hl: [[z.id, 'z'], [g.id, 'g']],
+        desc: 'z 移到祖父 ' + g.key + '（红色）继续向上修复；若 g 是根则循环结束。'
+      });
+    } else {
+      var triangle = isLeft ? (z === p.right) : (z === p.left);
+      if (triangle) {
+        /* ---- case 2：三角形 ---- */
+        emit({
+          line: isLeft ? 'rif11' : 'rif24', tag: 'fix', op: '修复', caseName: 'case 2',
+          also: isLeft ? ['rif10'] : ['rif23'],
+          hl: [[z.id, 'z'], [p.id, 'p'], [g.id, 'g'], [uncle.id, 'u']],
+          desc: 'case 2（叔节点是黑色，且 z 是父节点 p 的' + (isLeft ? '右' : '左') + '孩子）：' +
+                g.key + ' → ' + p.key + ' → ' + z.key + ' 构成「三角形」（' + (isLeft ? 'LR' : 'RL') + ' 型折线）。' +
+                '先把 ' + p.key + ' 旋转下去，让三点连成一条直线，再走 case 3。'
+        });
+        z = p;
+        pendingAlso = isLeft ? ['rif12', 'rif13'] : ['rif25'];
+        if (isLeft) { leftRotate(z); } else { rightRotate(z); }
+      }
+      /* ---- case 3：直线形 ---- */
+      var pn = z.parent;
+      var gn = z.parent.parent;
+      emit({
+        line: isLeft ? 'rif14' : 'rif26', tag: 'fix', op: '修复', caseName: 'case 3',
+        also: isLeft ? ['rif10'] : ['rif23'],
+        hl: [[z.id, 'z'], [pn.id, 'p'], [gn.id, 'g'], [uncle.id, 'u']],
+        desc: 'case 3（叔节点是黑色，' + gn.key + ' → ' + pn.key + ' → ' + z.key + ' 构成「直线形」（' +
+              (isLeft ? 'LL' : 'RR') + ' 型））：把中间节点 ' + pn.key + ' 染黑、祖父 ' + gn.key + ' 染红，' +
+              '再对 ' + gn.key + ' 做 ' + (isLeft ? 'RIGHT-ROTATE（右旋）' : 'LEFT-ROTATE（左旋）') + '。'
+      });
+      pn.color = 'B';
+      gn.color = 'R';
+      emit({
+        line: isLeft ? 'rif15' : 'rif26', tag: 'fix', op: '修复', caseName: 'case 3',
+        hl: [[pn.id, 'p'], [gn.id, 'g']],
+        desc: '变色完成：' + pn.key + ' → 黑、' + gn.key + ' → 红。' +
+              '「中间变黑 + 顶上变红」使这棵子树的黑高保持不变，性质 5 得以修复；' +
+              '而旋转把红黑关系重新排开，性质 4 也满足了。'
+      });
+      pendingAlso = isLeft ? ['rif16'] : ['rif28'];
+      if (isLeft) { rightRotate(gn); } else { leftRotate(gn); }
+    }
+  }
+  emit({
+    line: 'rif30', tag: 'fix', op: '修复', caseName: '收尾',
+    hl: [[root.id, 'z']],
+    desc: '修复循环结束：z 的父节点已经是黑色（性质 4 成立）。最后强制把根染成黑色（性质 2）。'
+  });
+  root.color = 'B';
+  phase = 'done';
+  emit({
+    line: null, tag: 'finish', op: '插入完成',
+    hl: [[root.id, 'z']],
+    desc: '根已染成黑色，五条红黑性质全部成立 ✓ —— 插入修复结束。'
+  });
+}
+
+/* ---------- RB-DELETE ---------- */
+function transplant(u, v) {
+  if (u.parent === nilSentinel) { root = v; }
+  else if (u === u.parent.left) { u.parent.left = v; }
+  else { u.parent.right = v; }
+  v.parent = u.parent;
+}
+
+function rbDelete(key) {
+  phase = 'delete';
+  var z = findNode(key);
+  if (z === null) {
+    emit({
+      line: 'rd1', tag: 'warn', op: '删除',
+      desc: '树里找不到键 ' + key + '，删除无效（什么也没发生）。'
+    });
+    return;
+  }
+  emit({
+    line: 'rd1', tag: 'del', op: '删除',
+    also: ['rd2'],
+    hl: [[z.id, 'w']],
+    desc: 'RB-DELETE(T, z)：要删除 z = ' + key + '。' +
+          'z 若有两个孩子，不能直接摘掉 —— 必须让「后继」（z 右子树里最小的节点）顶替它，' +
+          '后继继承 z 的颜色。被真正移走的其实是后继。'
+  });
+
+  var y = z;
+  var yOrigColor = y.color;
+  var x = null;
+
+  if (z.left === nilSentinel) {
+    x = z.right;
+    phase = 'await';
+    emit({
+      line: 'rd6', tag: 'del', op: '删除',
+      also: ['rd4', 'rd5'],
+      hl: [[z.id, 'w'], [x === nilSentinel ? null : x.id, 'x']],
+      desc: 'z 没有左孩子 ⇒ 直接把右孩子接到 z 的位置上（' +
+            (x === nilSentinel ? 'NIL' : '子树根 ' + x.key) + '）。'
+    });
+    transplant(z, z.right);
+  } else if (z.right === nilSentinel) {
+    x = z.left;
+    phase = 'await';
+    emit({
+      line: 'rd9', tag: 'del', op: '删除',
+      also: ['rd7'],
+      hl: [[z.id, 'w'], [x === nilSentinel ? null : x.id, 'x']],
+      desc: 'z 没有右孩子 ⇒ 直接把左孩子接到 z 的位置上（' +
+            (x === nilSentinel ? 'NIL' : '子树根 ' + x.key) + '）。'
+    });
+    transplant(z, z.left);
+  } else {
+    y = treeMinimum(z.right);
+    yOrigColor = y.color;
+    x = y.right;
+    emit({
+      line: 'rd11', tag: 'del', op: '删除',
+      also: ['rd10'],
+      hl: [[z.id, 'w'], [y.id, 'y']],
+      desc: 'z 有两个孩子 ⇒ 找后继 y = ' + y.key + '（z 右子树里最小的节点，' +
+            '也就是中序序列中紧跟在 z 后面的那个键）。y 将顶替 z 的位置。'
+    });
+    if (y.parent === z) {
+      x.parent = y;
+    } else {
+      transplant(y, y.right);
+      y.right = z.right;
+      y.right.parent = y;
+    }
+    phase = 'await';
+    transplant(z, y);
+    y.left = z.left;
+    y.left.parent = y;
+    y.color = z.color;
+    emit({
+      line: 'rd23', tag: 'del', op: '删除',
+      also: ['rd12', 'rd14', 'rd15', 'rd17', 'rd18', 'rd19', 'rd20', 'rd21'],
+      hl: [[y.id, 'y'], [z.id, 'w']],
+      desc: '顶替完成：' + y.key + ' 站到了 ' + z.key + ' 的位置上，并继承 z 的颜色（' +
+            (y.color === 'B' ? '黑' : '红') + '）。z 原本的左右子树分别挂到 y 的左右。' +
+            '注意：真正从树里消失的是 y，它原来的颜色是 ' + (yOrigColor === 'B' ? '黑色' : '红色') + '。'
+    });
+  }
+
+  if (yOrigColor === 'B') {
+    emit({
+      line: 'rd25', tag: 'fix', op: '修复', caseName: '需要修复',
+      also: ['rd24'],
+      hl: [[x === nilSentinel ? null : x.id, 'x']],
+      desc: '被移走的 y 原本是黑色 ⇒ 树里「少了一个黑节点」，所有经过它的路径黑高都少了 1，' +
+            '性质 5 被破坏 ⇒ 需要 RB-DELETE-FIXUP 把这个黑色补回来。'
+    });
+    rbDeleteFixup(x);
+  } else {
+    phase = 'done';
+    emit({
+      line: 'rd24', tag: 'del', op: '删除',
+      desc: '被移走的 y 原本是红色 ⇒ 红节点不计入黑高，所有路径的黑高没有变化，' +
+            '性质 5 依然成立，不需要修复。'
+    });
+  }
+  phase = 'done';
+  emit({
+    line: 'rd1', tag: 'finish', op: '删除',
+    desc: 'RB-DELETE 完成：' + key + ' 已从树中移除，五条红黑性质全部成立。'
+  });
+}
+
+function rbDeleteFixup(x) {
+  phase = 'delfix';
+  var guard = 0;
+  emit({
+    line: 'rdf1', tag: 'fix', op: '修复', caseName: '删除修复',
+    also: ['rdf2'],
+    hl: [[x === nilSentinel ? null : x.id, 'x']],
+    desc: 'RB-DELETE-FIXUP(T, x)：x 现在相当于「多了一个黑」的节点（双黑）。' +
+          '只要 x 不是根且是黑色，就向兄弟 w 借一个黑色（或染色上推）。'
+  });
+  while (x !== root && x.color === 'B' && guard++ < 400) {
+    if (x === x.parent.left) {
+      var w = x.parent.right;
+      if (w.color === 'R') {
+        emit({
+          line: 'rdf5', tag: 'fix', op: '修复', caseName: 'case 1',
+          also: ['rdf3', 'rdf4', 'rdf6'],
+          hl: [[x.id, 'x'], [w.id, 'w'], [x.parent.id, 'p']],
+          desc: 'case 1（兄弟 w = ' + w.key + ' 是红色）：把 w 染黑、父节点染红，再对父节点做左旋，' +
+                '换上来一个黑色兄弟。case 1 本身不补黑高，只是把局面转成 case 2/3/4。'
+        });
+        w.color = 'B';
+        x.parent.color = 'R';
+        leftRotate(x.parent);
+        w = x.parent.right;
+        emit({
+          line: 'rdf8', tag: 'fix', op: '修复', caseName: 'case 1',
+          hl: [[x.id, 'x'], [w.id, 'w']],
+          desc: '旋转后新的兄弟 w = ' + (w === nilSentinel ? 'NIL' : w.key) + ' 一定是黑色。'
+        });
+      }
+      if (w.left.color === 'B' && w.right.color === 'B') {
+        emit({
+          line: 'rdf10', tag: 'fix', op: '修复', caseName: 'case 2',
+          also: ['rdf11'],
+          hl: [[x.id, 'x'], [w.id, 'w']],
+          desc: 'case 2（兄弟 w = ' + (w === nilSentinel ? 'NIL' : w.key) + ' 的两个孩子都是黑色）：' +
+                '借不到黑色 ⇒ 把 w 染红，让「欠下的那个黑」上推到父节点（x = x.p）。'
+        });
+        w.color = 'R';
+        x = x.parent;
+        emit({
+          line: 'rdf12', tag: 'fix', op: '修复', caseName: 'case 2',
+          hl: [[x === nilSentinel ? null : x.id, 'x']],
+          desc: 'x 上移到 ' + (x === nilSentinel ? 'NIL' : x.key) + '，欠下的黑高跟着往上一层走。'
+        });
+      } else {
+        if (w.right.color === 'B') {
+          emit({
+            line: 'rdf14', tag: 'fix', op: '修复', caseName: 'case 3',
+            also: ['rdf15', 'rdf17'],
+            hl: [[x.id, 'x'], [w.id, 'w'], [w.left === nilSentinel ? null : w.left.id, 'rb']],
+            desc: 'case 3（兄弟 w 的「远儿子」w.right 是黑色，「近儿子」w.left 是红色）：' +
+                  '把近儿子染黑、w 染红，再对 w 做右旋 —— 局面转成 case 4。'
+          });
+          w.left.color = 'B';
+          w.color = 'R';
+          rightRotate(w);
+          w = x.parent.right;
+        }
+        emit({
+          line: 'rdf19', tag: 'fix', op: '修复', caseName: 'case 4',
+          also: ['rdf20'],
+          hl: [[x.id, 'x'], [w.id, 'w'], [w.right === nilSentinel ? null : w.right.id, 'rb']],
+          desc: 'case 4（兄弟 w 的远儿子是红色）：w 继承父节点的颜色、父节点染黑、w.right 染黑，' +
+                '再对父节点做左旋 —— 这一步真正把「欠下的黑色」补给了 x，性质 5 恢复。'
+        });
+        w.color = x.parent.color;
+        x.parent.color = 'B';
+        w.right.color = 'B';
+        leftRotate(x.parent);
+        x = root;
+        emit({
+          line: 'rdf22', tag: 'fix', op: '修复', caseName: 'case 4',
+          hl: [[x.id, 'x']],
+          desc: '旋转完成，双黑被消解，x = T.root，删除修复结束。'
+        });
+      }
+    } else {
+      var w2 = x.parent.left;
+      if (w2.color === 'R') {
+        emit({
+          line: 'rdf29', tag: 'fix', op: '修复', caseName: 'case 1',
+          also: ['rdf27', 'rdf28'],
+          hl: [[x.id, 'x'], [w2.id, 'w'], [x.parent.id, 'p']],
+          desc: 'case 1（镜像分支）：兄弟 w = ' + w2.key + ' 是红色 ⇒ w 染黑、父节点染红，再对父节点做右旋。'
+        });
+        w2.color = 'B';
+        x.parent.color = 'R';
+        rightRotate(x.parent);
+        w2 = x.parent.left;
+        emit({
+          line: 'rdf30', tag: 'fix', op: '修复', caseName: 'case 1',
+          hl: [[x.id, 'x'], [w2.id, 'w']],
+          desc: '旋转后新的兄弟 w = ' + (w2 === nilSentinel ? 'NIL' : w2.key) + ' 一定是黑色。'
+        });
+      }
+      if (w2.left.color === 'B' && w2.right.color === 'B') {
+        emit({
+          line: 'rdf31', tag: 'fix', op: '修复', caseName: 'case 2',
+          also: ['rdf27', 'rdf28'],
+          hl: [[x.id, 'x'], [w2.id, 'w']],
+          desc: 'case 2（镜像分支）：w 的两个孩子都是黑色 ⇒ w 染红，欠下的黑高上推给父节点。'
+        });
+        w2.color = 'R';
+        x = x.parent;
+        emit({
+          line: 'rdf31', tag: 'fix', op: '修复', caseName: 'case 2',
+          hl: [[x === nilSentinel ? null : x.id, 'x']],
+          desc: 'x 上移到 ' + (x === nilSentinel ? 'NIL' : x.key) + '。'
+        });
+      } else {
+        if (w2.left.color === 'B') {
+          emit({
+            line: 'rdf32', tag: 'fix', op: '修复', caseName: 'case 3',
+            also: ['rdf33'],
+            hl: [[x.id, 'x'], [w2.id, 'w'], [w2.right === nilSentinel ? null : w2.right.id, 'rb']],
+            desc: 'case 3（镜像分支）：w 的远儿子 w.left 是黑色 ⇒ 把近儿子染黑、w 染红，再对 w 做左旋。'
+          });
+          w2.right.color = 'B';
+          w2.color = 'R';
+          leftRotate(w2);
+          w2 = x.parent.left;
+        }
+        emit({
+          line: 'rdf34', tag: 'fix', op: '修复', caseName: 'case 4',
+          also: ['rdf36'],
+          hl: [[x.id, 'x'], [w2.id, 'w'], [w2.left === nilSentinel ? null : w2.left.id, 'rb']],
+          desc: 'case 4（镜像分支）：w 的远儿子是红色 ⇒ 借一个黑色给 x，旋转后双黑消解。'
+        });
+        w2.color = x.parent.color;
+        x.parent.color = 'B';
+        w2.left.color = 'B';
+        rightRotate(x.parent);
+        x = root;
+        emit({
+          line: 'rdf36', tag: 'fix', op: '修复', caseName: 'case 4',
+          hl: [[x.id, 'x']],
+          desc: '旋转完成，双黑被消解，x = T.root，删除修复结束。'
+        });
+      }
+    }
+  }
+  emit({
+    line: 'rdf38', tag: 'fix', op: '修复', caseName: '收尾',
+    hl: [[x === nilSentinel ? null : x.id, 'x']],
+    desc: 'x.color = BLACK：把最后一个「双黑」涂黑，性质 5 与性质 4 全部恢复。'
+  });
+  x.color = 'B';
+  phase = 'done';
+  emit({
+    line: null, tag: 'finish', op: '修复完成',
+    hl: [[x === nilSentinel ? null : x.id, 'x']],
+    desc: '双黑已消解，五条红黑性质全部成立 ✓ —— 删除修复结束。'
+  });
+}
+
+/* ---------- 操作序列 ---------- */
+function parseOps(raw) {
+  var ops = [];
+  var toks = String(raw || '').split(/[^0-9a-zA-Z]+/);
+  for (var i = 0; i < toks.length; i++) {
+    var t = toks[i];
+    if (!t) { continue; }
+    var m = /^d(\d+)$/i.exec(t);
+    if (m) { ops.push({ op: 'del', key: parseInt(m[1], 10) }); continue; }
+    m = /^i(\d+)$/i.exec(t);
+    if (m) { ops.push({ op: 'ins', key: parseInt(m[1], 10) }); continue; }
+    m = /^(\d+)$/.exec(t);
+    if (m) { ops.push({ op: 'ins', key: parseInt(m[1], 10) }); }
+  }
+  return ops;
+}
+
+/* 按操作序列重建整棵树并生成全部步骤 */
+function buildSteps(ops) {
+  initTree();
+  steps = [];
+  rotCount = 0;
+  phase = 'idle';
+  emit({
+    line: null, tag: 'init', op: '初始化',
+    desc: '初始状态：一棵空的红黑树，只有一个黑色的 NIL 哨兵叶子。' +
+          '接下来依次执行 ' + ops.length + ' 个操作，每一步都可单步回退。'
+  });
+  for (var i = 0; i < ops.length; i++) {
+    if (ops[i].op === 'ins') { rbInsert(ops[i].key); }
+    else { rbDelete(ops[i].key); }
+  }
+  var an = analyzeTree(serializeTree());
+  var allOk = an.ok[0] && an.ok[1] && an.ok[2] && an.ok[3] && an.ok[4];
+  emit({
+    line: null, tag: 'finish', op: '完成',
+    desc: '全部操作执行完毕：节点数 ' + an.count + '，树高 ' + an.height + '，黑高 ' + an.bh + '，' +
+          '累计旋转 ' + rotCount + ' 次。' +
+          (allOk ? '五条红黑性质全部成立 ✓' : '注意：还有性质不满足 ✗') +
+          '（树高上界 2·lg(' + (an.count + 1) + ') ≈ ' + (2 * Math.log(an.count + 1)).toFixed(2) + '）'
+  });
+}
+/* ===== CORE-END ===== */
+
+/* ===== 视图层 ===== */
+var $ = function (id) { return document.getElementById(id); };
+
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+var nodeEls = {};        /* id -> {el, kv, kb} 复用节点 DOM 以便做过渡动画 */
+var showNil = true;
+var showBH = true;
+var showProps = true;
+
+/* ---------- 树布局 ----------
+   红黑树是任意形状的 BST：x 用「叶子打包」算（按中序顺序把叶子依次排开，
+   内部节点取左右子树之间的中点），y 取深度；最后逐层做最小间距修正，
+   保证同一层的节点不会互相压住。 */
+var LEVEL_H = 78, NODE_W = 46, UNIT_W = 54, PAD_X = 34, PAD_Y = 32;
+
+function layoutTree(tree) {
+  var nodes = tree.nodes;
+  var xmap = {}, dmap = {}, order = [];
+  var slot = 0;
+
+  function visit(id, d) {
+    if (id === null) { return null; }
+    var n = nodes[id];
+    dmap[id] = d;
+    var L = (n.left !== null) ? visit(n.left, d + 1) : null;
+    var R = (n.right !== null) ? visit(n.right, d + 1) : null;
+    var f, l, px;
+    if (!L && !R) { px = slot; f = slot; l = slot; slot++; }
+    else if (L && R) { f = L.f; l = R.l; px = (L.l + R.f) / 2; }
+    else if (L) { f = L.f; l = L.l; px = L.f - 0.35; }
+    else { f = R.f; l = R.l; px = R.l + 0.35; }
+    xmap[id] = px;
+    order.push(id);
+    return { f: f, l: l };
+  }
+
+  if (tree.root !== null) { visit(tree.root, 0); }
+
+  /* 逐层保证最小间距（1 单位 = UNIT_W 像素） */
+  var byDepth = {};
+  for (var i = 0; i < order.length; i++) {
+    var d = dmap[order[i]];
+    if (!byDepth[d]) { byDepth[d] = []; }
+    byDepth[d].push(order[i]);
+  }
+  for (var k in byDepth) {
+    var arr = byDepth[k];
+    arr.sort(function (a, b) { return xmap[a] - xmap[b]; });
+    for (var j = 1; j < arr.length; j++) {
+      if (xmap[arr[j]] < xmap[arr[j - 1]] + 1) { xmap[arr[j]] = xmap[arr[j - 1]] + 1; }
+    }
+  }
+
+  var minX = Infinity, maxX = -Infinity, maxD = 0;
+  for (var id2 in xmap) {
+    if (xmap[id2] < minX) { minX = xmap[id2]; }
+    if (xmap[id2] > maxX) { maxX = xmap[id2]; }
+    if (dmap[id2] > maxD) { maxD = dmap[id2]; }
+  }
+  if (!isFinite(minX)) { minX = 0; maxX = 0; }
+
+  var pos = {};
+  for (var id3 in xmap) {
+    pos[id3] = { x: PAD_X + (xmap[id3] - minX) * UNIT_W, y: PAD_Y + dmap[id3] * LEVEL_H };
+  }
+  var w = PAD_X * 2 + (maxX - minX) * UNIT_W + NODE_W;
+  var h = PAD_Y * 2 + (maxD + 1) * LEVEL_H;
+  return { pos: pos, w: w, h: h, maxDepth: maxD, xmap: xmap, dmap: dmap };
+}
+
+function renderTree(st) {
+  var tree = st.tree;
+  var box = $('tree');
+  var canvas = $('tcanvas');
+  var edgesBox = $('edges');
+  var nodesBox = $('nodes');
+
+  var lay = layoutTree(tree);
+  box.style.height = Math.max(190, lay.h) + 'px';
+  canvas.style.width = lay.w + 'px';
+  canvas.style.height = lay.h + 'px';
+
+  edgesBox.innerHTML = '';
+  nodesBox.innerHTML = '';
+
+  if (tree.count === 0) {
+    var em = document.createElement('div');
+    em.className = 'tempty';
+    em.textContent = '（空树：只有一个黑色的 NIL 哨兵叶子）';
+    nodesBox.appendChild(em);
+    return lay;
+  }
+
+  var hot = {};
+  for (var hid in st.hl) { hot[hid] = true; }
+
+  /* 连线 */
+  for (var id in tree.nodes) {
+    var n = tree.nodes[id];
+    if (n.parent === null) { continue; }
+    var p = lay.pos[n.parent];
+    var c = lay.pos[id];
+    if (!p || !c) { continue; }
+    var dx = c.x - p.x, dy = c.y - p.y;
+    var e = document.createElement('div');
+    var cls = 'tedge';
+    if (st.rot && (st.rot.x === n.parent || st.rot.x === id || st.rot.y === n.parent || st.rot.y === id)) {
+      cls += ' e-rot';
+    } else if (hot[n.parent] || hot[id]) {
+      cls += ' e-hot';
+    }
+    e.className = cls;
+    e.style.left = p.x + 'px';
+    e.style.top = p.y + 'px';
+    e.style.width = Math.sqrt(dx * dx + dy * dy) + 'px';
+    e.style.transform = 'rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)';
+    edgesBox.appendChild(e);
+  }
+
+  /* 节点 */
+  for (var id2 in tree.nodes) {
+    var nd = tree.nodes[id2];
+    var rec = nodeEls[nd.id];
+    if (!rec) {
+      var el = document.createElement('div');
+      el.className = 'tnode';
+      var kv = document.createElement('span');
+      kv.className = 'kv';
+      var kb = document.createElement('span');
+      kb.className = 'kb';
+      el.appendChild(kv);
+      el.appendChild(kb);
+      nodesBox.appendChild(el);
+      rec = { el: el, kv: kv, kb: kb };
+      nodeEls[nd.id] = rec;
+    }
+    var role = st.hl[nd.id];
+    var cls2 = 'tnode ' + (nd.color === 'R' ? 'red' : 'black');
+    if (role) { cls2 += ' h-' + role; }
+    rec.el.className = cls2;
+    rec.kv.textContent = String(nd.key);
+    rec.kb.textContent = showBH ? ('bh ' + st.an.bhOf(id2)) : '';
+    rec.kb.style.display = showBH ? '' : 'none';
+    var p2 = lay.pos[nd.id];
+    rec.el.style.left = p2.x + 'px';
+    rec.el.style.top = p2.y + 'px';
+  }
+
+  /* 清理已经不在树里的节点 */
+  for (var old in nodeEls) {
+    if (!tree.nodes[old]) {
+      var oe = nodeEls[old].el;
+      if (oe && oe.parentNode) { oe.parentNode.removeChild(oe); }
+      delete nodeEls[old];
+    }
+  }
+
+  /* NIL 叶子 */
+  if (showNil) {
+    for (var id3 in tree.nodes) {
+      var n3 = tree.nodes[id3];
+      var p3 = lay.pos[id3];
+      if (n3.left === null) {
+        var nl = document.createElement('div');
+        nl.className = 'tnil';
+        nl.textContent = 'NIL';
+        nl.style.left = (p3.x - UNIT_W * 0.44) + 'px';
+        nl.style.top = (p3.y + LEVEL_H * 0.56) + 'px';
+        nodesBox.appendChild(nl);
+      }
+      if (n3.right === null) {
+        var nr = document.createElement('div');
+        nr.className = 'tnil';
+        nr.textContent = 'NIL';
+        nr.style.left = (p3.x + UNIT_W * 0.44) + 'px';
+        nr.style.top = (p3.y + LEVEL_H * 0.56) + 'px';
+        nodesBox.appendChild(nr);
+      }
+    }
+  }
+
+  return lay;
+}
+
+/* ---------- 伪代码高亮 ---------- */
+function renderCode(st) {
+  var lines = document.querySelectorAll('.ln');
+  var ids = {};
+  if (st.line) { ids[st.line] = true; }
+  if (st.also) {
+    for (var i = 0; i < st.also.length; i++) { ids[st.also[i]] = true; }
+  }
+  for (var j = 0; j < lines.length; j++) {
+    var id = lines[j].getAttribute('data-line');
+    lines[j].classList.toggle('active', !!ids[id]);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++) {
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', Object.keys(ids).length > 0 && !has);
+  }
+}
+
+/* ---------- 状态 / 信息片 ---------- */
+function pill(cls, label, value) {
+  return '<span class="chip ' + cls + '">' + label + ' = <b>' + value + '</b></span>';
+}
+
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var an = st.an;
+  var chips = [];
+  if (st.op) { chips.push(pill('', '当前操作', st.op)); }
+  if (st.caseName) { chips.push(pill('cp', '分支', st.caseName)); }
+  chips.push(pill('', '节点数', an.count));
+  chips.push(pill('', '树高 h', an.height));
+  chips.push(pill('ci', '黑高 bh', an.bh));
+  chips.push(pill('cx', '旋转次数', st.rots));
+  var bad = [];
+  for (var i = 0; i < 5; i++) { if (!an.ok[i]) { bad.push(i + 1); } }
+  chips.push(bad.length === 0
+    ? '<span class="chip ci">红黑性质 <b>5/5 ✓</b></span>'
+    : '<span class="chip cj">性质 <b>' + bad.join(',') + ' 不满足</b></span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+/* ---------- 性质面板 ---------- */
+var PROP_TEXT = [
+  '性质 1 · 每个节点不是红色就是黑色',
+  '性质 2 · 根是黑色',
+  '性质 3 · 所有 NIL 叶子（空孩子）都是黑色',
+  '性质 4 · 红节点的孩子都是黑色',
+  '性质 5 · 根到任意 NIL 叶子的路径上黑节点数相同'
+];
+var PROP_SUB = [
+  '颜色只有 R / B 两种取值',
+  '空树时平凡成立',
+  'NIL 是共享的黑色哨兵，天然满足',
+  '新节点染红后唯一可能被破坏的性质',
+  '也就是「黑高相等」，右边的 bh 就是它'
+];
+
+function renderProps(st) {
+  var panel = $('propsPanel');
+  panel.style.display = showProps ? '' : 'none';
+  if (!showProps) { return; }
+  var an = st.an;
+  var html = '';
+  var allOk = true;
+  for (var i = 0; i < 5; i++) {
+    if (!an.ok[i]) { allOk = false; }
+    html += '<div class="prow ' + (an.ok[i] ? 'ok' : 'bad') + '">' +
+      '<span class="pmark">' + (an.ok[i] ? '✓' : '✗') + '</span>' +
+      '<span class="ptext">' + PROP_TEXT[i] + '<br><i>' + PROP_SUB[i] + '</i></span></div>';
+  }
+  var fixing = (st.phase === 'fixup' || st.phase === 'delfix');
+  var awaiting = (st.phase === 'await');
+  if (fixing) {
+    html += '<div class="pnote warn">修复进行中：此时性质 4 / 5 可能<b>暂时</b>被破坏，这是正常的中间态；' +
+            '等 RB-INSERT-FIXUP / RB-DELETE-FIXUP 走完，五条性质必须全部 ✓。</div>';
+  } else if (awaiting) {
+    html += '<div class="pnote warn">树已被改动、修复尚未开始：' +
+            (st.op === '插入' ? '新节点刚染成红色挂上，父节点也是红色时性质 4 被破坏' :
+                                '黑色节点已被移走，经过它的路径黑高少了 1，性质 5 被破坏') +
+            ' ⇒ 这是正常的中间态，马上进入修复过程。</div>';
+  } else if (allOk) {
+    html += '<div class="pnote ok">当前状态合法：五条性质全部成立 ✓，黑高 bh = ' + an.bh + '。</div>';
+  } else {
+    html += '<div class="pnote warn">当前状态不合法（性质不满足），说明修复尚未完成。</div>';
+  }
+
+  /* 树高 vs 2·lg(n+1) */
+  var bound = an.count > 0 ? 2 * Math.log(an.count + 1) : 0;
+  var ratio = bound > 0 ? an.height / bound : 0;
+  var over = an.height > bound + 1;
+  html += '<div class="meterwrap">' +
+    '<div class="meter"><div class="fill' + (over ? ' over' : '') + '" style="width:' +
+    Math.min(100, Math.max(3, ratio * 100)).toFixed(1) + '%"></div></div>' +
+    '<div class="meterlbl"><span>树高 h = ' + an.height + '（边数）</span>' +
+    '<span>上界 2·lg(n+1) = 2·lg(' + (an.count + 1) + ') ≈ ' + bound.toFixed(2) + '</span></div>' +
+    '<div class="pnote' + (over ? ' warn' : ' ok') + '">' +
+    (over ? '⚠ 当前树高超过了理论上界，说明红黑性质被破坏了。'
+          : '✓ 树高被红黑性质牢牢限制在 2·lg(n+1) 之内 ⇒ 查找 / 插入 / 删除都是 O(lg n)，' +
+            '最坏情况也不会退化成链表。') +
+    '</div></div>';
+
+  $('plist').innerHTML = html;
+  $('propState').textContent = allOk ? '全部满足 ✓' : '存在不满足项 ✗';
+  $('propState').style.color = allOk ? '#63dcc2' : '#ff9dab';
+}
+
+/* ---------- 中序序列 ---------- */
+function renderInorder(st) {
+  var keys = inorderKeys(st.tree);
+  var txt = keys.length ? keys.join(' < ') : '（空树）';
+  $('inorder').innerHTML = '<b>中序遍历</b>（永远递增 ⇒ 仍是 BST）：' + txt;
+}
+
+/* ---------- 主渲染 ---------- */
+function render() {
+  var st = steps[cur];
+  if (!st) { return; }
+  renderTree(st);
+  renderCode(st);
+  renderStatus(st);
+  renderProps(st);
+  renderInorder(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ---------- 播放控制 ---------- */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  $('btnPlay').textContent = '▶ 播放';
+}
+
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ---------- 数据生成 ---------- */
+function randInt(n) { return Math.floor(Math.random() * n); }
+
+function makeOps(kind, n) {
+  var ops = [];
+  var i, j, tmp, keys;
+  if (kind === 'asc') {
+    for (i = 0; i < n; i++) { ops.push({ op: 'ins', key: (i + 1) * 3 }); }
+    return ops;
+  }
+  if (kind === 'desc') {
+    for (i = 0; i < n; i++) { ops.push({ op: 'ins', key: (n - i) * 3 }); }
+    return ops;
+  }
+  if (kind === 'demo') {
+    /* 依次制造 case 1 / case 2 / case 3 的典型场景 */
+    var demo = [10, 30, 20, 40, 50, 15, 25, 5, 35, 45];
+    for (i = 0; i < Math.min(n + 4, demo.length); i++) { ops.push({ op: 'ins', key: demo[i] }); }
+    ops.push({ op: 'del', key: 20 });
+    ops.push({ op: 'del', key: 30 });
+    return ops;
+  }
+  /* rand / mix：先取一批互不相同的随机键 */
+  keys = [];
+  for (i = 0; i < n; i++) {
+    var k = 1 + randInt(60);
+    var dup = false;
+    for (j = 0; j < keys.length; j++) { if (keys[j] === k) { dup = true; break; } }
+    if (!dup) { keys.push(k); }
+  }
+  for (i = keys.length - 1; i > 0; i--) {
+    j = randInt(i + 1);
+    tmp = keys[i]; keys[i] = keys[j]; keys[j] = tmp;
+  }
+  if (kind === 'rand') {
+    for (i = 0; i < keys.length; i++) { ops.push({ op: 'ins', key: keys[i] }); }
+    return ops;
+  }
+  /* mix：随机插入 + 随机删除已有的键 */
+  var alive = [];
+  for (i = 0; i < keys.length; i++) {
+    if (alive.length > 0 && Math.random() < 0.35) {
+      var idx = randInt(alive.length);
+      ops.push({ op: 'del', key: alive[idx] });
+      alive.splice(idx, 1);
+    } else {
+      ops.push({ op: 'ins', key: keys[i] });
+      alive.push(keys[i]);
+    }
+  }
+  return ops;
+}
+
+function applyOps(ops) {
+  pause();
+  buildSteps(ops);
+  cur = 0;
+  nodeEls = {};
+  $('nodes').innerHTML = '';
+  $('edges').innerHTML = '';
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ---------- 事件绑定 ---------- */
+document.addEventListener('DOMContentLoaded', function () {
+  function regenerate() {
+    var n = parseInt($('sizeSel').value, 10);
+    var kind = $('kindSel').value;
+    var ops = makeOps(kind, n);
+    var txt = ops.map(function (o) { return (o.op === 'del' ? 'd:' : '') + o.key; }).join(',');
+    $('opsInput').value = txt;
+    applyOps(ops);
+  }
+
+  $('btnRun').addEventListener('click', function () {
+    var ops = parseOps($('opsInput').value);
+    if (!ops.length) {
+      $('desc').textContent = '请输入至少一个操作，例如 10,d:20,30。';
+      $('desc').className = 'desc t-warn';
+      return;
+    }
+    applyOps(ops);
+  });
+
+  $('opsInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { $('btnRun').click(); }
+  });
+
+  $('btnNew').addEventListener('click', regenerate);
+  $('btnClear').addEventListener('click', function () {
+    $('opsInput').value = '';
+    applyOps([]);
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+
+  $('ckNil').addEventListener('change', function () { showNil = this.checked; render(); });
+  $('ckBH').addEventListener('change', function () { showBH = this.checked; render(); });
+  $('ckProps').addEventListener('change', function () { showProps = this.checked; render(); });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  /* 首次进入：用默认操作序列构建 */
+  applyOps(parseOps($('opsInput').value));
+});
+
+/* ===== 对外测试接口 ===== */
+var RBT_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; }
+};
+if (typeof globalThis !== 'undefined') { globalThis.RBT_API = RBT_API; }
+</script>
+</body>
+</html>

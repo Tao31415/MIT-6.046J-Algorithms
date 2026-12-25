@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线段相交 · 扫描线算法 · 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --pivot:#fbbf24; --leftc:#2dd4bf; --rightc:#fb7185; --pending:#42556f; --placed:#2e7d5c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 18px 44px}
+
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  .sub code{background:#13203a;border:1px solid #1e2e49;border-radius:6px;padding:1px 6px;font-size:12px;color:#a9c0dd}
+  .sub .notelink code{color:#7dd3fc;border-color:#1d4f6b;background:#0d2436}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+
+  .toolbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:16px 0 14px;padding:10px 12px;
+    background:rgba(11,19,33,.86);backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:12px;
+  }
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{
+    appearance:none;font-family:inherit;font-size:13px;line-height:1;
+    padding:8px 12px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:#16233a;color:var(--txt);
+    transition:background .16s,border-color .16s,transform .1s;
+  }
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select,.txtinput{
+    font-family:inherit;font-size:13px;color:var(--txt);
+    background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;
+  }
+  select:focus,.txtinput:focus{border-color:#2c4267}
+  .txtinput{width:430px;max-width:100%}
+  .txtinput::placeholder{color:#5a6f8f}
+  .txtinput.off,select.off,.lbl.off{opacity:.34;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:388px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{
+    background:linear-gradient(180deg,#101a2b,#0c1424);
+    border:1px solid var(--line);border-radius:14px;padding:14px;
+    box-shadow:0 18px 40px -30px rgba(0,0,0,.9);
+  }
+
+  /* ---------- 伪代码 ---------- */
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{
+    margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px;
+  }
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .blk.chk .fn{color:#a78bfa}
+  .blk.walk .fn{color:#34d399}
+  .ln{
+    display:flex;gap:10px;align-items:baseline;
+    padding:3px 8px;border-left:3px solid transparent;border-radius:6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.5px;line-height:1.55;white-space:pre;
+    transition:background .16s,border-color .16s,color .16s;
+  }
+  .ln .no{flex:none;width:16px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{
+    margin:2px 0 14px 8px;padding-top:10px;border-top:1px dashed #1c2a41;
+    font-size:11.5px;color:#6b82a3;line-height:1.7;
+  }
+  .code-note b{color:#9fb8d6}
+
+  /* ---------- 传输控件 ---------- */
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .counter{
+    font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);
+    min-width:76px;text-align:right;
+  }
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+
+  .desc{
+    min-height:58px;padding:10px 12px;border-radius:10px;
+    background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);
+    font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s;
+  }
+  .desc.t-init{border-left-color:#8aa3c2}
+  .desc.t-insert{border-left-color:var(--leftc)}
+  .desc.t-delete{border-left-color:#fb923c}
+  .desc.t-check{border-left-color:#a78bfa}
+  .desc.t-finish{border-left-color:#34d399}
+  .desc.t-fail{border-left-color:var(--rightc);background:#180c13}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{
+    font-family:ui-monospace,monospace;font-size:11.5px;
+    padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd;
+  }
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cx{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cj{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cg{border-color:#1d5f57;background:#0e2b28;color:#63dcc2}
+
+  /* ---------- 线段画布 ---------- */
+  .seg-stage{
+    position:relative;height:432px;margin-top:4px;
+    border:1px solid #17243c;border-radius:12px;overflow:hidden;
+    background:radial-gradient(620px 300px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%);
+  }
+  .seg-layer{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+  #segGrid{z-index:1}
+  #segSweep{z-index:2}
+  #segLines{z-index:3}
+  #segPoints{z-index:4}
+  #segLabels{z-index:5}
+  .gline{position:absolute;background:rgba(80,110,150,.16)}
+  .gline.v{width:1px;top:12px;bottom:24px}
+  .gline.h{height:1px;left:42px;right:18px}
+  .glab{
+    position:absolute;font-family:ui-monospace,monospace;font-size:9px;color:#4f6688;
+    transform:translate(-50%,0);white-space:nowrap;
+  }
+  .glab.y{transform:translate(-100%,-50%);left:34px}
+  .sweepline{
+    position:absolute;width:2px;top:8px;bottom:22px;
+    background:linear-gradient(180deg,rgba(251,191,36,.95),rgba(251,191,36,.42));
+    box-shadow:0 0 12px rgba(251,191,36,.45);border-radius:2px;
+  }
+  .sweeptag{
+    position:absolute;transform:translate(-50%,0);z-index:6;
+    font-family:ui-monospace,monospace;font-size:10px;font-weight:700;
+    color:#1a1303;background:#fbbf24;border-radius:5px;padding:1px 6px;white-space:nowrap;
+  }
+  .seg{
+    position:absolute;height:4px;border-radius:3px;background:#34496a;
+    transform-origin:0 50%;z-index:3;
+    transition:background .2s,height .2s,box-shadow .2s,opacity .2s;
+  }
+  .seg.active{background:#2dd4bf}
+  .seg.cur{height:5px;background:#38bdf8;box-shadow:0 0 12px rgba(56,189,248,.55);z-index:4}
+  .seg.neighbor{background:#a78bfa}
+  .seg.cand{height:5px;background:#fbbf24;box-shadow:0 0 12px rgba(251,191,36,.5);z-index:4}
+  .seg.hit{height:6px;background:#fb7185;box-shadow:0 0 16px rgba(251,113,133,.7);z-index:5}
+  .seglab{
+    position:absolute;transform:translate(-50%,-50%);z-index:5;
+    font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;
+    padding:1px 5px;border-radius:5px;background:rgba(8,13,23,.82);
+    border:1px solid #233551;color:#9fb8d6;white-space:nowrap;
+  }
+  .seglab.active{border-color:#1d5f57;color:#63dcc2}
+  .seglab.cur{border-color:#1e6a86;color:#b7ecff}
+  .seglab.neighbor{border-color:#4c3d8a;color:#c4b5fd}
+  .seglab.cand{border-color:#6b5113;color:#ffd76a}
+  .seglab.hit{border-color:#6a2f38;color:#ff9dab}
+  .ep{
+    position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+    border:1.5px solid #3a5070;background:#0c1626;z-index:4;
+  }
+  .ep.left{width:8px;height:8px;border-color:#2dd4bf}
+  .ep.right{width:8px;height:8px;border-color:#fb923c;border-radius:2px}
+  .ep.cur{box-shadow:0 0 0 2px rgba(251,191,36,.85);background:#fbbf24;border-color:#fbbf24}
+  .ix{
+    position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;
+    border:2px solid #fb7185;background:rgba(251,113,133,.25);z-index:7;
+    box-shadow:0 0 0 4px rgba(251,113,133,.18),0 0 16px rgba(251,113,133,.6);
+  }
+  .ixlab{
+    position:absolute;transform:translate(-50%,-100%);z-index:8;
+    font-family:ui-monospace,monospace;font-size:10px;font-weight:700;
+    color:#ffd0d8;background:#2a1119;border:1px solid #6a2f38;
+    border-radius:6px;padding:2px 6px;white-space:nowrap;
+  }
+
+  /* ---------- 事件队列 / 状态树 ---------- */
+  .sweep-panel{margin-top:10px;border:1px solid #17243c;border-radius:12px;background:#0b1524;padding:8px 10px}
+  .sp-row{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed #17243c}
+  .sp-row:last-child{border-bottom:none}
+  .sp-lab{flex:none;width:120px;font-size:11px;color:var(--dim);line-height:1.35;padding-top:3px}
+  .sp-lab small{display:block;color:#5a6f8f;font-size:10px}
+  .evlist,.stlist{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex:1 1 auto;min-width:0}
+  .echip,.schip{
+    display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 6px;
+    border-radius:6px;font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;
+    background:#101c30;border:1px solid #1e2e49;color:#9fb8d6;white-space:nowrap;
+  }
+  .echip.done{opacity:.45}
+  .echip.cur{background:#2a2008;border-color:#6b5113;color:#ffd76a;box-shadow:0 0 0 1px rgba(251,191,36,.35)}
+  .echip.left{border-left:3px solid #2dd4bf}
+  .echip.right{border-left:3px solid #fb923c}
+  .schip.active{background:#0e2b28;border-color:#1d5f57;color:#63dcc2}
+  .schip.cur{background:#103040;border-color:#1e6a86;color:#b7ecff}
+  .schip.pred,.schip.succ{background:#1d1736;border-color:#4c3d8a;color:#c4b5fd}
+  .schip.cand{background:#2a2008;border-color:#6b5113;color:#ffd76a}
+  .schip.hit{background:#2a1119;border-color:#6a2f38;color:#ff9dab}
+  .placeholder{color:#5a6f8f;font-size:11px;font-family:ui-monospace,monospace}
+
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 6px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .dot.circle{border-radius:50%}
+
+  @media (max-width:920px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    .wrap{padding:16px 12px 36px}
+    .code-card{position:static;max-width:100%}
+    .seg-stage{height:360px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>线段相交 · <em>扫描线算法</em></h1>
+    <p class="sub">《算法导论》第 33 章计算几何 §33.2 <b>Determining whether any two segments intersect</b> · <b>ANY-SEGMENTS-INTERSECT</b>：扫描线从左向右扫过 2n 个端点；左端点把线段插入按 y 排序的状态树 T 并检查上下邻居，右端点删除线段并检查新成为邻居的上下两条线段；总时间 <b>O(n lg n)</b><br>
+      <b>配套笔记</b>：<a class="notelink" href="../notes/30_线段相交扫描线.md"><code>notes/30_线段相交扫描线.md</code></a><br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="custom">自定义</option>
+      <option value="deleteCase" selected>删除后检查：C 移走后 A/B 相邻（默认）</option>
+      <option value="insertCase">插入时命中：新线段与下方邻居相交</option>
+      <option value="touch">端点接触（共享端点，退化情形）</option>
+      <option value="none">不相交：完整扫完返回 FALSE</option>
+      <option value="vertical">反例：竖直段（输入拒绝）</option>
+    </select>
+    <span class="lbl">线段</span>
+    <input class="txtinput" id="segInput" value="(8,30)-(92,30); (18,80)-(88,15); (12,48)-(42,48); (25,92)-(75,92)" placeholder="(x1,y1)-(x2,y2); (x3,y3)-(x4,y4)">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn primary" id="btnRand">随机生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+
+    <!-- ===== 伪代码 ===== -->
+    <section class="card code-card">
+
+      <div class="blk" data-blk="sweep">
+        <div class="fn">ANY-SEGMENTS-INTERSECT(S) <span>← 扫描线 + 状态树</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>T ← ∅                              // 按与扫描线交点的 y 排序</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>把 S 的 2n 个端点按 x 坐标从左到右排序</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>for each endpoint p in sorted order</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    if p is the left endpoint of segment s</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>        INSERT(T, s)</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        s↑ ← ABOVE(T, s); s↓ ← BELOW(T, s)</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>        if (s↑ 存在 and SEGMENTS-INTERSECT(s, s↑)) or</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>           (s↓ 存在 and SEGMENTS-INTERSECT(s, s↓))</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>            return TRUE</span></div>
+        <div class="ln" data-line="a10"><span class="no">10</span><span>    else  // p is the right endpoint of segment s</span></div>
+        <div class="ln" data-line="a11"><span class="no">11</span><span>        s↑ ← ABOVE(T, s); s↓ ← BELOW(T, s)</span></div>
+        <div class="ln" data-line="a12"><span class="no">12</span><span>        DELETE(T, s)</span></div>
+        <div class="ln" data-line="a13"><span class="no">13</span><span>        if s↑ 存在 and s↓ 存在 and SEGMENTS-INTERSECT(s↑, s↓)</span></div>
+        <div class="ln" data-line="a14"><span class="no">14</span><span>            return TRUE</span></div>
+        <div class="ln" data-line="a15"><span class="no">15</span><span>return FALSE</span></div>
+      </div>
+
+      <div class="blk chk" data-blk="seg">
+        <div class="fn">SEGMENTS-INTERSECT(s1, s2) <span>← 叉积判定</span></div>
+        <div class="ln" data-line="c1"><span class="no">1</span><span>p1,p2 ← endpoints of s1; p3,p4 ← endpoints of s2</span></div>
+        <div class="ln" data-line="c2"><span class="no">2</span><span>d1 ← CROSS(p3, p4, p1); d2 ← CROSS(p3, p4, p2)</span></div>
+        <div class="ln" data-line="c3"><span class="no">3</span><span>d3 ← CROSS(p1, p2, p3); d4 ← CROSS(p1, p2, p4)</span></div>
+        <div class="ln" data-line="c4"><span class="no">4</span><span>if d1·d2 &lt; 0 and d3·d4 &lt; 0: return TRUE</span></div>
+        <div class="ln" data-line="c5"><span class="no">5</span><span>if some dᵢ = 0 and point lies on other segment: return TRUE</span></div>
+        <div class="ln" data-line="c6"><span class="no">6</span><span>return FALSE</span></div>
+      </div>
+
+      <div class="code-note">
+        <b>坐标约定</b>：输入线段坐标为 0–100 的平面坐标，画布把 y 轴翻转成屏幕向下；每条线段必须非竖直（<b>x1 ≠ x2</b>），这样扫描线在任意 x 处与线段恰有一个交点，可用于维护状态树 T 的顺序。默认样例满足一般位置（端点不重合、无重叠）；<b>端点接触</b>样例演示退化情形如何按“相交”处理。<br>
+        <b>为什么只检查相邻</b>：若存在相交，考虑 x 坐标最小的交点，相交的两条线段在扫描线越过该交点前必在 T 中相邻；算法在插入/删除事件时检查相邻候选，故一定能找到某一对相交线段。T 在实现中可用红黑树/AVL（O(lg n)），页面用按 y 排序的有序数组展示；2n 个端点事件 × O(lg n) 维护 + O(1) 次叉积检测 ⇒ <b>O(n lg n)</b>。
+      </div>
+    </section>
+
+    <!-- ===== 可视化 ===== -->
+    <section class="card">
+
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头">⏮</button>
+        <button class="btn" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="desc t-init" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="seg-stage" id="segStage">
+        <div class="seg-layer" id="segGrid"></div>
+        <div class="seg-layer" id="segSweep"></div>
+        <div class="seg-layer" id="segLines"></div>
+        <div class="seg-layer" id="segPoints"></div>
+        <div class="seg-layer" id="segLabels"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#34496a"></i>未激活 / 已删除线段</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>在状态树 T 中</span>
+        <span class="lg"><i class="dot" style="background:#38bdf8"></i>当前端点所属线段</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>上下邻居（候选）</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>正在检测的一对</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>发现相交</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24;width:3px;height:14px"></i>扫描线</span>
+      </div>
+
+      <div class="sweep-panel">
+        <div class="sp-row">
+          <span class="sp-lab">端点事件<small>按 x 从左到右</small></span>
+          <div class="evlist" id="eventQueue"></div>
+        </div>
+        <div class="sp-row">
+          <span class="sp-lab">状态树 T<small>按扫描线处 y 自下而上</small></span>
+          <div class="stlist" id="statusView"></div>
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== 小工具 ===== */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function clearChildren(el) {
+  if (!el) { return; }
+  while (el.childNodes && el.childNodes.length) {
+    el.removeChild(el.childNodes[0]);
+  }
+}
+function addChip(host, cls, label, value) {
+  var c = document.createElement('span');
+  c.className = 'chip' + (cls ? ' ' + cls : '');
+  var l = document.createElement('span');
+  l.textContent = label + ' = ';
+  var b = document.createElement('b');
+  b.textContent = value;
+  c.appendChild(l);
+  c.appendChild(b);
+  host.appendChild(c);
+}
+function fmt(x) {
+  if (Math.abs(x - Math.round(x)) < 1e-9) { return String(Math.round(x)); }
+  return x.toFixed(2);
+}
+function segName(id) { return 'S' + id; }
+
+/* ===== 解析：线段列表 ===== */
+function parseSegments(text) {
+  var raw = (text === undefined || text === null) ? '' : String(text);
+  var parts = raw.split(/[;\n]+/);
+  var segments = [], errors = [], i;
+  var re = /^\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?\s*(?:->|→|—|-|to)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?$/;
+  var idx = 0;
+  for (i = 0; i < parts.length; i++) {
+    var t = parts[i].trim();
+    if (!t) { continue; }
+    idx++;
+    var m = t.match(re);
+    if (!m) {
+      errors.push('第 ' + idx + ' 项 “' + t + '” 无法解析，请使用 (x1,y1)-(x2,y2) 形式');
+      continue;
+    }
+    var x1 = parseFloat(m[1]), y1 = parseFloat(m[2]);
+    var x2 = parseFloat(m[3]), y2 = parseFloat(m[4]);
+    if (!isFinite(x1) || !isFinite(y1) || !isFinite(x2) || !isFinite(y2)) {
+      errors.push('第 ' + idx + ' 项包含非法数字');
+      continue;
+    }
+    if (x1 < 0 || x1 > 100 || x2 < 0 || x2 > 100 || y1 < 0 || y1 > 100 || y2 < 0 || y2 > 100) {
+      errors.push('第 ' + idx + ' 项坐标超出 0–100 的画布范围');
+      continue;
+    }
+    if (Math.abs(x1 - x2) < 1e-9) {
+      errors.push('第 ' + idx + ' 项是竖直段（x1 = x2 = ' + fmt(x1) + '）；扫描线算法假设线段非竖直');
+      continue;
+    }
+    segments.push({
+      id: segments.length + 1, x1: x1, y1: y1, x2: x2, y2: y2
+    });
+  }
+  if (idx === 0) {
+    errors.push('没有读到任何线段；请输入形如 (8,30)-(92,30); (18,80)-(88,15) 的线段');
+  }
+  return { segments: segments, errors: errors };
+}
+
+/* ===== 构造端点事件队列 ===== */
+function buildEvents(segments) {
+  var events = [], i;
+  for (i = 0; i < segments.length; i++) {
+    var s = segments[i];
+    var left = (s.x1 < s.x2) ? { x: s.x1, y: s.y1 } : { x: s.x2, y: s.y2 };
+    var right = (s.x1 < s.x2) ? { x: s.x2, y: s.y2 } : { x: s.x1, y: s.y1 };
+    events.push({ x: left.x, y: left.y, type: 'L', seg: s.id });
+    events.push({ x: right.x, y: right.y, type: 'R', seg: s.id });
+  }
+  events.sort(function (a, b) {
+    if (a.x !== b.x) { return a.x - b.x; }
+    if (a.type !== b.type) { return a.type === 'L' ? -1 : 1; }
+    if (a.y !== b.y) { return a.y - b.y; }
+    return a.seg - b.seg;
+  });
+  return events;
+}
+
+/* ===== 纯函数：叉积与线段相交 ===== */
+var EPS = 1e-9;
+function orient(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+function between(a, b, p) {
+  return p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS &&
+    p.y >= Math.min(a.y, b.y) - EPS && p.y <= Math.max(a.y, b.y) + EPS;
+}
+function lineIntersectionPoint(p1, p2, p3, p4) {
+  var rx = p2.x - p1.x, ry = p2.y - p1.y;
+  var sx = p4.x - p3.x, sy = p4.y - p3.y;
+  var den = rx * sy - ry * sx;
+  if (Math.abs(den) < EPS) { return null; }
+  var qpx = p3.x - p1.x, qpy = p3.y - p1.y;
+  var t = (qpx * sy - qpy * sx) / den;
+  return { x: p1.x + t * rx, y: p1.y + t * ry };
+}
+function segmentsIntersect(sa, sb) {
+  var p1 = { x: sa.x1, y: sa.y1 }, p2 = { x: sa.x2, y: sa.y2 };
+  var p3 = { x: sb.x1, y: sb.y1 }, p4 = { x: sb.x2, y: sb.y2 };
+  var d1 = orient(p3, p4, p1), d2 = orient(p3, p4, p2);
+  var d3 = orient(p1, p2, p3), d4 = orient(p1, p2, p4);
+  var straddle1 = ((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS));
+  var straddle2 = ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS));
+  if (straddle1 && straddle2) {
+    var pt = lineIntersectionPoint(p1, p2, p3, p4);
+    return { intersect: true, proper: true, point: pt, d1: d1, d2: d2, d3: d3, d4: d4 };
+  }
+  if (Math.abs(d1) <= EPS && between(p3, p4, p1)) {
+    return { intersect: true, proper: false, point: { x: p1.x, y: p1.y }, d1: d1, d2: d2, d3: d3, d4: d4 };
+  }
+  if (Math.abs(d2) <= EPS && between(p3, p4, p2)) {
+    return { intersect: true, proper: false, point: { x: p2.x, y: p2.y }, d1: d1, d2: d2, d3: d3, d4: d4 };
+  }
+  if (Math.abs(d3) <= EPS && between(p1, p2, p3)) {
+    return { intersect: true, proper: false, point: { x: p3.x, y: p3.y }, d1: d1, d2: d2, d3: d3, d4: d4 };
+  }
+  if (Math.abs(d4) <= EPS && between(p1, p2, p4)) {
+    return { intersect: true, proper: false, point: { x: p4.x, y: p4.y }, d1: d1, d2: d2, d3: d3, d4: d4 };
+  }
+  return { intersect: false, proper: false, point: null, d1: d1, d2: d2, d3: d3, d4: d4 };
+}
+function yAt(seg, x) {
+  return seg.y1 + (seg.y2 - seg.y1) * (x - seg.x1) / (seg.x2 - seg.x1);
+}
+
+/* ===== 全局状态 ===== */
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var CURRENT = null;   /* { segments: [...], events: [...] } */
+var SWEEP_X = null;
+var STATUS = [];
+var CHECK_COUNT = 0;
+
+function resetState() {
+  steps = [];
+  cur = 0;
+  CURRENT = null;
+  SWEEP_X = null;
+  STATUS = [];
+  CHECK_COUNT = 0;
+}
+
+function snap(o) {
+  o = o || {};
+  steps.push({
+    line: (o.line === undefined) ? null : o.line,
+    desc: o.desc || '',
+    tag: o.tag || 'init',
+    eventIdx: (o.eventIdx === undefined) ? -1 : o.eventIdx,
+    sweepX: (o.sweepX === undefined) ? SWEEP_X : o.sweepX,
+    status: STATUS.slice(),
+    curSeg: (o.curSeg === undefined) ? null : o.curSeg,
+    pred: (o.pred === undefined) ? null : o.pred,
+    succ: (o.succ === undefined) ? null : o.succ,
+    checkPair: o.checkPair ? o.checkPair.slice() : null,
+    checkResult: (o.checkResult === undefined) ? null : o.checkResult,
+    intersection: o.intersection ? { x: o.intersection.x, y: o.intersection.y, a: o.intersection.a, b: o.intersection.b } : null,
+    found: !!o.found,
+    checks: CHECK_COUNT,
+    final: !!o.final,
+    fail: !!o.fail
+  });
+}
+
+/* ===== 状态排序（按扫描线处 y 自下而上） ===== */
+function sortStatusAt(x) {
+  var segs = CURRENT.segments;
+  STATUS.sort(function (ia, ib) {
+    var ya = yAt(segs[ia - 1], x);
+    var yb = yAt(segs[ib - 1], x);
+    if (Math.abs(ya - yb) > 1e-9) { return ya - yb; }
+    return ia - ib;
+  });
+}
+
+/* ===== 仪器化：ANY-SEGMENTS-INTERSECT ===== */
+function buildSteps(segText) {
+  resetState();
+  var text = (segText === undefined || segText === null) ? '' : String(segText);
+  var parsed = parseSegments(text);
+  if (parsed.errors.length > 0) {
+    snap({
+      line: null, tag: 'fail', fail: true, final: true, eventIdx: -1, sweepX: null,
+      desc: '输入无效：' + parsed.errors[0] +
+        (parsed.errors.length > 1 ? '（共 ' + parsed.errors.length + ' 处错误）' : '') +
+        '。请使用 (x1,y1)-(x2,y2) 并用分号或换行分隔，坐标范围 0–100。'
+    });
+    return steps;
+  }
+  var segments = parsed.segments;
+  var events = buildEvents(segments);
+  CURRENT = { segments: segments, events: events };
+  var n = segments.length, m = events.length;
+
+  snap({
+    line: ['a1', 'a2'], tag: 'init', eventIdx: -1, sweepX: null,
+    desc: '输入 ' + n + ' 条非竖直线段，共 ' + m + ' 个端点。按 x 坐标从左到右排序得到事件队列（同 x 时左端点优先）；状态树 T 初始化为空 ∅。扫描线从左向右移动，每次处理一个端点：左端点插入并检查上下邻居，右端点删除并检查新相邻的上下两条线段。'
+  });
+
+  var i;
+  for (i = 0; i < m; i++) {
+    var ev = events[i];
+    var segId = ev.seg;
+    var seg = segments[segId - 1];
+    SWEEP_X = ev.x;
+
+    if (ev.type === 'L') {
+      /* INSERT(T, s) */
+      STATUS.push(segId);
+      sortStatusAt(ev.x);
+      var idx = STATUS.indexOf(segId);
+      var belowId = idx > 0 ? STATUS[idx - 1] : null;
+      var aboveId = idx < STATUS.length - 1 ? STATUS[idx + 1] : null;
+      var yNow = yAt(seg, ev.x);
+      var stTxt = STATUS.map(function (id) { return segName(id); }).join(' → ');
+      snap({
+        line: ['a3', 'a4', 'a5', 'a6'], tag: 'insert', eventIdx: i, sweepX: ev.x,
+        curSeg: segId, pred: belowId, succ: aboveId,
+        desc: '事件 #' + (i + 1) + '：扫描线到 x = ' + fmt(ev.x) + '，' + segName(segId) +
+          ' 的左端点 (' + fmt(ev.x) + ', ' + fmt(ev.y) + ')。INSERT(T, ' + segName(segId) +
+          ')：它在扫描线处 y = ' + yNow.toFixed(2) + '；T（自下而上）= [' + stTxt + ']。' +
+          'BELOW = ' + (belowId === null ? '无' : segName(belowId)) +
+          '，ABOVE = ' + (aboveId === null ? '无' : segName(aboveId)) + '。'
+      });
+
+      /* 检查上方邻居，再检查下方邻居 */
+      var neighbors = [];
+      if (aboveId !== null) { neighbors.push({ id: aboveId, side: '上方 ABOVE' }); }
+      if (belowId !== null) { neighbors.push({ id: belowId, side: '下方 BELOW' }); }
+      for (var k = 0; k < neighbors.length; k++) {
+        var nbId = neighbors[k].id;
+        var res = segmentsIntersect(seg, segments[nbId - 1]);
+        CHECK_COUNT++;
+        if (res.intersect) {
+          var pt = res.point;
+          snap({
+            line: ['a7', 'a8', 'a9', 'c4', 'c5'], tag: 'finish', eventIdx: i, sweepX: ev.x,
+            curSeg: segId, pred: belowId, succ: aboveId,
+            checkPair: [segId, nbId], checkResult: true,
+            intersection: { x: pt.x, y: pt.y, a: segId, b: nbId },
+            found: true, final: true,
+            desc: '在 ' + segName(segId) + ' 的左端点插入后，检查它与' + neighbors[k].side + '邻居 ' + segName(nbId) +
+              '：SEGMENTS-INTERSECT 返回 TRUE（d1·d2 与 d3·d4 异号' +
+              (res.proper ? '' : '，或端点落在另一线段上') + '），交点约 (' +
+              pt.x.toFixed(2) + ', ' + pt.y.toFixed(2) + ')。ANY-SEGMENTS-INTERSECT 立即返回 TRUE 并终止扫描：' +
+              '处理到第 ' + (i + 1) + ' / ' + m + ' 个端点，共做了 ' + CHECK_COUNT + ' 次相交检测。'
+          });
+          return steps;
+        }
+        snap({
+          line: ['a7', 'a8', 'c4'], tag: 'check', eventIdx: i, sweepX: ev.x,
+          curSeg: segId, pred: belowId, succ: aboveId,
+          checkPair: [segId, nbId], checkResult: false,
+          desc: '检查 ' + segName(segId) + ' 与' + neighbors[k].side + '邻居 ' + segName(nbId) +
+            '：叉积 d1=' + res.d1.toFixed(2) + '，d2=' + res.d2.toFixed(2) + '，d3=' + res.d3.toFixed(2) +
+            '，d4=' + res.d4.toFixed(2) + ' ⇒ SEGMENTS-INTERSECT 返回 FALSE，继续检查' +
+            (k === 0 && belowId !== null && aboveId !== null ? '下方邻居' : '下一个端点') + '。'
+        });
+      }
+    } else {
+      /* 右端点：先取上下邻居，再删除，再检查新相邻的一对 */
+      sortStatusAt(ev.x);
+      var idx2 = STATUS.indexOf(segId);
+      if (idx2 < 0) { idx2 = 0; }
+      var below2 = idx2 > 0 ? STATUS[idx2 - 1] : null;
+      var above2 = idx2 < STATUS.length - 1 ? STATUS[idx2 + 1] : null;
+      var stTxt2 = STATUS.map(function (id) { return segName(id); }).join(' → ');
+      STATUS.splice(idx2, 1);
+      var stAfter = STATUS.map(function (id) { return segName(id); }).join(' → ');
+      snap({
+        line: ['a10', 'a11', 'a12'], tag: 'delete', eventIdx: i, sweepX: ev.x,
+        curSeg: segId, pred: below2, succ: above2,
+        desc: '事件 #' + (i + 1) + '：扫描线到 x = ' + fmt(ev.x) + '，' + segName(segId) +
+          ' 的右端点 (' + fmt(ev.x) + ', ' + fmt(ev.y) + ')。删除前 T = [' + stTxt2 + ']；BELOW = ' +
+          (below2 === null ? '无' : segName(below2)) + '，ABOVE = ' + (above2 === null ? '无' : segName(above2)) +
+          '。DELETE(T, ' + segName(segId) + ') 后 T = [' + (stAfter || '∅') + ']' +
+          (below2 !== null && above2 !== null
+            ? '，' + segName(below2) + ' 与 ' + segName(above2) + ' 成为新的上下邻居，需要检查它们是否相交。'
+            : '，没有同时存在上下邻居，无需额外检查。')
+      });
+
+      if (below2 !== null && above2 !== null) {
+        var res2 = segmentsIntersect(segments[below2 - 1], segments[above2 - 1]);
+        CHECK_COUNT++;
+        if (res2.intersect) {
+          var pt2 = res2.point;
+          snap({
+            line: ['a13', 'a14', 'c4', 'c5'], tag: 'finish', eventIdx: i, sweepX: ev.x,
+            curSeg: segId, pred: below2, succ: above2,
+            checkPair: [below2, above2], checkResult: true,
+            intersection: { x: pt2.x, y: pt2.y, a: below2, b: above2 },
+            found: true, final: true,
+            desc: '删除 ' + segName(segId) + ' 后，检查新成为邻居的 ' + segName(below2) + '（下）与 ' +
+              segName(above2) + '（上）：SEGMENTS-INTERSECT 返回 TRUE（d1·d2 与 d3·d4 异号' +
+              (res2.proper ? '' : '，或端点落在另一线段上') + '），交点约 (' +
+              pt2.x.toFixed(2) + ', ' + pt2.y.toFixed(2) + ')。ANY-SEGMENTS-INTERSECT 返回 TRUE：' +
+              '处理到第 ' + (i + 1) + ' / ' + m + ' 个端点，共做了 ' + CHECK_COUNT + ' 次相交检测。'
+          });
+          return steps;
+        }
+        snap({
+          line: ['a13', 'c4'], tag: 'check', eventIdx: i, sweepX: ev.x,
+          curSeg: segId, pred: below2, succ: above2,
+          checkPair: [below2, above2], checkResult: false,
+          desc: '检查删除 ' + segName(segId) + ' 后新相邻的 ' + segName(below2) + '（下）与 ' + segName(above2) +
+            '（上）：叉积 d1=' + res2.d1.toFixed(2) + '，d2=' + res2.d2.toFixed(2) + '，d3=' +
+            res2.d3.toFixed(2) + '，d4=' + res2.d4.toFixed(2) + ' ⇒ SEGMENTS-INTERSECT 返回 FALSE，继续处理下一个端点。'
+        });
+      }
+    }
+  }
+
+  snap({
+    line: ['a15'], tag: 'finish', eventIdx: m - 1, sweepX: SWEEP_X,
+    found: false, final: true,
+    desc: '全部 ' + m + ' 个端点都已处理完，T 为空，从未发现任何一对相邻线段相交 ⇒ 返回 FALSE：这 ' +
+      n + ' 条线段两两不相交。共做了 ' + CHECK_COUNT + ' 次 SEGMENTS-INTERSECT 检测；' +
+      '2n 个事件每次 O(lg n) 维护状态树，总时间 O(n lg n)。'
+  });
+  return steps;
+}
+
+/* ===== 坐标映射 ===== */
+function plotGeom() {
+  var stage = $('segStage');
+  var w = (stage && stage.clientWidth) ? stage.clientWidth : 720;
+  var h = (stage && stage.clientHeight) ? stage.clientHeight : 432;
+  var padL = 44, padR = 18, padT = 22, padB = 28;
+  var plotW = Math.max(80, w - padL - padR);
+  var plotH = Math.max(80, h - padT - padB);
+  return {
+    w: w, h: h, padL: padL, padT: padT, plotW: plotW, plotH: plotH,
+    sx: function (x) { return padL + (x / 100) * plotW; },
+    sy: function (y) { return padT + (1 - y / 100) * plotH; }
+  };
+}
+
+/* ===== 渲染：网格 ===== */
+function renderGrid(g) {
+  var el = $('segGrid');
+  if (!el) { return; }
+  var html = '', t;
+  for (t = 0; t <= 100; t += 20) {
+    var x = g.sx(t);
+    html += '<div class="gline v" style="left:' + x.toFixed(1) + 'px;"></div>';
+    html += '<div class="glab" style="left:' + x.toFixed(1) + 'px;top:' + (g.h - 18) + 'px;">' + t + '</div>';
+    var y = g.sy(t);
+    html += '<div class="gline h" style="top:' + y.toFixed(1) + 'px;"></div>';
+    html += '<div class="glab y" style="top:' + y.toFixed(1) + 'px;">' + t + '</div>';
+  }
+  el.innerHTML = html;
+}
+
+/* ===== 渲染：线段、扫描线、交点 ===== */
+function renderScene(st) {
+  var linesEl = $('segLines');
+  var pointsEl = $('segPoints');
+  var labelsEl = $('segLabels');
+  var sweepEl = $('segSweep');
+  renderGrid(plotGeom());
+  if (!CURRENT) {
+    if (linesEl) { linesEl.innerHTML = ''; }
+    if (pointsEl) { pointsEl.innerHTML = ''; }
+    if (labelsEl) { labelsEl.innerHTML = ''; }
+    if (sweepEl) { sweepEl.innerHTML = ''; }
+    return;
+  }
+  var g = plotGeom();
+  var segments = CURRENT.segments;
+  var activeSet = {}, i;
+  for (i = 0; i < st.status.length; i++) { activeSet[st.status[i]] = true; }
+  var checkSet = {};
+  if (st.checkPair) {
+    checkSet[st.checkPair[0]] = true;
+    checkSet[st.checkPair[1]] = true;
+  }
+  var hitSet = {};
+  if (st.intersection) {
+    hitSet[st.intersection.a] = true;
+    hitSet[st.intersection.b] = true;
+  }
+  var linesHtml = '', pointsHtml = '', labelsHtml = '';
+  for (i = 0; i < segments.length; i++) {
+    var s = segments[i], id = s.id;
+    var cls = '';
+    if (hitSet[id]) { cls = 'hit'; }
+    else if (st.curSeg === id) { cls = 'cur'; }
+    else if (checkSet[id]) { cls = 'cand'; }
+    else if (st.pred === id || st.succ === id) { cls = 'neighbor'; }
+    else if (activeSet[id]) { cls = 'active'; }
+    var ax = g.sx(s.x1), ay = g.sy(s.y1);
+    var bx = g.sx(s.x2), by = g.sy(s.y2);
+    var dx = bx - ax, dy = by - ay;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    linesHtml += '<div class="seg' + (cls ? ' ' + cls : '') + '" style="left:' +
+      ax.toFixed(1) + 'px;top:' + (ay - 2).toFixed(1) + 'px;width:' + len.toFixed(1) +
+      'px;transform:rotate(' + ang.toFixed(2) + 'deg);"></div>';
+    /* 标签放在中点法线方向偏移处 */
+    var mx = (ax + bx) / 2, my = (ay + by) / 2;
+    var nx = -dy / len, ny = dx / len;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    var lx = mx + nx * 13, ly = my + ny * 13;
+    labelsHtml += '<div class="seglab' + (cls ? ' ' + cls : '') + '" style="left:' +
+      lx.toFixed(1) + 'px;top:' + ly.toFixed(1) + 'px;">' + segName(id) + '</div>';
+    /* 端点 */
+    var isCurLeft = (st.eventIdx >= 0 && st.eventIdx < CURRENT.events.length &&
+      CURRENT.events[st.eventIdx].seg === id && CURRENT.events[st.eventIdx].type === 'L');
+    var isCurRight = (st.eventIdx >= 0 && st.eventIdx < CURRENT.events.length &&
+      CURRENT.events[st.eventIdx].seg === id && CURRENT.events[st.eventIdx].type === 'R');
+    pointsHtml += '<div class="ep left' + (isCurLeft ? ' cur' : '') + '" style="left:' +
+      ax.toFixed(1) + 'px;top:' + ay.toFixed(1) + 'px;"></div>';
+    pointsHtml += '<div class="ep right' + (isCurRight ? ' cur' : '') + '" style="left:' +
+      bx.toFixed(1) + 'px;top:' + by.toFixed(1) + 'px;"></div>';
+  }
+  if (linesEl) { linesEl.innerHTML = linesHtml; }
+  if (pointsEl) { pointsEl.innerHTML = pointsHtml; }
+  if (labelsEl) { labelsEl.innerHTML = labelsHtml; }
+
+  var sweepHtml = '';
+  if (st.sweepX !== null && st.sweepX !== undefined) {
+    var sx = g.sx(st.sweepX);
+    sweepHtml += '<div class="sweepline" style="left:' + sx.toFixed(1) + 'px;"></div>';
+    var tagLeft = Math.max(36, Math.min(g.w - 36, sx));
+    sweepHtml += '<div class="sweeptag" style="left:' + tagLeft.toFixed(1) + 'px;top:4px;">x = ' +
+      fmt(st.sweepX) + '</div>';
+    if (st.intersection) {
+      var ix = g.sx(st.intersection.x), iy = g.sy(st.intersection.y);
+      sweepHtml += '<div class="ix" style="left:' + ix.toFixed(1) + 'px;top:' + iy.toFixed(1) + 'px;"></div>';
+      var labLeft = Math.max(65, Math.min(g.w - 70, ix));
+      var labTop = Math.max(26, iy - 14);
+      sweepHtml += '<div class="ixlab" style="left:' + labLeft.toFixed(1) + 'px;top:' + labTop.toFixed(1) +
+        'px;">交点 (' + st.intersection.x.toFixed(2) + ', ' + st.intersection.y.toFixed(2) + ')</div>';
+    }
+  }
+  if (sweepEl) { sweepEl.innerHTML = sweepHtml; }
+}
+
+/* ===== 渲染：事件队列 + 状态树 ===== */
+function addPlaceholder(host, txt) {
+  var s = document.createElement('span');
+  s.className = 'placeholder';
+  s.textContent = txt;
+  host.appendChild(s);
+}
+function renderPanels(st) {
+  var evHost = $('eventQueue');
+  var stHost = $('statusView');
+  if (evHost) {
+    clearChildren(evHost);
+    if (!CURRENT) {
+      addPlaceholder(evHost, '（无有效线段）');
+    } else {
+      var events = CURRENT.events, i;
+      for (i = 0; i < events.length; i++) {
+        var ev = events[i];
+        var cls = 'echip ' + (ev.type === 'L' ? 'left' : 'right');
+        if (i === st.eventIdx) { cls += ' cur'; }
+        else if (i < st.eventIdx) { cls += ' done'; }
+        var c = document.createElement('span');
+        c.className = cls;
+        c.textContent = '#' + (i + 1) + ' ' + segName(ev.seg) + ' ' +
+          (ev.type === 'L' ? '左' : '右') + ' x=' + fmt(ev.x);
+        evHost.appendChild(c);
+      }
+    }
+  }
+  if (stHost) {
+    clearChildren(stHost);
+    if (!CURRENT) {
+      addPlaceholder(stHost, '（无有效线段）');
+    } else if (!st.status.length) {
+      addPlaceholder(stHost, '（空）');
+    } else {
+      var segs = CURRENT.segments, j;
+      var checkSet = {};
+      if (st.checkPair) {
+        checkSet[st.checkPair[0]] = true;
+        checkSet[st.checkPair[1]] = true;
+      }
+      for (j = 0; j < st.status.length; j++) {
+        var id = st.status[j];
+        var s = segs[id - 1];
+        var cls2 = 'schip active';
+        if (st.intersection && (st.intersection.a === id || st.intersection.b === id)) { cls2 += ' hit'; }
+        else if (checkSet[id]) { cls2 += ' cand'; }
+        else if (st.curSeg === id) { cls2 += ' cur'; }
+        else if (st.pred === id) { cls2 += ' pred'; }
+        else if (st.succ === id) { cls2 += ' succ'; }
+        var chip = document.createElement('span');
+        chip.className = cls2;
+        var yv = (st.sweepX !== null && st.sweepX !== undefined) ? yAt(s, st.sweepX) : yAt(s, s.x1);
+        chip.textContent = segName(id) + ' y=' + yv.toFixed(1);
+        stHost.appendChild(chip);
+      }
+      if (st.status.length > 1) {
+        var hint = document.createElement('span');
+        hint.className = 'placeholder';
+        hint.textContent = '（自下而上）';
+        stHost.appendChild(hint);
+      }
+    }
+  }
+}
+
+/* ===== 渲染：伪代码高亮 ===== */
+function renderCode(line) {
+  var want = null;
+  if (line !== null && line !== undefined) {
+    want = (typeof line === 'string') ? [line] : line;
+  }
+  var lines = document.querySelectorAll('.ln');
+  var i, w, on, id;
+  for (i = 0; i < lines.length; i++) {
+    id = lines[i].getAttribute('data-line');
+    on = false;
+    if (want) {
+      for (w = 0; w < want.length; w++) {
+        if (want[w] === id) { on = true; break; }
+      }
+    }
+    lines[i].classList.toggle('active', on);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (i = 0; i < blks.length; i++) {
+    var has = blks[i].querySelector('.ln.active') !== null;
+    blks[i].classList.toggle('dim', want !== null && !has);
+  }
+}
+
+/* ===== 渲染：描述与指标 ===== */
+function renderStatus(st) {
+  var d = $('desc');
+  d.textContent = st.desc;
+  d.className = 'desc t-' + st.tag;
+
+  var chips = $('chips');
+  clearChildren(chips);
+  if (!CURRENT) { return; }
+  var m = CURRENT.events.length;
+  var progress = (st.eventIdx >= 0 ? (st.eventIdx + 1) : 0) + ' / ' + m;
+  addChip(chips, '', '线段数', String(CURRENT.segments.length));
+  addChip(chips, '', '端点事件', progress);
+  addChip(chips, '', '|T|', String(st.status.length));
+  addChip(chips, 'cx', '相交检测', String(st.checks));
+  if (st.intersection) {
+    addChip(chips, 'cj', '结果', 'TRUE');
+  } else if (st.final) {
+    addChip(chips, 'cg', '结果', 'FALSE');
+  } else {
+    addChip(chips, '', '结果', '进行中');
+  }
+}
+
+/* ===== 渲染总入口 ===== */
+function render() {
+  var st = steps[cur];
+  if (!st) {
+    if ($('desc')) { $('desc').textContent = '准备开始…'; }
+    return;
+  }
+  renderScene(st);
+  renderPanels(st);
+  renderCode(st.line);
+  renderStatus(st);
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+/* ===== 播放控制 ===== */
+function go(idx) {
+  var last = steps.length - 1;
+  cur = Math.max(0, Math.min(last, idx));
+  render();
+}
+function pause() {
+  playing = false;
+  if (tick) { clearTimeout(tick); tick = null; }
+  if ($('btnPlay')) { $('btnPlay').textContent = '▶ 播放'; }
+}
+function schedule() {
+  if (tick) { clearTimeout(tick); }
+  tick = setTimeout(function () {
+    if (!playing) { return; }
+    if (cur >= steps.length - 1) { pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 900 / speed);
+}
+function play() {
+  if (playing) { pause(); return; }
+  if (cur >= steps.length - 1) { go(0); }
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  schedule();
+}
+function stepBy(d) {
+  pause();
+  go(cur + d);
+}
+
+/* ===== 样例 / 随机 / 装载 ===== */
+var SAMPLES = {
+  deleteCase: '(8,30)-(92,30); (18,80)-(88,15); (12,48)-(42,48); (25,92)-(75,92)',
+  insertCase: '(10,20)-(80,35); (20,70)-(90,65); (30,88)-(70,18)',
+  touch: '(15,20)-(55,55); (55,55)-(85,25); (10,80)-(90,80)',
+  none: '(10,20)-(40,35); (15,60)-(45,75); (55,25)-(85,40); (60,65)-(90,80)',
+  vertical: '(50,10)-(50,90); (20,20)-(80,80)'
+};
+
+function randomDataset() {
+  var n = 4 + Math.floor(Math.random() * 3); /* 4..6 */
+  var items = [], i;
+  for (i = 0; i < n; i++) {
+    var x1 = 5 + Math.floor(Math.random() * 90);
+    var y1 = 5 + Math.floor(Math.random() * 90);
+    var x2 = 5 + Math.floor(Math.random() * 90);
+    var y2 = 5 + Math.floor(Math.random() * 90);
+    if (x1 === x2) { x2 = (x2 + 47) % 91; if (x2 < 5) { x2 += 5; } if (x2 === x1) { x2 = x1 + 10; } }
+    items.push('(' + x1 + ',' + y1 + ')-(' + x2 + ',' + y2 + ')');
+  }
+  $('segInput').value = items.join('; ');
+  if ($('sampleSel')) { $('sampleSel').value = 'custom'; }
+}
+
+function syncSampleSel(text) {
+  var clean = String(text || '').replace(/\s+/g, '');
+  var key, found = 'custom';
+  for (key in SAMPLES) {
+    if (Object.prototype.hasOwnProperty.call(SAMPLES, key) &&
+        SAMPLES[key].replace(/\s+/g, '') === clean) {
+      found = key;
+      break;
+    }
+  }
+  if ($('sampleSel')) { $('sampleSel').value = found; }
+}
+
+function reload() {
+  pause();
+  var txt = $('segInput') ? ($('segInput').value || '') : '';
+  buildSteps(txt);
+  cur = 0;
+  $('scrub').max = String(Math.max(0, steps.length - 1));
+  $('scrub').value = '0';
+  render();
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', function () {
+  if ($('segInput') && !$('segInput').value) {
+    $('segInput').value = SAMPLES.deleteCase;
+  }
+  $('sampleSel').addEventListener('change', function () {
+    var val = $('sampleSel').value;
+    if (SAMPLES[val]) {
+      $('segInput').value = SAMPLES[val];
+      reload();
+    }
+  });
+  $('btnApply').addEventListener('click', function () {
+    syncSampleSel($('segInput').value);
+    reload();
+  });
+  $('btnRand').addEventListener('click', function () {
+    randomDataset();
+    reload();
+  });
+  $('segInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      syncSampleSel($('segInput').value);
+      reload();
+    }
+  });
+
+  $('btnFirst').addEventListener('click', function () { pause(); go(0); });
+  $('btnPrev').addEventListener('click', function () { stepBy(-1); });
+  $('btnNext').addEventListener('click', function () { stepBy(1); });
+  $('btnLast').addEventListener('click', function () { pause(); go(steps.length - 1); });
+  $('btnPlay').addEventListener('click', play);
+  $('scrub').addEventListener('input', function () {
+    pause();
+    go(parseInt($('scrub').value, 10));
+  });
+  $('speedSel').addEventListener('change', function () {
+    speed = parseFloat($('speedSel').value);
+    if (playing) { schedule(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea') { return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepBy(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBy(-1); }
+    else if (e.key === ' ') { e.preventDefault(); play(); }
+  });
+
+  reload();
+});
+
+/* ===== 对外测试接口 ===== */
+var SWEEP_API = {
+  buildSteps: buildSteps,
+  getSteps: function () { return steps; },
+  parseSegments: parseSegments,
+  buildEvents: buildEvents,
+  segmentsIntersect: segmentsIntersect,
+  yAt: yAt,
+  getSegments: function () { return CURRENT ? CURRENT.segments : []; },
+  getEvents: function () { return CURRENT ? CURRENT.events : []; },
+  getCur: function () { return cur; },
+  goTo: function (idx) {
+    cur = Math.max(0, Math.min(steps.length - 1, idx));
+    render();
+    return cur;
+  },
+  render: render
+};
+if (typeof globalThis !== 'undefined') { globalThis.SWEEP_API = SWEEP_API; }
+</script>
+</body>
+</html>

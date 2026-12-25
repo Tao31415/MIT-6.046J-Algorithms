@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小费用流（连续最短路 SSP）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --src:#fbbf24; --snk:#fb7185; --path:#34d399; --aug:#a78bfa; --resid:#2dd4bf; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .graphbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:8px;margin-bottom:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:520px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-spfa{border-left-color:#38bdf8}
+  .desc.t-path{border-left-color:var(--path)}
+  .desc.t-aug{border-left-color:var(--aug)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cf{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .chip.cc{border-color:#4c3a7a;background:#1c1530;color:#c4b6ff}
+  .chip.cp{border-color:#1e6a86;background:#0d2b3a;color:#8fd8ff}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .distgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+  .dc{display:flex;flex-direction:column;align-items:center;padding:5px 4px;border-radius:8px;background:#13203a;border:1px solid #22334f}
+  .dc .nm{font-size:12px;font-weight:700;color:#cfe0f7}
+  .dc .dv{font-family:ui-monospace,monospace;font-size:11px;color:#8fd8ff}
+  .dc.s{border-color:#6b5113;background:#2a2008}
+  .dc.t{border-color:#6a2f38;background:#2a1119}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>最小费用流（连续最短路 SSP）· <em>分步可视化</em></h1>
+    <p class="sub">《算法导论》第 26 章 §26.1 延伸 · <b>最小费用最大流</b> · 每轮找<b>费用最短</b>的增广路，沿路增广直到达标<br>
+      配套笔记：<a href="../notes/16_负权最短路.md"><code>notes/16_负权最短路.md</code></a>（负权最短路延伸）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">目标流量</span>
+    <select id="flowSel">
+      <option value="3" selected>3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+      <option value="999">最大流</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">MIN-COST-FLOW(G, s, t, F) <span>← 连续最短路 SSP</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>flow = 0, cost = 0</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>while flow &lt; F</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>    在残量网络上求 s→t 的最短路</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    if 不存在最短路: break</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    Δ = 路径上的最小残量</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    沿最短路增广 Δ</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>    flow += Δ;  cost += Δ × 最短路费用</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>return (flow, cost)</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：每条边有<b>容量</b>（最多能流多少）和<b>费用</b>（流过一单位的代价）。
+        从源到汇送流量，要求在满足容量约束下使<b>总费用最小</b>。SSP 算法贪心地每轮找一条<b>费用最短</b>的可增广路径，
+        沿它推送尽可能多的流量，重复直到送够 F 或无路可走。
+      </div>
+      <div class="code-note">
+        <b>残量网络</b>：每条边 (u,v) 有容量 cap、费用 cost，同时存在反向边 (v,u)，容量 0、费用 <span class="hl">−cost</span>。
+        增广时正向边减容量、反向边加容量。反向边允许「退流」，从而能撤销之前走错的路径，保证最优。
+      </div>
+      <div class="code-note">
+        <b>最短路选择</b>：残量网络中反向边费用为负，直接 Dijkstra 不适用。本页用 <span class="hl2">SPFA</span>（Bellman–Ford 队列优化）
+        求最短路，能处理负权；工程上更常用<b>势能 + Dijkstra</b>把费用约化为非负，复杂度更低。
+        正确性依赖：每轮沿当前最短路增广，最终得到的是最小费用流（无负环时成立）。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="graphbox">
+        <svg id="svg" viewBox="0 0 560 300" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>源 s</span>
+        <span class="lg"><i class="dot" style="background:#fb7185"></i>汇 t</span>
+        <span class="lg"><i class="dot" style="background:#2dd4bf"></i>普通边（残量 / 费用）</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>本轮最短路</span>
+        <span class="lg"><i class="dot" style="background:#a78bfa"></i>增广中</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">本轮最短路距离</span>
+          <span class="ph-s">SPFA 求出的 s→各点最小费用</span>
+        </div>
+        <div class="distgrid" id="distGrid"></div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var nodes = [];      /* 节点名 */
+var s = 0, t = 1;    /* 源、汇下标 */
+var G = [];          /* 邻接表残量图 */
+var initEdges = [];  /* 初始边 [u, v, cap, cost]，用于渲染 */
+var targetFlow = 3;
+
+function addEdge(u, v, cap, cost){
+  G[u].push({to:v, cap:cap, cost:cost, rev:G[v].length});
+  G[v].push({to:u, cap:0, cost:-cost, rev:G[u].length-1});
+}
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    g: o.g === undefined ? null : o.g,          /* 残量快照 */
+    dist: o.dist === undefined ? null : o.dist,
+    path: o.path === undefined ? null : o.path,  /* 最短路节点序列 */
+    delta: o.delta === undefined ? null : o.delta,
+    flow: o.flow === undefined ? 0 : o.flow,
+    cost: o.cost === undefined ? 0 : o.cost,
+    round: o.round === undefined ? 0 : o.round,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+/* 克隆残量图 */
+function cloneG(){
+  var g = [];
+  for (var u = 0; u < G.length; u++){
+    g[u] = G[u].map(function(e){ return {to:e.to, cap:e.cap, cost:e.cost, rev:e.rev}; });
+  }
+  return g;
+}
+
+/* SPFA 求最短路，返回 {dist, prevv, preve} */
+function spfa(){
+  var n = G.length;
+  var dist = new Array(n).fill(Infinity);
+  var inq = new Array(n).fill(false);
+  var prevv = new Array(n).fill(-1);
+  var preve = new Array(n).fill(-1);
+  dist[s] = 0;
+  var q = [s]; inq[s] = true;
+  while (q.length){
+    var u = q.shift(); inq[u] = false;
+    for (var i = 0; i < G[u].length; i++){
+      var e = G[u][i];
+      if (e.cap > 0 && dist[u] + e.cost < dist[e.to]){
+        dist[e.to] = dist[u] + e.cost;
+        prevv[e.to] = u; preve[e.to] = i;
+        if (!inq[e.to]){ q.push(e.to); inq[e.to] = true; }
+      }
+    }
+  }
+  return {dist:dist, prevv:prevv, preve:preve};
+}
+
+/* 从最短路恢复节点序列 */
+function pathFrom(prevv, preve){
+  if (prevv[t] === -1) return null;
+  var path = [];
+  for (var v = t; v !== -1; v = prevv[v]){ path.push(v); }
+  path.reverse();
+  return path;
+}
+
+function minCostFlow(){
+  var flow = 0, cost = 0, round = 0;
+  snap({g:cloneG(), flow:0, cost:0, round:0, line:'a1', tag:'init',
+    desc:'初始化：flow = 0，cost = 0。目标从源 <b>' + nodes[s] + '</b> 向汇 <b>' + nodes[t] + '</b> 输送 <b>' + targetFlow + '</b> 单位流量。残量网络已建好（含费用为负的反向边）。'});
+
+  while (flow < targetFlow){
+    round++;
+    snap({g:cloneG(), flow:flow, cost:cost, round:round, line:'a2', tag:'spfa',
+      desc:'第 ' + round + ' 轮：flow = ' + flow + ' 还未达到目标 ' + targetFlow + '，在残量网络上求 ' + nodes[s] + ' → ' + nodes[t] + ' 的<b>费用最短路</b>。'});
+
+    var r = spfa();
+    snap({g:cloneG(), dist:r.dist.slice(), flow:flow, cost:cost, round:round, line:'a3', tag:'spfa',
+      desc:'SPFA 求出各点最小费用距离：' + distLabel(r.dist) + '。' +
+        (r.dist[t] === Infinity ? '汇点不可达。' : '汇点距离 = <b>' + r.dist[t] + '</b>，即当前最便宜路径的单位费用。')});
+
+    var path = pathFrom(r.prevv, r.preve);
+    if (!path){
+      snap({g:cloneG(), dist:r.dist.slice(), flow:flow, cost:cost, round:round, line:'a4', tag:'done', done:true,
+        desc:'残量网络中已不存在从源到汇的路径，无法继续增广。提前结束，当前 flow = <b>' + flow + '</b>。'});
+      break;
+    }
+
+    snap({g:cloneG(), dist:r.dist.slice(), path:path.slice(), flow:flow, cost:cost, round:round, line:'a3', tag:'path',
+      desc:'最短路为 ' + pathLabel(path) + '，单位费用 = <b>' + r.dist[t] + '</b>。这就是本轮要增广的路径。'});
+
+    /* 求路径最小残量 */
+    var delta = Infinity;
+    for (var i = 0; i + 1 < path.length; i++){
+      var u = path[i], v = path[i+1];
+      var e = G[u][r.preve[v]];
+      if (e.cap < delta) delta = e.cap;
+    }
+    if (flow + delta > targetFlow) delta = targetFlow - flow;
+    snap({g:cloneG(), path:path.slice(), delta:delta, flow:flow, cost:cost, round:round, line:'a5', tag:'path',
+      desc:'路径上各边残量的最小值 Δ = <b>' + delta + '</b>（同时不超过剩余目标流量）。沿这条最短路推送 Δ 单位流量。'});
+
+    /* 增广：更新残量 */
+    for (var j = 0; j + 1 < path.length; j++){
+      var uu = path[j], vv = path[j+1];
+      var ee = G[uu][r.preve[vv]];
+      ee.cap -= delta;
+      G[vv][ee.rev].cap += delta;
+    }
+    flow += delta;
+    cost += delta * r.dist[t];
+    snap({g:cloneG(), path:path.slice(), delta:delta, flow:flow, cost:cost, round:round, line:'a7', tag:'aug',
+      desc:'沿最短路增广 Δ = ' + delta + '：正向边减容量、反向边加容量。flow = <b>' + flow + '</b>，累计 cost += ' + delta + ' × ' + r.dist[t] + ' = <b>' + cost + '</b>。'});
+  }
+
+  snap({g:cloneG(), flow:flow, cost:cost, round:round, line:'a8', tag:'done', done:true,
+    desc:'算法结束：共输送 flow = <b>' + flow + '</b>，总费用 = <b>' + cost + '</b>。每轮都走当前最便宜的可增广路径，得到最小费用流。'});
+}
+
+function distLabel(d){
+  var s2 = '';
+  for (var i = 0; i < d.length; i++){ s2 += nodes[i] + ':' + (d[i] === Infinity ? '∞' : d[i]) + ' '; }
+  return s2;
+}
+function pathLabel(p){
+  var s = '';
+  for (var i = 0; i < p.length; i++){ if (i) s += ' → '; s += nodes[p[i]]; }
+  return s;
+}
+
+/* 节点布局：源左、汇右，中间垂直排列 */
+function layout(){
+  var pos = {};
+  var mid = nodes.length - 2;
+  pos[s] = {x:70, y:150};
+  pos[t] = {x:490, y:150};
+  for (var i = 2; i < nodes.length - 0; i++){
+    if (i === t) continue;
+    pos[i] = {x:280, y: 40 + (i - 2) * 55};
+  }
+  /* 若中间节点过多，调整 */
+  return pos;
+}
+
+function buildSteps(nnodes, flowTarget){
+  steps = [];
+  targetFlow = flowTarget;
+  nodes = [];
+  for (var i = 0; i < nnodes; i++) nodes.push(String.fromCharCode(65 + i));
+  s = 0; t = nnodes - 1;
+  G = [];
+  for (var i = 0; i < nnodes; i++) G.push([]);
+  initEdges = [];
+
+  /* 生成一个保证有流的图：源连若干中间，中间连汇，再加交叉边 */
+  var midCount = nnodes - 2;
+  /* 源 -> 每个中间，容量、费用随机 */
+  for (var i = 1; i <= midCount; i++){
+    var cap = 2 + Math.floor(Math.random()*3), cost = Math.floor(Math.random()*6);
+    initEdges.push([s, i, cap, cost]); addEdge(s, i, cap, cost);
+  }
+  /* 每个中间 -> 汇 */
+  for (var j = 1; j <= midCount; j++){
+    var cap2 = 2 + Math.floor(Math.random()*3), cost2 = Math.floor(Math.random()*6);
+    initEdges.push([j, t, cap2, cost2]); addEdge(j, t, cap2, cost2);
+  }
+  /* 中间之间交叉边（增加趣味性） */
+  for (var k = 0; k < midCount; k++){
+    for (var m = k + 1; m <= midCount; m++){
+      if (Math.random() < 0.4){
+        var dir = Math.random() < 0.5 ? [k+1, m+1] : [m+1, k+1];
+        var cap3 = 1 + Math.floor(Math.random()*2), cost3 = Math.floor(Math.random()*6);
+        initEdges.push([dir[0], dir[1], cap3, cost3]); addEdge(dir[0], dir[1], cap3, cost3);
+      }
+    }
+  }
+  minCostFlow();
+}
+
+/* ---- 渲染 SVG ---- */
+function renderSVG(st){
+  var svg = $('svg');
+  var pos = layout();
+  var html = '';
+  /* 边 */
+  var pathEdges = {};
+  if (st.path){
+    for (var i = 0; i + 1 < st.path.length; i++){
+      var a = st.path[i], b = st.path[i+1];
+      pathEdges[a + '-' + b] = true;
+      pathEdges[b + '-' + a] = true;
+    }
+  }
+  for (var e = 0; e < initEdges.length; e++){
+    var ue = initEdges[e][0], ve = initEdges[e][1];
+    var pu = pos[ue], pv = pos[ve];
+    if (!pu || !pv) continue;
+    /* 找当前残量（正向边） */
+    var capNow = 0, found = null;
+    var g = st.g || G;
+    for (var kk = 0; kk < g[ue].length; kk++){ if (g[ue][kk].to === ve){ found = g[ue][kk]; break; } }
+    if (!found) continue;
+    capNow = found.cap;
+    var cls = 'edge-live';
+    if (pathEdges[ue + '-' + ve]) cls = st.delta !== null ? 'edge-aug' : 'edge-path';
+    html += '<line class="' + cls + '" x1="' + pu.x + '" y1="' + pu.y + '" x2="' + pv.x + '" y2="' + pv.y + '"/>';
+    /* 边标签：残量/费用 */
+    var mx = (pu.x + pv.x)/2, my = (pu.y + pv.y)/2;
+    html += '<text class="edgelabel" x="' + mx + '" y="' + (my - 6) + '">' + initEdges[e][3] + '</text>';
+    html += '<text class="edgelabel2" x="' + mx + '" y="' + (my + 10) + '">残量 ' + capNow + '/' + initEdges[e][2] + '</text>';
+  }
+  /* 节点 */
+  for (var i2 = 0; i2 < nodes.length; i2++){
+    var p = pos[i2];
+    var cls = 'node';
+    if (i2 === s) cls += ' node-s';
+    else if (i2 === t) cls += ' node-t';
+    if (st.path && st.path.indexOf(i2) >= 0) cls += ' node-on';
+    html += '<circle class="' + cls + '" cx="' + p.x + '" cy="' + p.y + '" r="17"/>';
+    html += '<text class="nodelabel" x="' + p.x + '" y="' + (p.y + 4) + '">' + nodes[i2] + '</text>';
+  }
+  svg.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip">轮次 = <b>' + st.round + '</b></span>');
+  chips.push('<span class="chip cf">flow = <b>' + st.flow + '</b></span>');
+  chips.push('<span class="chip cc">cost = <b>' + st.cost + '</b></span>');
+  if (st.path && st.path.length) chips.push('<span class="chip cp">最短路 ' + pathLabel(st.path) + '</span>');
+  if (st.delta !== null) chips.push('<span class="chip cp">Δ = <b>' + st.delta + '</b></span>');
+  if (st.done) chips.push('<span class="chip cf">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderDist(st){
+  var g = $('distGrid');
+  var html = '';
+  if (!st.dist){ g.innerHTML = '<div style="color:#6b82a3;font-size:11.5px">（尚未求最短路）</div>'; return; }
+  for (var i = 0; i < st.dist.length; i++){
+    var cls = 'dc' + (i === s ? ' s' : (i === t ? ' t' : ''));
+    html += '<div class="' + cls + '"><span class="nm">' + nodes[i] + '</span><span class="dv">' + (st.dist[i] === Infinity ? '∞' : st.dist[i]) + '</span></div>';
+  }
+  g.innerHTML = html;
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '目标流量 F = <b>' + targetFlow + '</b>　·　已输送 flow = <b>' + st.flow + '</b>　·　累计费用 cost = <b>' + st.cost + '</b>。' +
+    '每轮沿费用最短路增广，反向边（负费用）允许退流以修正路径。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderSVG(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderDist(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var nn = 5;   /* 固定 5 节点：A 源, B C D 中间, E 汇 */
+  var ft = parseInt($('flowSel').value, 10);
+  buildSteps(nn, ft);
+  cur = 0;
+  render();
+}
+
+(function(){
+  var st = document.createElement('style');
+  st.textContent = '\
+    .edge-live{stroke:#2dd4bf;stroke-width:1.8}\
+    .edge-path{stroke:#34d399;stroke-width:3.2}\
+    .edge-aug{stroke:#a78bfa;stroke-width:3.2;stroke-dasharray:5 4}\
+    .node{fill:#0d2b3a;stroke:#2dd4bf;stroke-width:2}\
+    .node-s{fill:#2a2008;stroke:#fbbf24}\
+    .node-t{fill:#2a1119;stroke:#fb7185}\
+    .node-on{fill:#0e2b28;stroke:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}\
+    .nodelabel{fill:#cfe0f7;font-size:13px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+    .edgelabel{fill:#ffd76a;font-size:10px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none;font-weight:700}\
+    .edgelabel2{fill:#8ea6c5;font-size:9px;font-family:ui-monospace,monospace;text-anchor:middle;pointer-events:none}\
+  ';
+  document.head.appendChild(st);
+})();
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>

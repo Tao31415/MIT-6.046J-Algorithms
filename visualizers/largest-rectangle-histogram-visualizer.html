@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>柱状图最大矩形（单调栈）· 分步可视化</title>
+<style>
+  :root{
+    --bg:#080d17; --panel:#0e1727; --panel2:#111d31; --line:#1f2d47;
+    --txt:#e3ecfa; --dim:#8298b8; --accent:#38bdf8;
+    --cur:#f472b6; --stack:#fbbf24; --best:#34d399; --bar:#2dd4bf; --pending:#42556f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%, #14233d 0%, #090f1b 55%, #070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 44px}
+  .head h1{margin:0 0 6px;font-size:24px;letter-spacing:.5px}
+  .head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .sub b{color:#b9ccea;font-weight:600}
+  .sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+  .toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt);transition:background .16s,border-color .16s,transform .1s}
+  .btn:hover{background:#1e2e4b;border-color:#2c4267}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  .btn.primary:hover{background:#17566e}
+  .btn.wide{min-width:86px}
+  select{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:14px}
+  .grid > *{min-width:0}
+  .card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto;max-width:100%}
+  .blk{margin-bottom:14px;transition:opacity .22s}
+  .blk.dim{opacity:.42}
+  .blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.4px}
+  .blk .fn span{color:#5f7799;font-weight:400}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre;transition:background .16s,border-color .16s,color .16s}
+  .ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}
+  .ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}
+  .ln.active .no{color:var(--accent)}
+  .code-note{margin:2px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.75}
+  .code-note b{color:#9fc0e4;font-weight:600}
+  .code-note .hl{color:#ffd76a}
+  .code-note .hl2{color:#63dcc2}
+  .code-note .hl3{color:#ff9dab}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}
+  .counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}
+  .scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .histbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:14px;margin-bottom:10px;overflow-x:auto}
+  .hrow{display:flex;gap:6px;align-items:flex-end;height:200px;padding-bottom:24px;position:relative}
+  .hcol{position:relative;flex:1 1 0;min-width:26px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+  .hbar{width:70%;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#2dd4bf,#1c5877);transition:background .18s,box-shadow .18s;display:flex;align-items:flex-start;justify-content:center;padding-top:3px;font-size:10px;font-weight:700;color:#04240f;font-family:ui-monospace,monospace}
+  .hbar.cur{background:linear-gradient(180deg,#f472b6,#9d174d);color:#fff}
+  .hbar.pop{background:linear-gradient(180deg,#fbbf24,#b45309);color:#402700}
+  .hrect{position:absolute;border:2px dashed var(--best);border-radius:4px;pointer-events:none;opacity:0;transition:opacity .2s}
+  .hrect.on{opacity:1}
+  .hcol .hidx{position:absolute;bottom:-20px;font-size:9px;color:#5f7799;font-family:ui-monospace,monospace}
+  .stackbox{background:#0b1524;border:1px solid #1b2942;border-radius:11px;padding:10px 12px;margin-bottom:10px}
+  .slabel{font-size:11px;color:#6b82a3;margin-bottom:6px}
+  .srow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:30px}
+  .spill{font-family:ui-monospace,monospace;font-size:12px;padding:4px 10px;border-radius:7px;background:#2a2008;border:1px solid #6b5113;color:#ffd76a}
+  .spill.top{background:#3a2c08;border-color:#fbbf24;color:#fff}
+  .sempty{color:#5f7799;font-size:12px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px;font-size:11.5px;color:#8ea6c5}
+  .lg{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .desc{min-height:58px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb;transition:border-color .2s}
+  .desc b{color:#eaf6ff;font-weight:700}
+  .desc.t-init{border-left-color:var(--accent)}
+  .desc.t-push{border-left-color:var(--stack)}
+  .desc.t-pop{border-left-color:var(--cur)}
+  .desc.t-best{border-left-color:var(--best)}
+  .desc.t-done{border-left-color:#34d399}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}
+  .chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}
+  .chip b{font-weight:700;color:#eaf3ff}
+  .chip.cs{border-color:#6b5113;background:#2a2008;color:#ffd76a}
+  .chip.cc{border-color:#6a2f38;background:#2a1119;color:#ff9dab}
+  .chip.cb{border-color:#1d5f57;background:#0e2b28;color:#8ef0cd}
+  .panel{margin-top:12px;padding:10px 12px;border:1px solid #1b2942;border-radius:11px;background:#0b1524}
+  .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:9px}
+  .ph-t{font-size:12.5px;font-weight:700;color:#b9ccea}
+  .ph-s{font-size:11.5px;color:#6b82a3}
+  .hnote{margin-top:9px;font-size:11.5px;color:#7e94b4;line-height:1.7}
+  .hnote b{color:#c8f0ff}
+  .hintrow{margin-top:10px;font-size:11px;color:#5c7291;line-height:1.7}
+  .hintrow kbd{font-family:ui-monospace,monospace;font-size:10.5px;color:#a9c0dd;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  .backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .backlink:hover{color:var(--accent);border-color:#2c4267}
+  .sub a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(56,189,248,.35)}
+  .sub a:hover{border-bottom-color:var(--accent)}
+  @media (max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:16px 12px 36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>柱状图最大矩形（单调栈）· <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 84 · <b>单调栈</b> · 对每个柱子求「左右第一个更矮的柱子」，宽度 × 高度 = 面积，取最大<br>
+      配套笔记：<a href="../notes/13_动态规划.md"><code>notes/13_动态规划.md</code></a>（单调栈思想）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+
+  <div class="toolbar">
+    <span class="lbl">柱状图</span>
+    <select id="arrSel">
+      <option value="0" selected>[2,1,5,6,2,3]</option>
+      <option value="1">[2,4]</option>
+      <option value="2">[1]</option>
+      <option value="3">[5,4,3,2,1]</option>
+    </select>
+    <button class="btn primary" id="btnNew">重新生成</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel">
+      <option value="0.5">慢</option>
+      <option value="1" selected>标准</option>
+      <option value="2">快</option>
+      <option value="4">极快</option>
+    </select>
+  </div>
+
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="a">
+        <div class="fn">LARGEST-RECT(heights) <span>← 单调递增栈</span></div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>stack = []   ← 存下标，高度递增</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>heights.append(0)  ← 末尾加哨兵</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>for i = 0 to n</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>    while 栈非空 and heights[i] &lt; 栈顶高度</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>        top = 栈顶; 弹出</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>        width = i − 栈顶(新) − 1</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>        best = max(best, heights[top] × width)</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    stack.push(i)</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return best</span></div>
+      </div>
+      <div class="code-note">
+        <b>核心思想</b>：以每个柱子为<b>矩形高度</b>，能向左右扩展到<b>第一个比它矮</b>的柱子为止，宽度 × 高度就是该柱子的最大矩形面积。
+        用<b>单调递增栈</b>（存下标，对应高度递增）维护：当遇到更矮的柱子时，栈中比它高的柱子就<b>无法再向右扩展</b>，可以结算它们的面积。
+      </div>
+      <div class="code-note">
+        <b>宽度计算</b>：弹出栈顶 top 后，新的栈顶就是 top 左边第一个更矮的柱子，<span class="hl">width = i − 新栈顶 − 1</span>。
+        在末尾加一个高度 0 的<b>哨兵</b>，保证所有柱子最终都被弹出结算。
+      </div>
+      <div class="code-note">
+        <b>复杂度</b>：每个下标入栈、出栈各一次，时间 <span class="hl">O(n)</span>，空间 <span class="hl2">O(n)</span>。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst" title="回到开头（Home）">⏮</button>
+        <button class="btn wide" id="btnPrev" title="上一步（←）">◀ 上一步</button>
+        <button class="btn primary wide" id="btnPlay" title="播放 / 暂停（空格）">▶ 播放</button>
+        <button class="btn wide" id="btnNext" title="下一步（→）">下一步 ▶</button>
+        <button class="btn" id="btnLast" title="跳到结尾（End）">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+
+      <div class="histbox">
+        <div class="hrow" id="hrow"></div>
+      </div>
+
+      <div class="stackbox">
+        <div class="slabel">单调递增栈（存下标，栈顶在右）</div>
+        <div class="srow" id="srow"></div>
+      </div>
+
+      <div class="legend">
+        <span class="lg"><i class="dot" style="background:#f472b6"></i>当前柱子 / 正在弹出</span>
+        <span class="lg"><i class="dot" style="background:#fbbf24"></i>栈中柱子</span>
+        <span class="lg"><i class="dot" style="background:#34d399"></i>最大矩形</span>
+      </div>
+
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-t">状态</span>
+          <span class="ph-s">当前 i · 栈 · 最大面积</span>
+        </div>
+        <div class="hnote" id="hnote"></div>
+      </div>
+
+      <div class="hintrow">
+        快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放 / 暂停　<kbd>Home</kbd> / <kbd>End</kbd> 首尾　·　拖动进度条可任意跳转
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var steps = [];
+var cur = 0;
+var playing = false;
+var tick = null;
+var speed = 1;
+
+var heights = [];
+var stack = [];
+var best = 0;
+var bestRange = null;
+var curI = -1;
+var popIdx = -1;
+
+function snap(o){
+  o = o || {};
+  steps.push({
+    i: o.i === undefined ? null : o.i,
+    stack: o.stack === undefined ? null : o.stack,
+    pop: o.pop === undefined ? null : o.pop,
+    width: o.width === undefined ? null : o.width,
+    area: o.area === undefined ? null : o.area,
+    best: o.best === undefined ? 0 : o.best,
+    bestRange: o.bestRange === undefined ? null : o.bestRange,
+    done: !!o.done,
+    line: o.line || null,
+    desc: o.desc || '',
+    tag: o.tag || 'init'
+  });
+}
+
+function largestRect(){
+  var h = heights.concat([0]);   /* 哨兵 */
+  stack = [];
+  best = 0;
+  bestRange = null;
+  curI = -1;
+  popIdx = -1;
+  snap({i:-1, stack:[], pop:null, width:null, area:null, best:0, bestRange:null, line:'a1', tag:'init',
+    desc:'初始化：单调递增栈为空。在柱状图末尾添加一个高度 0 的<b>哨兵</b>，保证所有柱子最终都会被弹出结算。'});
+
+  for (var i = 0; i < h.length; i++){
+    curI = i;
+    snap({i:i, stack:stack.slice(), pop:null, width:null, area:null, best:best, bestRange:bestRange, line:'a3', tag:'push',
+      desc:'处理柱子 i = ' + i + '，高度 = ' + h[i] + (i === h.length - 1 ? '（哨兵）' : '') + '。检查栈顶是否比它高，决定是否弹出结算。'});
+    while (stack.length > 0 && h[i] < h[stack[stack.length - 1]]){
+      var top = stack.pop();
+      popIdx = top;
+      var newTop = stack.length > 0 ? stack[stack.length - 1] : -1;
+      var width = i - newTop - 1;
+      var area = h[top] * width;
+      snap({i:i, stack:stack.slice(), pop:top, width:width, area:area, best:best, bestRange:bestRange, line:'a5', tag:'pop',
+        desc:'弹出栈顶 top = ' + top + '（高度 ' + h[top] + '），它无法再向右扩展到 i = ' + i + '。左边第一个更矮的是 ' + (newTop === -1 ? '左边界外' : '下标 ' + newTop) + '，宽度 = ' + i + ' − ' + newTop + ' − 1 = <b>' + width + '</b>。'});
+      var range = [newTop + 1, i - 1];
+      if (area > best){
+        best = area;
+        bestRange = range.slice();
+        snap({i:i, stack:stack.slice(), pop:top, width:width, area:area, best:best, bestRange:bestRange, line:'a7', tag:'best',
+          desc:'面积 = ' + h[top] + ' × ' + width + ' = <b>' + area + '</b>，大于当前 best = ' + (best - area) + '，<b>更新最大矩形</b>，覆盖下标 [' + range[0] + ', ' + range[1] + ']。'});
+      } else {
+        snap({i:i, stack:stack.slice(), pop:top, width:width, area:area, best:best, bestRange:bestRange, line:'a7', tag:'pop',
+          desc:'面积 = ' + h[top] + ' × ' + width + ' = ' + area + '，未超过 best = ' + best + '，保持。'});
+      }
+    }
+    snap({i:i, stack:stack.slice(), pop:null, width:null, area:null, best:best, bestRange:bestRange, line:'a8', tag:'push',
+      desc:'将 i = ' + i + ' 入栈，栈保持高度递增：' + (stack.length ? stack.join(', ') : '（空）') + '。'});
+    stack.push(i);
+  }
+
+  snap({i:h.length, stack:[], pop:null, width:null, area:null, best:best, bestRange:bestRange, line:'a9', tag:'done', done:true,
+    desc:'哨兵处理完毕，所有柱子结算完成。最大矩形面积 = <b>' + best + '</b>，覆盖下标 [' + (bestRange?bestRange[0]:-1) + ', ' + (bestRange?bestRange[1]:-1) + ']。'});
+}
+
+function buildSteps(arr){
+  steps = [];
+  heights = arr.slice();
+  largestRect();
+}
+
+function renderHist(st){
+  var row = $('hrow');
+  var h = heights.concat([0]);
+  var max = 1;
+  for (var i = 0; i < h.length; i++){ if (h[i] > max) max = h[i]; }
+  var html = '';
+  for (var i2 = 0; i2 < h.length; i2++){
+    var col = document.createElement('div');
+    col.className = 'hcol';
+    var barH = (h[i2] / max) * 100;
+    var bar = document.createElement('div');
+    bar.className = 'hbar';
+    if (st.pop === i2) bar.className += ' pop';
+    if (st.i === i2) bar.className += ' cur';
+    bar.style.height = Math.max(barH, 2) + '%';
+    if (h[i2] > 0) bar.textContent = h[i2];
+    col.appendChild(bar);
+    var idx = document.createElement('div');
+    idx.className = 'hidx';
+    idx.textContent = i2;
+    col.appendChild(idx);
+    row.appendChild(col);
+  }
+  /* 最大矩形标注 */
+  if (st.bestRange){
+    var rect = document.createElement('div');
+    rect.className = 'hrect on';
+    var leftPct = (st.bestRange[0] / (h.length - 1)) * 100;
+    var rightPct = ((st.bestRange[1] + 1) / (h.length - 1)) * 100;
+    rect.style.left = leftPct + '%';
+    rect.style.width = (rightPct - leftPct) + '%';
+    rect.style.bottom = '0';
+    rect.style.height = '100%';
+    row.appendChild(rect);
+  }
+}
+
+function renderStack(st){
+  var box = $('srow');
+  var stk = st.stack || [];
+  var html = '';
+  for (var i = 0; i < stk.length; i++){
+    var cls = 'spill' + (i === stk.length - 1 ? ' top' : '');
+    html += '<span class="' + cls + '">' + stk[i] + '</span>';
+  }
+  if (!html) html = '<span class="sempty">（栈空）</span>';
+  box.innerHTML = html;
+}
+
+function renderCode(line){
+  var lines = document.querySelectorAll('.ln');
+  for (var i = 0; i < lines.length; i++){
+    lines[i].classList.toggle('active', line !== null && lines[i].getAttribute('data-line') === line);
+  }
+  var blks = document.querySelectorAll('.blk');
+  for (var b = 0; b < blks.length; b++){
+    var has = blks[b].querySelector('.ln.active') !== null;
+    blks[b].classList.toggle('dim', line !== null && !has);
+  }
+}
+
+function renderStatus(st){
+  var d = $('desc');
+  d.innerHTML = st.desc;
+  d.className = 'desc t-' + st.tag;
+  var chips = [];
+  chips.push('<span class="chip cc">i = <b>' + (st.i === null ? '—' : st.i) + '</b></span>');
+  chips.push('<span class="chip cs">栈大小 = <b>' + (st.stack ? st.stack.length : 0) + '</b></span>');
+  if (st.pop !== null && st.pop !== undefined) chips.push('<span class="chip cc">弹出 = <b>' + st.pop + '</b></span>');
+  if (st.width !== null && st.width !== undefined) chips.push('<span class="chip">宽度 = <b>' + st.width + '</b></span>');
+  chips.push('<span class="chip cb">best = <b>' + st.best + '</b></span>');
+  if (st.done) chips.push('<span class="chip cb">完成</span>');
+  $('chips').innerHTML = chips.join('');
+}
+
+function renderHnote(st){
+  $('hnote').innerHTML = '当前 i = ' + (st.i === null ? '—' : st.i) + '，栈 = [' + (st.stack ? st.stack.join(', ') : '空') + ']，最大面积 = <b>' + st.best + '</b>。' +
+    '单调递增栈，每个下标入栈出栈各一次，O(n)。';
+}
+
+function render(){
+  var st = steps[cur];
+  if (!st) return;
+  renderHist(st);
+  renderStack(st);
+  renderCode(st.line);
+  renderStatus(st);
+  renderHnote(st);
+  $('scrub').value = String(cur);
+  $('counter').textContent = (cur + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = (cur === 0);
+  $('btnNext').disabled = (cur === steps.length - 1);
+  $('btnFirst').disabled = (cur === 0);
+  $('btnLast').disabled = (cur === steps.length - 1);
+}
+
+function go(idx){ var last = steps.length - 1; cur = Math.max(0, Math.min(last, idx)); render(); }
+function pause(){ playing = false; if (tick){ clearTimeout(tick); tick = null; } $('btnPlay').textContent = '▶ 播放'; }
+function schedule(){
+  if (tick) clearTimeout(tick);
+  tick = setTimeout(function(){
+    if (!playing) return;
+    if (cur >= steps.length - 1){ pause(); return; }
+    go(cur + 1);
+    schedule();
+  }, 520 / speed);
+}
+function play(){
+  if (cur >= steps.length - 1) cur = 0;
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  render();
+  schedule();
+}
+
+function regen(){
+  var arr;
+  if ($('arrSel').value === '0') arr = [2,1,5,6,2,3];
+  else if ($('arrSel').value === '1') arr = [2,4];
+  else if ($('arrSel').value === '2') arr = [1];
+  else arr = [5,4,3,2,1];
+  buildSteps(arr);
+  cur = 0;
+  render();
+}
+
+$('btnFirst').onclick = function(){ go(0); };
+$('btnPrev').onclick = function(){ go(cur - 1); };
+$('btnPlay').onclick = function(){ playing ? pause() : play(); };
+$('btnNext').onclick = function(){ go(cur + 1); };
+$('btnLast').onclick = function(){ go(steps.length - 1); };
+$('btnNew').onclick = regen;
+$('scrub').oninput = function(){ go(parseInt(this.value, 10)); };
+$('speedSel').onchange = function(){ speed = parseFloat(this.value); };
+$('arrSel').onchange = regen;
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); go(cur + 1); }
+  else if (e.key === ' '){ e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if (e.key === 'End'){ e.preventDefault(); go(steps.length - 1); }
+});
+
+regen();
+</script>
+</body>
+</html>
