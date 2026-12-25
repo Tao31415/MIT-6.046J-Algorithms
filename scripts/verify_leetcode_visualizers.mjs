@@ -334,6 +334,13 @@ const expectations = [
     ['相等数字', ['112', 1]],
     ['无删除', ['10200', 0]],
   ] },
+  { file: '08_算法可视化/longest-repeating-character-replacement-visualizer.html', api: 'REPEAT_CHAR_API', cases: [
+    ['默认窗口', ['AABABBA', 1]],
+    ['窗口扩张', ['ABABBB', 2]],
+    ['k=0', ['ABAAAC', 0]],
+    ['全相同', ['AAAA', 2]],
+    ['单字符', ['A', 0]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
