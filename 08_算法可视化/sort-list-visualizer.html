@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排序链表 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:265px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .gridlayout{display:grid;grid-template-columns:395px minmax(0,1fr);gap:14px}.gridlayout>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:15px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.section{margin-bottom:10px;padding:10px;border:1px solid #1b2b45;border-radius:11px;background:#0b1524}.section:last-child{margin-bottom:0}.section-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.section-title{font-size:11.5px;color:#9ab1cf}.section-note{font-size:10.5px;color:#607796}
+  .chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:48px}.item{position:relative;min-width:57px;padding:7px 7px 6px;border:1px solid #2a3f5e;border-radius:9px;background:#13223a;font-family:ui-monospace,monospace;text-align:center;transition:opacity .15s,border-color .15s,background .15s}.item small{display:block;font-size:8px;color:#68809f}.item b{display:block;font-size:14px;color:#dcecff;margin-top:2px}.item.pending{opacity:.44}.item.sorted{border-color:#2d806c;background:#0d2922}.item.sorted b{color:#8df0d6}.item.left{border-color:#337a99;background:#102c3e}.item.left b{color:#bdeeff}.item.right{border-color:#6650a0;background:#231c40}.item.right b{color:#dacbff}.item.remaining{box-shadow:0 0 0 2px rgba(56,189,248,.11)}.item.consumed{opacity:.3}.item.cur{border-color:var(--amber);background:#34290d;box-shadow:0 0 0 2px rgba(251,191,36,.14)}.item.cur b{color:#ffe6a1}.item.picked{border-color:var(--amber);background:#34290d}.item.merged-item{border-color:#2d806c;background:#0d2922}.item.merged-item b{color:#8df0d6}.arrow{color:#4d6280;font-size:13px;padding:0 1px}.empty{font-size:11.5px;color:#607796;padding:4px 0}
+  .merge-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.lane{padding:8px 9px;border:1px solid #22344f;border-radius:9px;background:#101c30;min-height:58px}.lane h5{margin:0 0 6px;font-size:10.5px;font-weight:600;color:#8fa7c5}.lane.leftlane{border-color:#275a72}.lane.rightlane{border-color:#4d3c79}.outlane{grid-column:1/-1;border-color:#286c5e;background:#0d211e}.lane .chain{min-height:38px}.choosebar{margin-top:8px;padding:8px 10px;border:1px solid #273b59;border-radius:9px;background:#0c1729;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.65;color:#9fb8d6}.choosebar b{color:#eaf3ff}.choosebar .take{color:#ffe39b;font-weight:700}.choosebar .win{color:#8df0d6}
+  .points{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}.pcard{padding:6px 7px;border:1px solid #22344f;border-radius:8px;background:#101c30;font-family:ui-monospace,monospace;font-size:10.5px;color:#8fa7c5}.pcard b{color:#dbeaff}.pcard.hot{border-color:#8e6c17;background:#30260e;color:#ffe39b}.pcard.hot b{color:#fff1c4}
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:66px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-compare{border-left-color:var(--purple)}.desc.t-merge{border-left-color:var(--amber)}.desc.t-done{border-left-color:var(--green)}.desc.t-pass{border-left-color:#38bdf8}.desc.t-split{border-left-color:#60a5fa}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:960px){.gridlayout{grid-template-columns:minmax(0,1fr)}}@media(max-width:640px){.txtinput{width:175px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.merge-grid{grid-template-columns:minmax(0,1fr)}.outlane{grid-column:auto}.ln{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>排序链表 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 148 · <b>自底向上迭代归并 + 双指针接链</b> · 每趟把长度为 width 的相邻有序链合并成 2×width<br>
+      配套笔记：<a href="../07_算法专题笔记/60_链表栈与双指针专题.md"><code>07_算法专题笔记/60_链表栈与双指针专题.md</code></a>（链表改链与归并）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认偶数链</option><option value="1">空链表</option><option value="2">单节点</option><option value="3">两节点逆序</option><option value="4">奇数链与重复值</option><option value="5">完全逆序</option><option value="6">已经有序</option></select>
+    <span class="lbl">链表值</span>
+    <input class="txtinput" id="listInput" value="4,2,1,3" aria-label="链表节点值，从链表头开始">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="gridlayout">
+    <section class="card code-card">
+      <div class="blk" data-blk="sortlist">
+        <div class="fn">SORT-LIST(head)</div>
+        <div class="ln" data-line="s1"><span class="no">1</span><span>head ← 原链表头；width ← 1</span></div>
+        <div class="ln" data-line="s2"><span class="no">2</span><span>while width &lt; n：</span></div>
+        <div class="ln" data-line="s3"><span class="no">3</span><span>    curr ← head；dummy.next ← null；tail ← dummy</span></div>
+        <div class="ln" data-line="s4"><span class="no">4</span><span>    while curr ≠ null：</span></div>
+        <div class="ln" data-line="s5"><span class="no">5</span><span>        left ← 从 curr 起最多 width 个节点</span></div>
+        <div class="ln" data-line="s6"><span class="no">6</span><span>        right ← 下一段最多 width 个节点</span></div>
+        <div class="ln" data-line="s7"><span class="no">7</span><span>        while left 或 right 非空：</span></div>
+        <div class="ln" data-line="s8"><span class="no">8</span><span>            if right 非空 且 (left 为空 或 right.val &lt; left.val)</span></div>
+        <div class="ln" data-line="s9"><span class="no">9</span><span>                pick ← right；right ← right.next</span></div>
+        <div class="ln" data-line="s10"><span class="no">10</span><span>            else pick ← left；left ← left.next</span></div>
+        <div class="ln" data-line="s11"><span class="no">11</span><span>            tail.next ← pick；tail ← pick</span></div>
+        <div class="ln" data-line="s12"><span class="no">12</span><span>        把合并段接回 dummy 尾部；curr ← 下一未合并段</span></div>
+        <div class="ln" data-line="s13"><span class="no">13</span><span>    width ← 2 × width；head ← dummy.next</span></div>
+        <div class="ln" data-line="s14"><span class="no">14</span><span>return head</span></div>
+      </div>
+      <div class="note"><b>核心不变量</b>：每趟开始前，链表被逻辑划分为若干长度不超过 <code>width</code> 的有序小段；扫描时每次取相邻两段，用双指针比较头节点并把较小者接到合并段尾部，合并完成后这些位置就变成有序的长度 <code>2×width</code> 段。</div>
+      <div class="note"><b>复杂度</b>：共 <span style="color:#ffd76a">ceil(log₂ n)</span> 趟，每趟扫描 n 个节点，时间 <span style="color:#ffd76a">Θ(n log n)</span>；真实算法只重连 next 指针并使用常量个辅助指针，额外空间 <span style="color:#63dcc2">O(1)</span>（页面保存的逐步快照仅用于回放）。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">全局链表与当前两段合并过程</div>
+        <div class="section">
+          <div class="section-head"><span class="section-title">当前整条链表（绿色已定稿，蓝/紫为当前左右段）</span><span class="section-note" id="chainNote"></span></div>
+          <div class="chain" id="chainView"></div>
+        </div>
+        <div class="section">
+          <div class="section-head"><span class="section-title">本次 merge(left, right)</span><span class="section-note">只从剩余段头部取节点，输出始终有序</span></div>
+          <div class="merge-grid">
+            <div class="lane leftlane"><h5>left 剩余段（当前指针在首项）</h5><div class="chain" id="leftRemain"></div></div>
+            <div class="lane rightlane"><h5>right 剩余段（当前指针在首项）</h5><div class="chain" id="rightRemain"></div></div>
+            <div class="lane outlane"><h5>merged 已接好的合并输出</h5><div class="chain" id="mergedView"></div></div>
+          </div>
+          <div class="choosebar" id="chooseBar"></div>
+        </div>
+        <div class="section">
+          <div class="section-head"><span class="section-title">next 指针表（按全局顺序）</span><span class="section-note">∅ 表示 null</span></div>
+          <div class="points" id="pointerView"></div>
+        </div>
+        <div class="metrics">
+          <div class="metric">当前 width<b id="widthText">1</b></div>
+          <div class="metric">趟数 pass<b id="passText">0</b></div>
+          <div class="metric">已合并块<b id="blockText">0</b></div>
+          <div class="metric">比较次数<b id="compText">0</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var originalValues=[],finalOrder=[],finalNext=[],seed=148148;
+var samples=[
+  [4,2,1,3],
+  [],
+  [7],
+  [5,4],
+  [3,-1,2,0,-1,4],
+  [5,4,3,2,1],
+  [1,2,3,4,5]
+];
+function nextFromOrder(order){
+  var next={};
+  for(var i=0;i<order.length;i++)next[order[i]]=i+1<order.length?order[i+1]:null;
+  return next;
+}
+function buildSteps(values){
+  originalValues=values.slice().map(Number);steps=[];finalOrder=[];finalNext=[];
+  var n=originalValues.length,order=[],width=1,comparisons=0,totalBlocks=0,passNumber=0;
+  for(var i=0;i<n;i++)order.push(i);
+  function snap(extra){
+    var orderCopy=order.slice();
+    var st={values:originalValues.slice(),order:orderCopy,next:nextFromOrder(orderCopy),width:width,pass:passNumber,comparisons:comparisons,totalBlocks:totalBlocks,passBlocks:0,phase:'init',line:'s1',tag:'pass',completedEnd:0,blockStart:null,blockEnd:null,leftIds:[],rightIds:[],leftIndex:0,rightIndex:0,merged:[],lastPicked:null,pending:null,oldBlock:[],desc:''};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'s1',phase:'init',tag:'pass',completedEnd:0,desc:n===0?'链表为空：没有节点需要排序，head 已经是 null。':'初始化：链表顺序为 <b>['+originalValues.join(', ')+']</b>，width = 1。单个节点天然有序，准备把相邻的 1 元段合并为 2 元段。'});
+  if(n<=1){
+    finalOrder=order.slice();finalNext=nextFromOrder(order);
+    snap({line:'s14',phase:'done',tag:'done',completedEnd:n,desc:n===0?'空链表处理完成：返回 <b>null</b>。':'链表只有 1 个节点，已经有序，不需要任何合并。'});
+    return steps;
+  }
+  while(width<n){
+    passNumber++;
+    var passBlocks=0;
+    snap({line:'s3',phase:'pass-start',tag:'pass',completedEnd:0,passBlocks:0,blockStart:null,blockEnd:null,desc:'第 <b>'+passNumber+'</b> 趟开始：当前 width = <b>'+width+'</b>。链表由长度不超过 '+width+' 的有序小段组成，接下来从左到右合并相邻两段。'});
+    var start=0;
+    while(start<n){
+      var leftEnd=Math.min(start+width,n),rightEnd=Math.min(start+2*width,n);
+      var leftIds=order.slice(start,leftEnd),rightIds=order.slice(leftEnd,rightEnd);
+      var leftIndex=0,rightIndex=0,merged=[];
+      snap({line:'s5',phase:'split',tag:'split',completedEnd:start,passBlocks:passBlocks,blockStart:start,blockEnd:rightEnd,leftIds:leftIds.slice(),rightIds:rightIds.slice(),desc:'切出当前相邻两段：left = 节点 ['+leftIds.map(function(id){return '#'+id+'('+originalValues[id]+')';}).join(', ')+']'+(rightIds.length?'；right = 节点 ['+rightIds.map(function(id){return '#'+id+'('+originalValues[id]+')';}).join(', ')+']':'；right 为空（这是末尾单段）')+'。'});
+      while(leftIndex<leftIds.length||rightIndex<rightIds.length){
+        if(leftIndex<leftIds.length&&rightIndex<rightIds.length){
+          comparisons++;
+          var leftId=leftIds[leftIndex],rightId=rightIds[rightIndex];
+          var chooseRight=originalValues[rightId]<originalValues[leftId];
+          var pickId=chooseRight?rightId:leftId,pickSide=chooseRight?'right':'left';
+          snap({line:'s8',phase:'compare',tag:'compare',completedEnd:start,passBlocks:passBlocks,blockStart:start,blockEnd:rightEnd,leftIds:leftIds.slice(),rightIds:rightIds.slice(),leftIndex:leftIndex,rightIndex:rightIndex,merged:merged.slice(),pending:{id:pickId,side:pickSide,leftId:leftId,rightId:rightId,leftValue:originalValues[leftId],rightValue:originalValues[rightId]},desc:'比较两段当前头节点：left=#' + leftId + '(' + originalValues[leftId] + ')，right=#' + rightId + '(' + originalValues[rightId] + ')。'+(chooseRight?'right 值严格更小':'left 值不大于 right，稳定地先取 left')+'，准备取 <b>#'+pickId+'（'+originalValues[pickId]+'）</b>。'});
+          if(chooseRight)rightIndex++;else leftIndex++;
+          merged.push(pickId);
+          snap({line:chooseRight?'s9':'s10',phase:'append',tag:'merge',completedEnd:start,passBlocks:passBlocks,blockStart:start,blockEnd:rightEnd,leftIds:leftIds.slice(),rightIds:rightIds.slice(),leftIndex:leftIndex,rightIndex:rightIndex,merged:merged.slice(),lastPicked:pickId,desc:'取 <b>#'+pickId+'（'+originalValues[pickId]+'）</b> 接到 tail.next，并把 tail 指向它；对应 '+(chooseRight?'right':'left')+' 指针后移。merged = ['+merged.map(function(id){return originalValues[id];}).join(', ')+']。'});
+        }else{
+          var fromLeft=leftIndex<leftIds.length;
+          var rest=fromLeft?leftIds.slice(leftIndex):rightIds.slice(rightIndex);
+          for(var r=0;r<rest.length;r++)merged.push(rest[r]);
+          if(fromLeft)leftIndex=leftIds.length;else rightIndex=rightIds.length;
+          snap({line:'s11',phase:'rest',tag:'merge',completedEnd:start,passBlocks:passBlocks,blockStart:start,blockEnd:rightEnd,leftIds:leftIds.slice(),rightIds:rightIds.slice(),leftIndex:leftIndex,rightIndex:rightIndex,merged:merged.slice(),lastPicked:rest.length?rest[rest.length-1]:null,desc:(fromLeft?'right':'left')+' 段已经耗尽，把 '+(fromLeft?'left':'right')+' 段剩下的 ['+rest.map(function(id){return originalValues[id];}).join(', ')+'] 按原顺序整体接到 tail 后面；merged = ['+merged.map(function(id){return originalValues[id];}).join(', ')+']。'});
+        }
+      }
+      var oldBlock=order.slice(start,rightEnd);
+      for(var k=0;k<merged.length;k++)order[start+k]=merged[k];
+      passBlocks++;totalBlocks++;
+      snap({line:'s12',phase:'commit',tag:'merge',completedEnd:rightEnd,passBlocks:passBlocks,blockStart:start,blockEnd:rightEnd,leftIds:leftIds.slice(),rightIds:rightIds.slice(),leftIndex:leftIds.length,rightIndex:rightIds.length,merged:merged.slice(),oldBlock:oldBlock,desc:'合并段接回 dummy 尾部并写回当前链表：['+oldBlock.map(function(id){return originalValues[id];}).join(', ')+'] → ['+merged.map(function(id){return originalValues[id];}).join(', ')+']。该块现在是有序的长度 '+merged.length+' 段。'});
+      start=rightEnd;
+    }
+    var oldWidth=width;
+    width*=2;
+    snap({line:'s13',phase:'pass-done',tag:'pass',width:width,oldWidth:oldWidth,completedEnd:n,passBlocks:passBlocks,blockStart:null,blockEnd:null,desc:'width = <b>'+oldWidth+'</b> 的本趟完成；所有相邻段已合并为长度不超过 <b>'+width+'</b> 的有序段。width ← 2 × '+oldWidth+' = <b>'+width+'</b>，head ← dummy.next。'+ (width>=n?' 此时 width ≥ n，整条链表已经有序。':'')});
+  }
+  finalOrder=order.slice();finalNext=nextFromOrder(order);
+  snap({line:'s14',phase:'done',tag:'done',width:width,completedEnd:n,blockStart:null,blockEnd:null,desc:'所有趟完成：链表 ascending 为 <b>['+finalOrder.map(function(id){return originalValues[id];}).join(', ')+']</b>，返回 head。'});
+  return steps;
+}
+function verify(){
+  var last=steps.length?steps[steps.length-1]:null;
+  if(!last||last.phase!=='done')return{ok:false,reason:'缺少最终状态快照'};
+  if(finalOrder.length!==originalValues.length)return{ok:false,reason:'节点数量发生变化'};
+  var used={},values=[];
+  for(var i=0;i<finalOrder.length;i++){
+    var id=finalOrder[i];
+    if(id<0||id>=originalValues.length||used[id])return{ok:false,reason:'终局链表存在重复或越界节点'};
+    used[id]=true;values.push(originalValues[id]);
+  }
+  var expected=originalValues.slice().sort(function(a,b){return a-b;});
+  if(JSON.stringify(values)!==JSON.stringify(expected))return{ok:false,reason:'终局链表值不等于输入值的升序排列',expected:expected,actual:values};
+  for(var j=0;j<finalOrder.length;j++){
+    var expectedNext=j+1<finalOrder.length?finalOrder[j+1]:null;
+    if(finalNext[finalOrder[j]]!==expectedNext)return{ok:false,reason:'终局 next 指针没有形成单链'};
+  }
+  return{ok:true,length:values.length,values:values,expected:expected};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function nodeItem(id,cls,small){
+  var val=originalValues[id];
+  return '<span class="item '+(cls||'')+'"><small>'+(small||'#'+id)+'</small><b>'+val+'</b></span>';
+}
+function classForPosition(st,pos,id){
+  if(st.phase==='done'||st.phase==='commit'||st.phase==='pass-done'||(st.phase==='init'&&originalValues.length<=1))return 'sorted';
+  if(st.phase==='pass-start')return pos<st.completedEnd?'sorted':'pending';
+  if(st.blockStart===null||st.blockStart===undefined)return pos<st.completedEnd?'sorted':'pending';
+  if(pos<st.blockStart)return 'sorted';
+  if(pos>=st.blockEnd)return 'pending';
+  if(st.phase==='split'||st.phase==='compare'||st.phase==='append'||st.phase==='rest'){
+    var leftLen=st.leftIds.length;
+    var side=pos-st.blockStart<leftLen?'left':'right';
+    var idx=side==='left'?pos-st.blockStart:pos-st.blockStart-leftLen;
+    var remain=side==='left'?idx>=st.leftIndex:idx>=st.rightIndex;
+    if(!remain)return side+' consumed';
+    return side+' remaining';
+  }
+  return 'pending';
+}
+function renderChain(st){
+  var html='';
+  for(var pos=0;pos<st.order.length;pos++){
+    var id=st.order[pos];
+    html+=nodeItem(id,classForPosition(st,pos,id),'#'+id);
+    if(pos<st.order.length-1)html+='<span class="arrow">→</span>';
+  }
+  $('chainView').innerHTML=html||'<span class="empty">空链表 head = null，没有节点。</span>';
+  $('chainNote').textContent=st.order.length?'节点总数 '+st.order.length+'　·　当前区间 ['+(st.blockStart===null?'—':st.blockStart)+', '+(st.blockEnd===null?'—':st.blockEnd)+')':'n = 0';
+}
+function renderMerge(st){
+  var left=[],right=[],out=[];
+  for(var i=st.leftIndex;i<st.leftIds.length;i++)left.push(nodeItem(st.leftIds[i],i===st.leftIndex?'cur':'remaining','#'+st.leftIds[i]));
+  for(var j=st.rightIndex;j<st.rightIds.length;j++)right.push(nodeItem(st.rightIds[j],j===st.rightIndex?'cur':'remaining','#'+st.rightIds[j]));
+  for(var k=0;k<st.merged.length;k++)out.push(nodeItem(st.merged[k],k===st.merged.length-1?'merged-item picked':'merged-item','#'+st.merged[k]));
+  $('leftRemain').innerHTML=left.length?left.join('<span class="arrow">→</span>'):'<span class="empty">left 已耗尽</span>';
+  $('rightRemain').innerHTML=right.length?right.join('<span class="arrow">→</span>'):'<span class="empty">right 已耗尽</span>';
+  $('mergedView').innerHTML=out.length?out.join('<span class="arrow">→</span>'):'<span class="empty">尚未接入任何节点</span>';
+  var text='';
+  if(st.phase==='split')text='截出两段后：left 头 = '+(st.leftIds.length?'<b>#'+st.leftIds[0]+'('+originalValues[st.leftIds[0]]+')</b>':'<b>null</b>')+'；right 头 = '+(st.rightIds.length?'<b>#'+st.rightIds[0]+'('+originalValues[st.rightIds[0]]+')</b>':'<b>null</b>')+'。';
+  else if(st.phase==='compare'&&st.pending)text='比较：left = <b>'+st.pending.leftValue+'</b>，right = <b>'+st.pending.rightValue+'</b>　→　<span class="take">'+(st.pending.side==='right'?'right 严格更小，取 right':'取 left（相等时保持稳定）')+' #'+st.pending.id+'</span>';
+  else if(st.phase==='append'&&st.lastPicked!==null)text='把 <span class="take">#'+st.lastPicked+'('+originalValues[st.lastPicked]+')</span> 接到 tail.next；对应指针后移，merged 末尾已经加入该节点。';
+  else if(st.phase==='rest'&&st.lastPicked!==null)text='其中一段已空：剩余段已经按原顺序整体接到 merged 后，无需再逐项比较。';
+  else if(st.phase==='commit')text='合并输出 <span class="win">['+st.merged.map(function(id){return originalValues[id];}).join(', ')+']</span> 已接回 dummy 尾部，当前 2×width 段完成。';
+  else if(st.phase==='pass-start')text='第 '+st.pass+' 趟：当前 width = '+st.width+'，准备从左到右处理相邻有序段。';
+  else if(st.phase==='pass-done')text='本趟完成：宽度从 '+st.oldWidth+' 翻倍到 '+st.width+'。';
+  else if(st.phase==='done')text='终局链表：<span class="win">['+finalOrder.map(function(id){return originalValues[id];}).join(', ')+']</span>';
+  else if(st.phase==='init')text='尚未切段。width = 1，链表中的每个单节点都可以视作有序段。';
+  else text='等待下一次合并。';
+  $('chooseBar').innerHTML=text;
+}
+function renderPointers(st){
+  var html=[];
+  for(var pos=0;pos<st.order.length;pos++){
+    var id=st.order[pos],next=st.next[id];
+    var hot=st.lastPicked===id||st.pending&&st.pending.id===id;
+    html.push('<div class="pcard'+(hot?' hot':'')+'">#'+id+'（'+st.values[id]+'）<br><b>next → '+(next===null||next===undefined?'null':'#'+next)+'</b></div>');
+  }
+  $('pointerView').innerHTML=html.join('')||'<span class="empty">没有 next 指针。</span>';
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderChain(st);renderMerge(st);renderPointers(st);
+  $('widthText').textContent=st.width;$('passText').textContent=st.pass;$('blockText').textContent=st.totalBlocks;$('compText').textContent=st.comparisons;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var chips=[];
+  chips.push('<span class="chip">width <b>'+st.width+'</b></span>');
+  chips.push('<span class="chip">本趟块 <b>'+st.passBlocks+'</b></span>');
+  chips.push('<span class="chip">merged <b>['+st.merged.map(function(id){return originalValues[id];}).join(', ')+']</b></span>');
+  chips.push('<span class="chip">比较 <b>'+st.comparisons+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：终局链表值 ['+result.values.join(', ')+'] 与输入的多重集排序结果完全一致，next 指针构成合法单链。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('formulaBox').innerHTML='第 <strong>'+st.pass+'</strong> 趟，width = <strong>'+st.width+'</strong><br>已经合并 <strong>'+st.totalBlocks+'</strong> 块，比较 <strong>'+st.comparisons+'</strong> 次<br>总趟数上界 = ceil(log₂ n) = <strong>'+Math.ceil(Math.log(Math.max(1,originalValues.length))/Math.log(2))+'</strong><br>终局链长：<strong>'+finalOrder.length+'</strong>';
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},600/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(values){buildSteps(values);cur=0;pause();render();}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  $('listInput').value=s.length?s.join(','):'empty';$('inputMsg').textContent='';load(s);
+}
+function parseValues(text){
+  var raw=String(text||'').trim();if(!raw)return{error:'请输入节点值；空链表可填写 empty 或 []'};
+  if(raw.toLowerCase()==='empty'||raw==='[]')return{values:[]};
+  var parts=raw.split(/[\s,，]+/).filter(Boolean);if(!parts.length)return{error:'请输入至少一个值'};
+  if(parts.length>14)return{error:'节点数上限为 14，避免画面过度拥挤'};
+  var vals=[];
+  for(var i=0;i<parts.length;i++){
+    if(!/^-?\d+$/.test(parts[i]))return{error:'节点值必须是整数，用逗号或空格分隔'};
+    var v=Number(parts[i]);if(v<-99||v>99)return{error:'节点值范围为 -99 到 99'};vals.push(v);
+  }
+  return{values:vals};
+}
+function applyCustom(){
+  var parsed=parseValues($('listInput').value);
+  if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.values);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=5+(seed%5),vals=[];
+  for(var i=0;i<n;i++){seed=(seed*1664525+1013904223)>>>0;vals.push((seed%13)-6);}
+  $('listInput').value=vals.join(',');$('inputMsg').textContent='';load(vals);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var SORTLIST_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(values){load(values);}};
+if(typeof globalThis!=='undefined')globalThis.SORTLIST_API=SORTLIST_API;
+regenSample();
+</script>
+</body>
+</html>
