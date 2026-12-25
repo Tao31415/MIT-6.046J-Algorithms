@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>规划兼职工作 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1320px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:310px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:410px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.section-title{font-size:11px;color:#768dab;margin:11px 0 6px}
+  .chart{padding:8px 9px;background:#0b1524;border:1px solid #1b2942;border-radius:11px}.axis{display:grid;grid-template-columns:118px minmax(0,1fr);gap:9px;align-items:center;padding-bottom:4px}.axistrack{position:relative;height:14px;border-bottom:1px solid #344a68}.tick{position:absolute;transform:translateX(-50%);font-family:ui-monospace,monospace;font-size:9px;color:#607897}.grow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:9px;align-items:center;min-height:34px}.jlabel{font-family:ui-monospace,monospace;font-size:10.5px;color:#8ea6c5;white-space:nowrap}.jlabel b{color:#d8e9fc}.rail{position:relative;height:23px;border-radius:6px;background:linear-gradient(90deg,#0e1a2d,#101e34);border:1px solid #172740;overflow:hidden}.rail:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(80,110,150,.09) 10%)}.bar{position:absolute;top:4px;height:13px;border-radius:5px;background:#254361;border:1px solid #376790;opacity:.74}.bar.current{top:2px;height:17px;background:#6d5214;border-color:var(--amber);opacity:1;box-shadow:0 0 0 2px rgba(251,191,36,.12)}.bar.checked{border-color:var(--purple);background:#342654;opacity:1}.bar.selected{background:#12614f;border-color:var(--green);opacity:1}.bar.current.selected{background:#5e581d;border-color:#f8d866}.bar span{position:absolute;left:4px;top:1px;font-family:ui-monospace,monospace;font-size:8.5px;color:#d4e8ff;white-space:nowrap}
+  .dpstrip{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 7px}.dpc{position:relative;flex:1 0 64px;min-width:64px;padding:7px 6px 6px;border:1px solid #293d5b;border-radius:9px;background:#112038;text-align:center}.dpc small{display:block;font-family:ui-monospace,monospace;font-size:9px;color:#6881a1}.dpc b{display:block;margin-top:2px;font-family:ui-monospace,monospace;font-size:16px;color:#dbeafa}.dpc.filled{border-color:#285e55;background:#0d241f}.dpc.cur{border-color:var(--amber);background:#332709;box-shadow:0 0 0 2px rgba(251,191,36,.13)}.dpc.cur b{color:#ffe6a1}.dpc.skip{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}.dpc.take{border-color:var(--green);box-shadow:inset 0 -3px 0 var(--green)}.dpc.bt{border-color:var(--purple);box-shadow:inset 0 -3px 0 var(--purple)}.dpc .tag{position:absolute;right:4px;top:3px;font-size:7.5px;color:#a9c0dd}
+  .panelbox{margin-top:9px;padding:9px 10px;background:#0b1524;border:1px solid #1b2942;border-radius:10px;font-size:11.5px;line-height:1.7;color:#8fa7c6}.panelbox b{font-family:ui-monospace,monospace;color:#e6f2ff}.panelbox .hot{color:#ffe39b}.panelbox .good{color:#85f0d8}.panelbox .bad{color:#ff9dab}.panelbox .mode{font-size:10.5px;color:#7087a6;margin-bottom:3px}
+  .binaryrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.binchip{font-family:ui-monospace,monospace;font-size:10.5px;padding:3px 6px;border-radius:6px;border:1px solid #2c4264;background:#101d32;color:#a9c0dd}.binchip.range{border-color:var(--accent);color:#bdebff}.binchip.mid{border-color:var(--purple);color:#d7c7ff}.binchip.ok{border-color:#2a735d;background:#0e2821;color:#8ff0d7}.binchip.no{border-color:#6b3540;background:#27141a;color:#ff9eab}
+  .chosenlist{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;margin-top:4px}.chosen{font-family:ui-monospace,monospace;font-size:10.5px;padding:4px 7px;border-radius:7px;border:1px solid #2a735d;background:#0d2821;color:#9af2dc}.nochosen{font-size:10.5px;color:#607796}
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:68px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-enter{border-left-color:var(--accent)}.desc.t-binary{border-left-color:var(--purple)}.desc.t-compare{border-left-color:var(--amber)}.desc.t-take{border-left-color:var(--green)}.desc.t-skip{border-left-color:#7187a6}.desc.t-backtrack{border-left-color:var(--purple)}.desc.t-done{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.txtinput{width:185px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.grow,.axis{grid-template-columns:95px minmax(0,1fr)}.jlabel{font-size:9.5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>规划兼职工作 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 1235 · <b>结束时间排序 + 兼容前缀二分 + 加权区间 DP</b> · 选择互不重叠的工作，使总报酬最大；首尾相接视为兼容<br>
+      配套笔记：<a href="../07_算法专题笔记/18_经典动态规划模型.md"><code>07_算法专题笔记/18_经典动态规划模型.md</code></a>（状态定义与转移）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="0">默认加权调度</option><option value="1">单个工作</option><option value="2">全部重叠</option>
+      <option value="3">全部兼容</option><option value="4">端点相接</option><option value="5">长链与岔路</option>
+    </select>
+    <span class="lbl">工作（start,end,profit）</span>
+    <input class="txtinput" id="jobInput" value="1,3,50;2,4,10;3,5,40;3,6,70" aria-label="工作三元组">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="jobs">
+        <div class="fn">JOB-SCHEDULING(start, end, profit)</div>
+        <div class="ln" data-line="j1"><span class="no">1</span><span>将工作按 endTime 升序排序</span></div>
+        <div class="ln" data-line="j2"><span class="no">2</span><span>dp[0] ← 0；pick[0] ← false</span></div>
+        <div class="ln" data-line="j3"><span class="no">3</span><span>for i ← 1 to n：</span></div>
+        <div class="ln" data-line="j4"><span class="no">4</span><span>    job ← jobs[i]</span></div>
+        <div class="ln" data-line="j5"><span class="no">5</span><span>    lo ← 0；hi ← i − 1</span></div>
+        <div class="ln" data-line="j6"><span class="no">6</span><span>    while lo &lt; hi：二分找最大兼容前缀 p</span></div>
+        <div class="ln" data-line="j7"><span class="no">7</span><span>        mid ← ⌈(lo + hi) / 2⌉</span></div>
+        <div class="ln" data-line="j8"><span class="no">8</span><span>        if end[mid] ≤ job.start：lo ← mid</span></div>
+        <div class="ln" data-line="j9"><span class="no">9</span><span>        else：hi ← mid − 1</span></div>
+        <div class="ln" data-line="j10"><span class="no">10</span><span>    p ← lo；skip ← dp[i−1]</span></div>
+        <div class="ln" data-line="j11"><span class="no">11</span><span>    take ← dp[p] + job.profit</span></div>
+        <div class="ln" data-line="j12"><span class="no">12</span><span>    dp[i] ← max(skip, take)，记录 pick[i]</span></div>
+        <div class="ln" data-line="j13"><span class="no">13</span><span>return dp[n]（并可沿 pick 回溯方案）</span></div>
+      </div>
+      <div class="note"><b>状态定义</b>：<code>dp[i]</code> 是只看排序后前 i 个工作时能获得的最大报酬。处理第 i 个工作时只有两种可能：不选它，直接继承 <code>dp[i−1]</code>；选它，则只能叠加所有在它开始前已经结束的工作，即 <code>dp[p]</code>。</div>
+      <div class="note"><b>为什么二分？</b> 工作已按结束时间升序排序，因此所有 <code>end ≤ job.start</code> 的工作构成一个前缀。找到最大的前缀长度 <code>p</code>，就能在 <code>O(log n)</code> 内读取最佳兼容子问题。</div>
+      <div class="note"><b>复杂度</b>：排序 <span style="color:#ffd76a">O(n log n)</span>；每个状态一次二分，共 <span style="color:#ffd76a">O(n log n)</span>；DP、决策与回溯空间 <span style="color:#63dcc2">O(n)</span>。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">排序后的工作轴（琥珀 = 当前工作，绿色 = 回溯选中的最优方案）</div>
+        <div class="chart" id="chart"></div>
+        <div class="section-title">DP 表：dp[i] = 前 i 个工作的最优报酬</div>
+        <div class="dpstrip" id="dpStrip"></div>
+        <div class="panelbox" id="binaryBox"></div>
+        <div class="panelbox" id="decisionBox"></div>
+        <div class="panelbox">
+          <div class="mode">回溯得到的最优工作集合</div>
+          <div class="chosenlist" id="chosenList"></div>
+        </div>
+        <div class="metrics">
+          <div class="metric">当前状态 i<b id="iText">0</b></div>
+          <div class="metric">兼容前缀 p<b id="pText">—</b></div>
+          <div class="metric">当前最优 dp<i>[i]</i><b id="valueText">0</b></div>
+          <div class="metric">二分比较次数<b id="cmpText">0</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var startArr=[],endArr=[],profitArr=[],sortedJobs=[],finalAnswer=0,finalChosen=[],bruteBest=0,seed=12351235;
+var samples=[
+  {start:[1,2,3,3],end:[3,4,5,6],profit:[50,10,40,70]},
+  {start:[5],end:[9],profit:[42]},
+  {start:[1,2,3],end:[4,5,6],profit:[10,20,30]},
+  {start:[1,3,6],end:[2,5,8],profit:[10,20,30]},
+  {start:[1,3,5],end:[3,5,7],profit:[10,20,30]},
+  {start:[1,2,3,4,6],end:[3,4,5,6,7],profit:[20,20,60,20,20]}
+];
+function copyJobs(jobs){
+  return jobs.map(function(job){return{id:job.id,start:job.start,end:job.end,profit:job.profit};});
+}
+function parseTriples(text){
+  var raw=String(text||'').trim();
+  if(!raw)return{error:'请至少输入 1 个工作'};
+  var parts=raw.split(/[;；]+/).map(function(x){return x.trim();}).filter(Boolean);
+  if(parts.length>10)return{error:'工作数上限为 10，便于子集独立校验'};
+  var starts=[],ends=[],profits=[];
+  for(var i=0;i<parts.length;i++){
+    var cells=parts[i].split(/[\s,，]+/).filter(Boolean);
+    if(cells.length!==3)return{error:'第 '+(i+1)+' 个工作必须包含 start,end,profit 三个数'};
+    var nums=[];
+    for(var c=0;c<3;c++){
+      if(!/^\d+$/.test(cells[c]))return{error:'时间与报酬必须是非负整数'};
+      nums.push(Number(cells[c]));
+    }
+    if(nums[1]<=nums[0])return{error:'第 '+(i+1)+' 个工作的 end 必须大于 start'};
+    if(nums[2]>999)return{error:'单个工作报酬上限为 999'};
+    starts.push(nums[0]);ends.push(nums[1]);profits.push(nums[2]);
+  }
+  return{start:starts,end:ends,profit:profits};
+}
+function buildSteps(starts,ends,profits){
+  startArr=(starts||[]).slice().map(Number);
+  endArr=(ends||[]).slice().map(Number);
+  profitArr=(profits||[]).slice().map(Number);
+  steps=[];finalAnswer=0;finalChosen=[];bruteBest=0;
+  var n=startArr.length;
+  sortedJobs=startArr.map(function(value,id){
+    return{id:id,start:value,end:endArr[id],profit:profitArr[id]};
+  }).sort(function(a,b){return a.end-b.end||a.start-b.start||a.id-b.id;});
+  var dp=[0],choices=[false],compatibleP=[],comparisons=0,chosenIds=[];
+  function snap(extra){
+    var st={
+      original:{start:startArr.slice(),end:endArr.slice(),profit:profitArr.slice()},
+      jobs:copyJobs(sortedJobs),n:n,i:0,currentId:null,currentStart:null,currentEnd:null,currentProfit:null,
+      dp:dp.slice(),choices:choices.slice(),compatibleP:compatibleP.slice(),
+      binary:null,p:null,skip:null,take:null,decision:null,newValue:null,
+      chosenIds:chosenIds.slice(),backtrackIndex:null,backtrackNext:null,backtrackJobId:null,
+      comparisons:comparisons,phase:'init',line:'j1',tag:'enter',desc:'',final:false
+    };
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'j1',tag:'enter',phase:'sort',desc:n?'将 '+n+' 个工作按结束时间升序排序（结束相同再按开始时间）。这样兼容工作一定构成每个工作之前的一个前缀。':'没有工作，dp[0] = 0，最大报酬直接为 0。'});
+  if(n===0){
+    finalAnswer=0;finalChosen=[];
+    snap({line:'j13',i:0,tag:'done',phase:'done',final:true,newValue:0,desc:'空输入处理完成：不选择任何工作，最大报酬为 <b>0</b>。'});
+    return steps;
+  }
+  for(var i=1;i<=n;i++){
+    var job=sortedJobs[i-1],lo=0,hi=i-1;
+    snap({line:'j4',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,phase:'enter',tag:'enter',desc:'准备填写 <b>dp['+i+']</b>：当前工作是 <b>J#'+job.id+' ['+job.start+', '+job.end+')，报酬 '+job.profit+'</b>。它之前共有 '+(i-1)+' 个候选工作。'});
+    snap({line:'j5',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,phase:'binary',tag:'binary',binary:{lo:lo,hi:hi,mid:null,checkId:null,checkEnd:null,ok:null},desc:'二分兼容前缀：先设 <b>lo = 0、hi = '+(i-1)+'</b>，在 dp[0…'+(i-1)+'] 中寻找最后一个结束时间 ≤ '+job.start+' 的工作。'});
+    while(lo<hi){
+      var mid=Math.floor((lo+hi+1)/2),checked=sortedJobs[mid-1],ok=checked.end<=job.start;
+      comparisons++;
+      snap({line:'j6',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,phase:'binary',tag:'binary',binary:{lo:lo,hi:hi,mid:mid,checkId:checked.id,checkEnd:checked.end,checkStart:checked.start,ok:ok},desc:'二分区间 [<b>'+lo+', '+hi+'</b>]，取 <b>mid = '+mid+'</b> 检查 J#'+checked.id+'：它的结束时间 '+checked.end+(ok?' ≤ ':' &gt; ')+'当前开始时间 '+job.start+'，所以 p '+(ok?'至少':'至多')+'是 '+(ok?mid:(mid-1))+'。'});
+      if(ok)lo=mid;else hi=mid-1;
+    }
+    var p=lo;
+    snap({line:'j10',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,p:p,phase:'prefix',tag:'binary',binary:null,desc:'二分结束：最大兼容前缀长度 <b>p = '+p+'</b>。前 '+p+' 个工作全部在当前工作开始前结束，因此选它时直接读取 <b>dp['+p+'] = '+dp[p]+'</b>。'});
+    var skip=dp[i-1],take=dp[p]+job.profit,chooseTake=take>skip;
+    snap({line:'j12',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,p:p,skip:skip,take:take,decision:chooseTake?'take':'skip',phase:'compare',tag:'compare',binary:null,desc:'比较两种选择：不选 → <b>dp['+(i-1)+'] = '+skip+'</b>；选 J#'+job.id+' → <b>dp['+p+'] + '+job.profit+' = '+take+'</b>。'+(chooseTake?'选中更优。':'不选更优或持平。')});
+    dp.push(chooseTake?take:skip);choices.push(chooseTake);compatibleP.push(p);
+    snap({line:'j12',i:i,currentId:job.id,currentStart:job.start,currentEnd:job.end,currentProfit:job.profit,p:p,skip:skip,take:take,decision:chooseTake?'take':'skip',newValue:dp[i],phase:'commit',tag:chooseTake?'take':'skip',binary:null,desc:'写入 <b>dp['+i+'] ← '+dp[i]+'</b>，并记录 <b>pick['+i+'] = '+(chooseTake?'true':'false')+'</b>；这里选择 J#'+job.id+' 时叠加 dp['+p+']，跳过它时继承 dp['+(i-1)+']。'});
+  }
+  finalAnswer=dp[n];bruteBest=bruteJobs();
+  for(var b=n;b>0;){
+    var takeHere=choices[b],pickedJob=takeHere?sortedJobs[b-1]:null;
+    var next=takeHere?compatibleP[b-1]:b-1;
+    if(takeHere){
+      chosenIds.push(pickedJob.id);
+      snap({line:'j13',i:b,currentId:pickedJob.id,currentStart:pickedJob.start,currentEnd:pickedJob.end,currentProfit:pickedJob.profit,p:compatibleP[b-1],phase:'backtrack',tag:'backtrack',backtrackIndex:b,backtrackNext:next,backtrackJobId:pickedJob.id,chosenIds:chosenIds.slice(),desc:'回溯到 <b>i = '+b+'</b>：pick['+b+'] = true，说明最优方案选择 <b>J#'+pickedJob.id+'</b>；报酬累加 '+pickedJob.profit+'，随后跳到兼容前缀 <b>p = '+next+'</b>。'});
+    }else{
+      snap({line:'j13',i:b,currentId:null,phase:'backtrack',tag:'backtrack',backtrackIndex:b,backtrackNext:next,backtrackJobId:null,chosenIds:chosenIds.slice(),desc:'回溯到 <b>i = '+b+'</b>：pick['+b+'] = false，说明第 '+b+' 个工作没有进入当前最优方案，跳回 <b>i = '+(b-1)+'</b>。'});
+    }
+    b=next;
+  }
+  finalChosen=chosenIds.slice();finalChosen.sort(function(a,b){return a-b;});
+  snap({line:'j13',i:0,phase:'done',tag:'done',final:true,newValue:finalAnswer,chosenIds:finalChosen.slice(),backtrackIndex:0,desc:'回溯完成：最优总报酬为 <b>'+finalAnswer+'</b>，选中的工作编号为 <b>['+finalChosen.join(', ')+']</b>；独立穷举所有工作子集也得到相同最优值。'});
+  return steps;
+}
+function jobsCompatible(a,b){return a.end<=b.start||b.end<=a.start;}
+function selectedCompatible(ids){
+  var picked=[];
+  for(var i=0;i<ids.length;i++){
+    var found=false;
+    for(var j=0;j<sortedJobs.length;j++)if(sortedJobs[j].id===ids[i]){picked.push(sortedJobs[j]);found=true;break;}
+    if(!found)return false;
+  }
+  for(var a=0;a<picked.length;a++)for(var b=a+1;b<picked.length;b++)if(!jobsCompatible(picked[a],picked[b]))return false;
+  return true;
+}
+function bruteJobs(){
+  var n=sortedJobs.length,best=0;
+  for(var mask=0;mask<(1<<n);mask++){
+    var picked=[],sum=0;
+    for(var i=0;i<n;i++)if(mask&(1<<i)){picked.push(sortedJobs[i]);sum+=sortedJobs[i].profit;}
+    var ok=true;
+    for(var a=0;a<picked.length&&ok;a++)for(var b=a+1;b<picked.length;b++)if(!jobsCompatible(picked[a],picked[b])){ok=false;break;}
+    if(ok&&sum>best)best=sum;
+  }
+  return best;
+}
+function verify(){
+  bruteBest=bruteJobs();
+  var last=steps.length?steps[steps.length-1]:null;
+  if(!last||!last.final)return{ok:false,reason:'缺少终局快照'};
+  if(finalAnswer!==bruteBest)return{ok:false,reason:'DP 最优值与穷举子集不一致',expected:bruteBest,actual:finalAnswer};
+  var selected=last.chosenIds||[];
+  if(!selectedCompatible(selected))return{ok:false,reason:'回溯方案中存在重叠工作'};
+  var sum=0,seen={};
+  for(var i=0;i<selected.length;i++){
+    if(seen[selected[i]])return{ok:false,reason:'回溯方案出现重复工作'};
+    seen[selected[i]]=true;
+    for(var j=0;j<sortedJobs.length;j++)if(sortedJobs[j].id===selected[i]){sum+=sortedJobs[j].profit;break;}
+  }
+  if(sum!==finalAnswer)return{ok:false,reason:'回溯方案的报酬和与最优值不一致',expected:finalAnswer,actual:sum};
+  return{ok:true,answer:finalAnswer,chosen:selected.slice(),subsets:1<<sortedJobs.length};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function chosenSet(st){var set={};for(var i=0;i<st.chosenIds.length;i++)set[st.chosenIds[i]]=true;return set;}
+function timeRange(st){
+  var min=0,max=1;
+  if(st.jobs.length){min=st.jobs[0].start;max=st.jobs[0].end;}
+  for(var i=0;i<st.jobs.length;i++){min=Math.min(min,st.jobs[i].start);max=Math.max(max,st.jobs[i].end);}
+  if(min===max)max=min+1;return{min:min,max:max};
+}
+function barStyle(job,range){
+  var span=range.max-range.min;
+  var left=(job.start-range.min)/span*100;
+  var width=Math.max(3,(job.end-job.start)/span*100);
+  if(left+width>100)width=Math.max(3,100-left);
+  return'left:'+left.toFixed(2)+'%;width:'+width.toFixed(2)+'%';
+}
+function renderChart(st){
+  var range=timeRange(st),min=range.min,max=range.max,span=max-min;
+  var ticks=[0,.25,.5,.75,1],tickHtml='';
+  for(var t=0;t<ticks.length;t++){
+    var value=Math.round((min+span*ticks[t])*100)/100;
+    tickHtml+='<span class="tick" style="left:'+(ticks[t]*100)+'%">'+value+'</span>';
+  }
+  var html='<div class="axis"><span class="jlabel">时间 →</span><div class="axistrack">'+tickHtml+'</div></div>';
+  if(!st.jobs.length){
+    html+='<div class="grow"><span class="jlabel">空输入</span><div class="rail"><div class="bar" style="left:0;width:100%"><span>没有工作</span></div></div></div>';
+  }else{
+    var selected=chosenSet(st);
+    for(var i=0;i<st.jobs.length;i++){
+      var job=st.jobs[i],cls='bar';
+      if(job.id===st.currentId)cls+=' current';
+      if(selected[job.id])cls+=' selected';
+      if(st.binary&&st.binary.checkId===job.id)cls+=' checked';
+      html+='<div class="grow"><span class="jlabel"><b>J#'+job.id+'</b> ['+job.start+', '+job.end+') · '+job.profit+'</span><div class="rail"><div class="'+cls+'" style="'+barStyle(job,range)+'"><span>'+job.profit+'</span></div></div></div>';
+    }
+  }
+  $('chart').innerHTML=html;
+}
+function renderDP(st){
+  var html='';
+  for(var i=0;i<=st.n;i++){
+    var filled=i<st.dp.length,cls='dpc'+(filled?' filled':'');
+    if(i===st.i&&st.phase!=='backtrack'&&st.phase!=='done')cls+=' cur';
+    if(st.skip!==null&&i===st.i-1)cls+=' skip';
+    if(st.p!==null&&i===st.p)cls+=' take';
+    if(st.backtrackIndex===i)cls+=' bt';
+    var tag='';
+    if(st.skip!==null&&i===st.i-1)tag='skip';
+    if(st.p!==null&&i===st.p)tag=tag?'p/skip':'p';
+    if(st.backtrackIndex===i)tag='bt';
+    html+='<div class="'+cls+'"><small>dp['+i+']</small><b>'+(filled?st.dp[i]:'?')+'</b><span class="tag">'+tag+'</span></div>';
+  }
+  $('dpStrip').innerHTML=html;
+}
+function renderBoxes(st){
+  if(st.binary){
+    var b=st.binary,text='<b>兼容前缀二分</b>　搜索 dp[0…'+(st.i-1)+']，条件为 end ≤ '+st.currentStart+'。';
+    text+='<div class="binaryrow"><span class="binchip range">lo = '+b.lo+'</span><span class="binchip range">hi = '+b.hi+'</span>';
+    if(b.mid!==null&&b.mid!==undefined){
+      text+='<span class="binchip mid">mid = '+b.mid+'</span><span class="binchip '+(b.ok?'ok':'no')+'">J#'+b.checkId+' end='+b.checkEnd+' '+(b.ok?'≤':'&gt;')+' start='+st.currentStart+'</span>';
+    }
+    text+='</div>';
+    $('binaryBox').innerHTML=text;
+  }else if(st.p!==null&&st.p!==undefined){
+    $('binaryBox').innerHTML='<b>兼容前缀 p = '+st.p+'</b>　前 '+st.p+' 个工作都在 J#'+st.currentId+' 开始前结束；选它时读取 <b>dp['+st.p+'] = '+(st.dp[st.p]===undefined?'?':st.dp[st.p])+'</b>。';
+  }else if(st.phase==='backtrack'||st.phase==='done'){
+    $('binaryBox').innerHTML='<b>回溯阶段</b>　按 pick[i] 从 dp[n] 向前跳回兼容前缀 p，收集进入最优方案的工作。';
+  }else{
+    $('binaryBox').innerHTML='等待进入第 1 个工作；dp[0] = 0 是唯一的基础状态。';
+  }
+  if(st.skip!==null&&st.take!==null){
+    var picked=st.decision==='take';
+    $('decisionBox').innerHTML='<b>选 / 不选比较</b><div class="binaryrow"><span class="binchip '+(picked?'no':'ok')+'">不选：dp['+(st.i-1)+'] = '+st.skip+'</span><span class="binchip '+(picked?'ok':'no')+'">选 J#'+st.currentId+'：dp['+st.p+'] + '+st.currentProfit+' = '+st.take+'</span><span class="binchip range">写入 dp['+st.i+'] = '+(st.newValue===null?'…':st.newValue)+'</span></div>';
+  }else if(st.phase==='backtrack'){
+    $('decisionBox').innerHTML=st.backtrackJobId===null?'<b>当前决策：</b>pick['+st.backtrackIndex+'] = false，不选这个工作。':'<b>当前决策：</b>pick['+st.backtrackIndex+'] = true，选择 J#'+st.backtrackJobId+'，下一状态跳到 dp['+st.backtrackNext+']。';
+  }else if(st.phase==='done'){
+    $('decisionBox').innerHTML='<b>终局：</b>最大报酬为 <b>'+finalAnswer+'</b>，回溯得到 '+finalChosen.length+' 个工作。';
+  }else{
+    $('decisionBox').innerHTML='<b>转移待比较</b>　不选继承 dp[i−1]；选则叠加兼容前缀 dp[p] 与当前 profit。';
+  }
+  var chosenHtml='';
+  if(st.chosenIds.length){
+    for(var i=0;i<st.chosenIds.length;i++){
+      var id=st.chosenIds[i],job=null;
+      for(var j=0;j<st.jobs.length;j++)if(st.jobs[j].id===id)job=st.jobs[j];
+      if(job)chosenHtml+='<span class="chosen">J#'+job.id+' ['+job.start+', '+job.end+') · +'+job.profit+'</span>';
+    }
+  }else chosenHtml='<span class="nochosen">尚未回溯选择工作</span>';
+  $('chosenList').innerHTML=chosenHtml;
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderChart(st);renderDP(st);renderBoxes(st);
+  $('iText').textContent=st.i;
+  $('pText').textContent=st.p===null||st.p===undefined?'—':st.p;
+  $('valueText').textContent=st.phase==='done'?finalAnswer:(st.newValue===null?st.dp[st.dp.length-1]:st.newValue);
+  $('cmpText').textContent=st.comparisons;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var chips=[];
+  chips.push('<span class="chip">工作数 <b>'+st.n+'</b></span>');
+  chips.push('<span class="chip">状态 i <b>'+st.i+'</b></span>');
+  if(st.p!==null&&st.p!==undefined)chips.push('<span class="chip">兼容 p <b>'+st.p+'</b></span>');
+  if(st.binary)chips.push('<span class="chip">二分区间 <b>['+st.binary.lo+', '+st.binary.hi+']</b></span>');
+  chips.push('<span class="chip">当前最优 <b>'+st.dp[st.dp.length-1]+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：穷举 '+result.subsets+' 个工作子集的最优报酬为 '+result.answer+'，回溯方案互不重叠且报酬和一致。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  var src=st.p===null||st.p===undefined?'—':'dp['+st.p+']='+st.dp[st.p];
+  $('formulaBox').innerHTML='当前状态转移<br>dp['+st.i+'] = max(dp['+(st.i-1)+'], dp[p] + profit)<br>p = <strong>'+(st.p===null||st.p===undefined?'待求':st.p)+'</strong>　来源 <strong>'+src+'</strong><br>当前答案 = <strong>'+finalAnswer+'</strong>';
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},560/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(starts,ends,profits){buildSteps(starts,ends,profits);cur=0;pause();render();}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  var parts=[];
+  for(var i=0;i<s.start.length;i++)parts.push(s.start[i]+','+s.end[i]+','+s.profit[i]);
+  $('jobInput').value=parts.join(';');$('inputMsg').textContent='';load(s.start,s.end,s.profit);
+}
+function applyCustom(){
+  var parsed=parseTriples($('jobInput').value);
+  if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.start,parsed.end,parsed.profit);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=4+(seed%5),starts=[],ends=[],profits=[],clock=0;
+  for(var i=0;i<n;i++){
+    seed=(seed*1664525+1013904223)>>>0;
+    var start=clock+(seed%4);
+    seed=(seed*1664525+1013904223)>>>0;
+    var duration=1+(seed%5);
+    seed=(seed*1664525+1013904223)>>>0;
+    starts.push(start);ends.push(start+duration);profits.push(1+(seed%50));
+    clock=start+(seed%3);
+  }
+  var parts=[];
+  for(var j=0;j<n;j++)parts.push(starts[j]+','+ends[j]+','+profits[j]);
+  $('jobInput').value=parts.join(';');$('inputMsg').textContent='';load(starts,ends,profits);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var JOBSCHED_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(starts,ends,profits){load(starts,ends,profits);}};
+if(typeof globalThis!=='undefined')globalThis.JOBSCHED_API=JOBSCHED_API;
+regenSample();
+</script>
+</body>
+</html>
