@@ -295,6 +295,10 @@ const expectations = [
     ['上涨行情', [[1, 2, 3, 4, 5]]],
     ['单日', [[5]]],
   ] },
+  { file: '08_算法可视化/recover-binary-search-tree-visualizer.html', api: 'RECOVER_API', cases: [
+    ['相邻交换', [[1, 3, 2]]],
+    ['非相邻交换', [[3, 2, 1]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
