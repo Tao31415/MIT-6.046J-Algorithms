@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分发糖果 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}
+  .sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}
+  .btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:230px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}
+  .ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}
+  .note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}
+  .stage-title{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:11px;color:#6b82a3;margin:0 0 10px}.direction{font-family:ui-monospace,monospace;font-size:11px;color:#9fc0e4;padding:3px 7px;border:1px solid #294160;border-radius:99px;background:#0d1a2d}
+  .people{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;min-height:156px}.person{position:relative;flex:1 1 104px;min-width:92px;max-width:145px;padding:10px 8px 11px;border:1px solid #293d5b;border-radius:12px;background:linear-gradient(180deg,#12223a,#0e1a2d);text-align:center;transition:border-color .15s,background .15s,transform .15s}
+  .person.cur{border-color:var(--amber);background:linear-gradient(180deg,#35290d,#231b0a);box-shadow:0 0 0 2px rgba(251,191,36,.14);transform:translateY(-2px)}.person.neigh{border-color:var(--accent);background:linear-gradient(180deg,#102f43,#0c2132)}.person.bump{box-shadow:0 0 0 2px rgba(52,211,153,.2)}.person.done{border-color:#286e60}.person.left-done{border-color:#6b5d26}.person.right-done{border-color:#286e60}
+  .person .pid{font-size:9px;color:#7187a6;letter-spacing:.05em}.rating{margin-top:4px;font-family:ui-monospace,monospace;font-size:12px;color:#bdd2ec}.rating b{font-size:16px;color:#f0f8ff}.candies{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:6px;min-height:30px}.count{font-family:ui-monospace,monospace;font-size:17px;font-weight:800;color:#ffe1a2}.drops{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:45px}.drop{display:block;width:7px;height:7px;border-radius:50%;background:#fb7185;border:1px solid #ffb1bb}.person.neigh .drop{background:#38bdf8;border-color:#a8e9ff}.person.cur .drop{background:#fbbf24;border-color:#ffe9ad}
+  .change{min-height:17px;margin-top:3px;font-family:ui-monospace,monospace;font-size:9.5px;color:#7defd6}.change.neutral{color:#6d84a4}.relation{display:flex;align-items:center;justify-content:center;width:28px;flex:none;font-family:ui-monospace,monospace;font-size:17px;color:#526985}.relation.lt{color:#38bdf8}.relation.gt{color:#fb7185}.relation.eq{color:#9b8160}.relation.active{font-weight:800;text-shadow:0 0 10px currentColor}
+  .passbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.passstep{padding:9px 10px;border:1px solid #1d2d49;border-radius:10px;background:#0b1524;font-size:11.5px;color:#7f96b5}.passstep b{display:block;margin-top:2px;color:#d8e9fc;font-size:12.5px}.passstep.active{border-color:#2c5871;background:#0e2034}.passstep.done{border-color:#245f52;background:#0c211d}
+  .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.meta{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.meta b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:66px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-left{border-left-color:var(--purple)}.desc.t-right{border-left-color:var(--green)}.desc.t-done{border-left-color:var(--green)}.desc.t-init{border-left-color:var(--amber)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.txtinput{width:155px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.person{min-width:82px}.people{gap:4px 0}.relation{width:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>分发糖果 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 135 · <b>左→右 + 右→左两遍贪心</b> · 每个孩子至少 1 颗糖，评分更高的相邻孩子必须拿到更多糖果<br>
+      配套笔记：<a href="../07_算法专题笔记/14_贪心算法.md"><code>07_算法专题笔记/14_贪心算法.md</code></a>（局部约束与最优子结构）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">经典峰值</option><option value="1">严格递增</option><option value="2">严格递减</option><option value="3">V 形谷底</option><option value="4">相等平台</option></select>
+    <span class="lbl">评分</span>
+    <input class="txtinput" id="ratingsInput" value="1,0,2" aria-label="孩子评分序列">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="candy">
+        <div class="fn">MINIMUM-CANDIES(ratings)</div>
+        <div class="ln" data-line="c1"><span class="no">1</span><span>candies ← [1, 1, …, 1]</span></div>
+        <div class="ln" data-line="c2"><span class="no">2</span><span>for i ← 1 to n − 1：</span></div>
+        <div class="ln" data-line="c3"><span class="no">3</span><span>    if ratings[i] &gt; ratings[i − 1]：</span></div>
+        <div class="ln" data-line="c4"><span class="no">4</span><span>        candies[i] ← candies[i − 1] + 1</span></div>
+        <div class="ln" data-line="c5"><span class="no">5</span><span>for i ← n − 2 down to 0：</span></div>
+        <div class="ln" data-line="c6"><span class="no">6</span><span>    if ratings[i] &gt; ratings[i + 1]：</span></div>
+        <div class="ln" data-line="c7"><span class="no">7</span><span>        candies[i] ← max(candies[i], candies[i + 1] + 1)</span></div>
+        <div class="ln" data-line="c8"><span class="no">8</span><span>return Σ candies[i]</span></div>
+      </div>
+      <div class="note"><b>为什么两遍足够？</b> 左→右只处理“上坡”约束，右→左只处理“下坡”约束。位于山峰的孩子会同时听到两边的要求，第二次用 <b>max</b> 保留更严格的那一边；其余孩子不会受到反向重复抬高。</div>
+      <div class="note"><b>复杂度</b>：两次线性扫描，时间 <span style="color:#ffd76a">Θ(n)</span>；评分数组、糖果数组与逐步快照按可视化的 <span style="color:#63dcc2">O(n)</span> 空间展示，算法本身另需 O(n) 的答案数组。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title"><span>孩子队列：上方为评分，下方为当前糖果数</span><span class="direction" id="direction">初始化</span></div>
+        <div class="people" id="people"></div>
+        <div class="passbar">
+          <div class="passstep" id="passLeft"><b>第 1 遍 · 左 → 右</b><span>处理 ratings[i] &gt; ratings[i−1]</span></div>
+          <div class="passstep" id="passRight"><b>第 2 遍 · 右 → 左</b><span>处理 ratings[i] &gt; ratings[i+1]</span></div>
+        </div>
+        <div class="summary">
+          <div class="meta">当前总糖果<b id="sumText">0</b></div>
+          <div class="meta">当前孩子 i<b id="iText">—</b></div>
+          <div class="meta">比较次数<b id="compText">0</b></div>
+          <div class="meta">更新次数<b id="updText">0</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1,ratingsArr=[],finalCandies=[],finalTotal=0,independentOpt=0,seed=135135;
+var samples=[
+  {ratings:[1,0,2]},
+  {ratings:[1,2,3,4]},
+  {ratings:[5,4,3,2,1]},
+  {ratings:[3,2,1,2,3]},
+  {ratings:[1,2,2,2,1]}
+];
+function sumOf(list){var total=0;for(var i=0;i<list.length;i++)total+=list[i];return total;}
+function exactMinimum(ratings){
+  var n=ratings.length;
+  if(!n)return 0;
+  var previous=[],current=[];
+  for(var first=1;first<=n;first++)previous[first]=first;
+  for(var i=1;i<n;i++){
+    for(var value=1;value<=n;value++){
+      var best=Infinity;
+      for(var prev=1;prev<=n;prev++){
+        var valid=ratings[i]>ratings[i-1]?value>prev:ratings[i]<ratings[i-1]?value<prev:true;
+        if(valid&&previous[prev]<best)best=previous[prev];
+      }
+      current[value]=best+value;
+    }
+    previous=current;current=[];
+  }
+  var optimum=Infinity;
+  for(var last=1;last<=n;last++)if(previous[last]<optimum)optimum=previous[last];
+  return optimum;
+}
+function buildSteps(ratings){
+  ratingsArr=ratings.slice().map(Number);steps=[];finalCandies=[];finalTotal=0;
+  var n=ratingsArr.length,candies=[],comparisons=0,updates=0;
+  for(var z=0;z<n;z++)candies.push(1);
+  independentOpt=exactMinimum(ratingsArr);
+  function snap(extra){
+    var st={ratings:ratingsArr.slice(),candies:candies.slice(),total:sumOf(candies),pass:'init',i:-1,pair:[],current:-1,neighbor:-1,oldValue:null,newValue:null,comparisons:comparisons,updates:updates,phase:'init'};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'c1',tag:'init',phase:'init',pass:'init',desc:'每个孩子先发 <b>1</b> 颗糖，得到初始数组 ['+candies.join(', ')+']，总和为 '+n+'。'});
+  for(var i=1;i<n;i++){
+    comparisons++;
+    if(ratingsArr[i]>ratingsArr[i-1]){
+      var oldLeft=candies[i];candies[i]=candies[i-1]+1;if(oldLeft!==candies[i])updates++;
+      snap({line:'c4',tag:'left',phase:'left',pass:'left',i:i,pair:[i-1,i],current:i,neighbor:i-1,oldValue:oldLeft,newValue:candies[i],updated:true,desc:'上坡：ratings['+i+'] = '+ratingsArr[i]+' &gt; ratings['+(i-1)+'] = '+ratingsArr[i-1]+'，所以孩子 '+i+' 至少要比左邻多 1 颗：<b>'+candies[i-1]+' + 1 = '+candies[i]+'</b>。'});
+    }else{
+      snap({line:'c3',tag:'left',phase:'left',pass:'left',i:i,pair:[i-1,i],current:i,neighbor:i-1,oldValue:candies[i],newValue:candies[i],updated:false,desc:'不是上坡：ratings['+i+'] = '+ratingsArr[i]+' ≤ ratings['+(i-1)+'] = '+ratingsArr[i-1]+'，左→右扫描保持孩子 '+i+' 当前 '+candies[i]+' 颗不变。'});
+    }
+  }
+  if(n>1)snap({line:'c2',tag:'left',phase:'left',pass:'left-transition',i:n-1,pair:[],current:-1,neighbor:-1,oldValue:null,newValue:null,desc:'左→右扫描结束：所有“评分向右升高”的相邻关系已经满足。接下来从右向左补齐“评分向左升高”的下坡约束。'});
+  for(var j=n-2;j>=0;j--){
+    comparisons++;
+    if(ratingsArr[j]>ratingsArr[j+1]){
+      var oldRight=candies[j],need=candies[j+1]+1,newRight=Math.max(oldRight,need);
+      candies[j]=newRight;if(newRight!==oldRight)updates++;
+      snap({line:'c7',tag:'right',phase:'right',pass:'right',i:j,pair:[j,j+1],current:j,neighbor:j+1,oldValue:oldRight,newValue:newRight,updated:newRight!==oldRight,need:need,desc:'下坡：ratings['+j+'] = '+ratingsArr[j]+' &gt; ratings['+(j+1)+'] = '+ratingsArr[j+1]+'，需要 max(左遍值 '+oldRight+', 右邻+1 = '+need+') = <b>'+newRight+'</b>，取两边要求更严格者。'});
+    }else{
+      snap({line:'c6',tag:'right',phase:'right',pass:'right',i:j,pair:[j,j+1],current:j,neighbor:j+1,oldValue:candies[j],newValue:candies[j],updated:false,desc:'不是下坡：ratings['+j+'] = '+ratingsArr[j]+' ≤ ratings['+(j+1)+'] = '+ratingsArr[j+1]+'，右→左扫描不提高孩子 '+j+'，保留 '+candies[j]+' 颗。'});
+    }
+  }
+  finalCandies=candies.slice();finalTotal=sumOf(candies);
+  snap({line:'c8',tag:'done',phase:'done',pass:'done',i:-1,pair:[],current:-1,neighbor:-1,desc:'两遍扫描结束：最终分配 ['+candies.join(', ')+']，最少总糖果数为 <b>'+finalTotal+'</b>。独立精确 DP 也得到 '+independentOpt+'。'});
+  return steps;
+}
+function verify(){
+  if(!ratingsArr.length)return{ok:false,reason:'输入为空'};
+  if(finalCandies.length!==ratingsArr.length)return{ok:false,reason:'糖果数组长度不匹配'};
+  for(var i=0;i<finalCandies.length;i++){
+    if(!Number.isInteger(finalCandies[i])||finalCandies[i]<1)return{ok:false,reason:'每个孩子至少需要 1 颗整数糖果'};
+    if(i>0){
+      if(ratingsArr[i]>ratingsArr[i-1]&&finalCandies[i]<=finalCandies[i-1])return{ok:false,reason:'索引 '+i+' 未满足上坡约束'};
+      if(ratingsArr[i]<ratingsArr[i-1]&&finalCandies[i]>=finalCandies[i-1])return{ok:false,reason:'索引 '+i+' 未满足下坡约束'};
+    }
+  }
+  var optimum=exactMinimum(ratingsArr);
+  if(finalTotal!==optimum)return{ok:false,reason:'贪心总和不是精确最优值',expected:optimum,actual:finalTotal};
+  return{ok:true,total:finalTotal,optimum:optimum,candies:finalCandies};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderPeople(st){
+  var html='';
+  for(var i=0;i<st.ratings.length;i++){
+    var cls='person';
+    if(i===st.current)cls+=' cur';
+    if(i===st.neighbor)cls+=' neigh';
+    if(st.updated&&i===st.current)cls+=' bump';
+    if(st.pass==='left-transition'||st.pass==='right')cls+=' left-done';
+    if(st.phase==='done')cls+=' done';
+    var drops='';
+    for(var d=0;d<Math.min(st.candies[i],12);d++)drops+='<i class="drop"></i>';
+    var change='';
+    if(st.current===i&&st.oldValue!==null){
+      if(st.oldValue!==st.newValue)change='<div class="change">'+st.oldValue+' → '+st.newValue+'</div>';
+      else if(st.phase==='right')change='<div class="change neutral">max 后不变</div>';
+    }
+    html+='<div class="'+cls+'"><div class="pid">孩子 '+i+'</div><div class="rating">评分 <b>'+st.ratings[i]+'</b></div><div class="candies"><span class="count">'+st.candies[i]+'</span><span class="drops">'+drops+'</span></div>'+change+'</div>';
+    if(i<st.ratings.length-1){
+      var rel=st.ratings[i]<st.ratings[i+1]?'&lt;':st.ratings[i]>st.ratings[i+1]?'&gt;':'=';
+      var relClass=st.ratings[i]<st.ratings[i+1]?'lt':st.ratings[i]>st.ratings[i+1]?'gt':'eq';
+      var active=st.pair.length===2&&((st.pair[0]===i&&st.pair[1]===i+1)||(st.pair[0]===i&&st.pair[1]===i+1));
+      html+='<div class="relation '+relClass+(active?' active':'')+'">'+rel+'</div>';
+    }
+  }
+  $('people').innerHTML=html;
+}
+function renderPass(st){
+  $('direction').textContent=st.pass==='init'?'初始化':st.pass==='left'?'第 1 遍 · 左 → 右':st.pass==='left-transition'?'切换到右 → 左':st.pass==='right'?'第 2 遍 · 右 → 左':'完成';
+  $('passLeft').className='passstep'+(st.pass==='left'?' active':(st.pass==='left-transition'||st.pass==='right'||st.pass==='done'?' done':''));
+  $('passRight').className='passstep'+(st.pass==='right'?' active':(st.pass==='done'?' done':''));
+}
+function renderFormula(){
+  $('formulaBox').innerHTML='局部约束<br>ratings 升高 → 糖果严格增多；相等 → 无额外约束<br>独立精确 DP 最优值：<strong>'+independentOpt+'</strong><br>当前贪心总和：<strong>'+sumOf(finalCandies)+'</strong>';
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderPeople(st);renderPass(st);renderFormula();
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  $('sumText').textContent=st.total;$('iText').textContent=st.i<0?'—':st.i;
+  $('compText').textContent=st.comparisons;$('updText').textContent=st.updates;
+  var chips=[];
+  chips.push('<span class="chip">总和 <b>'+st.total+'</b></span>');
+  chips.push('<span class="chip">比较 <b>'+st.comparisons+'</b></span>');
+  chips.push('<span class="chip">更新 <b>'+st.updates+'</b></span>');
+  if(st.current>=0)chips.push('<span class="chip">当前 <b>i='+st.current+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：两方向相邻约束全部满足，且总和 '+result.total+' 等于精确 DP 最优值 '+result.optimum+'。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},620/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(ratings){buildSteps(ratings);cur=0;pause();render();}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  $('ratingsInput').value=s.ratings.join(',');$('inputMsg').textContent='';load(s.ratings);
+}
+function parseRatings(text){
+  var parts=String(text||'').trim().split(/[\s,，]+/).filter(Boolean);
+  if(!parts.length)return{error:'请输入至少 1 个评分'};
+  var values=[];
+  for(var i=0;i<parts.length;i++){
+    if(!/^\d+$/.test(parts[i]))return{error:'评分必须是非负整数，用逗号或空格分隔'};
+    var value=Number(parts[i]);if(value>99)return{error:'单个评分上限为 99'};values.push(value);
+  }
+  if(values.length>12)return{error:'孩子数上限为 12，画面更清晰'};
+  return{values:values};
+}
+function applyCustom(){
+  var parsed=parseRatings($('ratingsInput').value);
+  if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.values);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=4+(seed%5),values=[];
+  for(var i=0;i<n;i++){seed=(seed*1664525+1013904223)>>>0;values.push(seed%6);}
+  $('ratingsInput').value=values.join(',');$('inputMsg').textContent='';load(values);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var CANDY_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(ratings){load(ratings);}};
+if(typeof globalThis!=='undefined')globalThis.CANDY_API=CANDY_API;
+regenSample();
+</script>
+</body>
+</html>
