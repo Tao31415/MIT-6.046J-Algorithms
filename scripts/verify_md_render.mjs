@@ -99,6 +99,13 @@ function extractSource(md, key) {
   return { math, mermaid };
 }
 
+// 直接打开（无 hash）时默认渲染 README.md
+location.hash = '';
+handlers.hashchange();
+if (!els.article.innerHTML.includes('MIT 6.046J') || els.picker.hidden !== true) {
+  fail('md-viewer.html 无 hash 时未默认渲染 README.md');
+}
+
 let totalMath = 0, totalMermaid = 0, totalLinks = 0, totalDocs = 0;
 const macros = new Map();
 

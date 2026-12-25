@@ -84,6 +84,7 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
     <a id="raw" href="#">查看原始 MD</a>
     <a id="copy" href="#">复制本页链接</a>
     <a id="katex-btn" href="#">公式增强（KaTeX）</a>
+    <a href="#picker">全部文档</a>
     <span class="path" id="path"></span>
   </div>
 </div>
@@ -393,8 +394,10 @@ a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
   }
 
   function render(){
-    const key = decodeURIComponent(location.hash.replace(/^#/, ''));
+    let key = decodeURIComponent(location.hash.replace(/^#/, ''));
+    if(key === 'picker'){ showPicker(); return; }
     if(key.startsWith('sec-')) return;
+    if(!key) key = 'README.md';   // 直接打开时默认渲染课程导读
     if(!bundle[key]){ showPicker(); return; }
     picker.hidden = true; article.hidden = false; toc.hidden = false;
     const baseDir = key.includes('/') ? key.slice(0, key.lastIndexOf('/')) : '';
