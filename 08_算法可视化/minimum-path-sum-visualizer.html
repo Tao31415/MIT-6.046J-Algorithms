@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小路径和 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:260px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .gridlayout{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.gridlayout>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.matrix{display:grid;gap:8px;justify-content:start}.cell{position:relative;min-width:100px;min-height:72px;padding:9px 9px 8px;border:1px solid #293d5b;border-radius:11px;background:#112038}.cell.computed{border-color:#2b5b55;background:#0d241f}.cell.source{border-color:var(--accent);background:#102b3c}.cell.cur{border-color:var(--amber);background:#332709;box-shadow:0 0 0 2px rgba(251,191,36,.14)}.cell.path{border-color:var(--green);box-shadow:inset 0 0 0 1px rgba(52,211,153,.45)}.cell .pos{font-size:9px;color:#7187a6}.cell .cost{font-family:ui-monospace,monospace;font-size:12px;color:#a9c0dd;margin-top:3px}.cell .dp{font-family:ui-monospace,monospace;font-size:19px;font-weight:800;color:#e9f5ff;margin-top:2px;min-height:24px}.cell .from{position:absolute;right:7px;bottom:5px;font-size:9px;color:#8fa6c4}.cell.cur .dp{color:#ffe39b}.cell.path .dp{color:#85f0d8}
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:66px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-border{border-left-color:var(--purple)}.desc.t-done{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.gridlayout{grid-template-columns:minmax(0,1fr)}}@media(max-width:580px){.txtinput{width:185px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cell{min-width:82px;min-height:66px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>最小路径和 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 64 · <b>网格动态规划</b> · 从左上角走到右下角，每次只向右或向下，使路径经过的数字总和最小<br>
+      配套笔记：<a href="../07_算法专题笔记/18_经典动态规划模型.md"><code>07_算法专题笔记/18_经典动态规划模型.md</code></a>（网格状态与转移）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认 3×3</option><option value="1">单格</option><option value="2">单行</option><option value="3">代价对比</option><option value="4">4×4 网格</option></select>
+    <span class="lbl">网格（分号换行）</span>
+    <input class="txtinput" id="gridInput" value="1,3,1;1,5,1;4,2,1" aria-label="二维网格，分号换行">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="gridlayout">
+    <section class="card code-card">
+      <div class="blk" data-blk="minpath">
+        <div class="fn">MIN-PATH-SUM(grid)</div>
+        <div class="ln" data-line="p1"><span class="no">1</span><span>m ← rows；n ← cols；创建 dp[m][n]</span></div>
+        <div class="ln" data-line="p2"><span class="no">2</span><span>dp[0][0] ← grid[0][0]</span></div>
+        <div class="ln" data-line="p3"><span class="no">3</span><span>for i ← 0 to m − 1：</span></div>
+        <div class="ln" data-line="p4"><span class="no">4</span><span>    for j ← 0 to n − 1：</span></div>
+        <div class="ln" data-line="p5"><span class="no">5</span><span>        若首行：dp[i][j] ← dp[i][j−1] + grid[i][j]</span></div>
+        <div class="ln" data-line="p6"><span class="no">6</span><span>        若首列：dp[i][j] ← dp[i−1][j] + grid[i][j]</span></div>
+        <div class="ln" data-line="p7"><span class="no">7</span><span>        否则 dp ← min(dp[i−1][j], dp[i][j−1]) + grid</span></div>
+        <div class="ln" data-line="p8"><span class="no">8</span><span>return dp[m−1][n−1]</span></div>
+      </div>
+      <div class="note"><b>状态定义</b>：<code>dp[i][j]</code> 表示从左上角走到格子 (i, j) 的所有合法路径中，最小路径和。到达 (i, j) 的最后一步只能来自上方或左方，因此两个子问题已经足够。</div>
+      <div class="note"><b>复杂度</b>：按行列顺序填满 m×n 个状态，时间 <span style="color:#ffd76a">Θ(mn)</span>；完整二维表使用 <span style="color:#63dcc2">O(mn)</span> 空间（工程上可滚动为 O(n)）。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">每格上方是原代价 grid，下方粗体是状态 dp；绿色描边为终局最优路径</div>
+        <div class="matrix" id="matrix"></div>
+        <div class="metrics">
+          <div class="metric">当前格子<b id="cellText">—</b></div>
+          <div class="metric">来源状态<b id="sourceText">—</b></div>
+          <div class="metric">当前转移值<b id="valueText">—</b></div>
+          <div class="metric">比较次数<b id="compText">0</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1,sourceGrid=[],finalAnswer=0,optimalPath=[],seed=646464;
+var samples=[
+  [[1,3,1],[1,5,1],[4,2,1]],
+  [[7]],
+  [[1,2,3,4]],
+  [[1,8,1],[2,9,1],[3,7,1]],
+  [[1,2,3,4],[9,8,7,5],[2,3,6,6],[4,1,2,1]]
+];
+function copyGrid(grid){return grid.map(function(row){return row.slice().map(Number);});}
+function buildSteps(grid){
+  sourceGrid=copyGrid(grid);steps=[];finalAnswer=0;optimalPath=[];
+  if(!sourceGrid.length||!sourceGrid[0].length){
+    steps.push({grid:[],dp:[],r:-1,c:-1,phase:'done',line:'p8',tag:'done',comparisons:0,answer:0,path:[],desc:'空网格没有路径，约定答案为 <b>0</b>。'});
+    steps.push({grid:[],dp:[],r:-1,c:-1,phase:'done',line:'p8',tag:'done',comparisons:0,answer:0,path:[],desc:'处理完成。'});
+    return steps;
+  }
+  var m=sourceGrid.length,n=sourceGrid[0].length,dp=[],comparisons=0;
+  for(var r0=0;r0<m;r0++){dp.push([]);for(var c0=0;c0<n;c0++)dp[r0].push(null);}
+  function snap(extra){
+    var st={grid:copyGrid(sourceGrid),dp:dp.map(function(row){return row.slice();}),r:-1,c:-1,phase:'init',line:'p1',tag:'scan',comparisons:comparisons,from:null,oldValue:null,newValue:null,answer:null,path:[]};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'p1',desc:'创建 '+m+'×'+n+' 的状态表 dp，先全部留空；候选路径只会来自上方或左方。'});
+  for(var i=0;i<m;i++){
+    for(var j=0;j<n;j++){
+      var old=dp[i][j],up=i>0?dp[i-1][j]:null,left=j>0?dp[i][j-1]:null,from='start',best=0,sourceValue=null,line='p2',tag='border';
+      if(i===0&&j===0){
+        best=sourceGrid[0][0];sourceValue=0;dp[0][0]=best;
+        snap({line:'p2',r:0,c:0,phase:'start',tag:'start',from:'start',oldValue:old,newValue:best,sourceValue:0,desc:'起点没有前驱：dp[0][0] = grid[0][0] = <b>'+best+'</b>。'});
+        continue;
+      }
+      if(i===0){
+        line='p5';from='left';sourceValue=left;best=left+sourceGrid[i][j];
+      }else if(j===0){
+        line='p6';from='up';sourceValue=up;best=up+sourceGrid[i][j];
+      }else{
+        line='p7';comparisons++;
+        if(up<=left){from='up';sourceValue=up;}else{from='left';sourceValue=left;}
+        best=sourceValue+sourceGrid[i][j];
+      }
+      dp[i][j]=best;
+      var sourceLabel=from==='left'?'左方 dp['+i+']['+(j-1)+']':'上方 dp['+(i-1)+']['+j+']';
+      var borderText=(i===0||j===0)?'边界格只有唯一合法前驱：':'两个候选 '+up+' 与 '+left+'，取较小值 '+sourceValue+'，';
+      snap({line:line,r:i,c:j,phase:'compute',tag:i===0||j===0?'border':'scan',from:from,fromIndex:from==='up'?[i-1,j]:[i,j-1],oldValue:old,newValue:best,sourceValue:sourceValue,up:up,left:left,desc:'格子 <b>('+i+', '+j+')</b>：'+borderText+'dp = '+sourceLabel+'('+sourceValue+') + grid['+i+']['+j+']('+sourceGrid[i][j]+') = <b>'+best+'</b>。'});
+    }
+  }
+  finalAnswer=dp[m-1][n-1];
+  var path=[],pr=m-1,pc=n-1;
+  while(true){
+    path.push([pr,pc]);
+    if(pr===0&&pc===0)break;
+    if(pr===0)pc--;
+    else if(pc===0)pr--;
+    else if(dp[pr-1][pc]<=dp[pr][pc-1])pr--;
+    else pc--;
+  }
+  path.reverse();optimalPath=path;
+  snap({line:'p8',r:m-1,c:n-1,phase:'done',tag:'done',from:'done',answer:finalAnswer,path:path,desc:'右下角状态填写完毕：dp['+(m-1)+']['+(n-1)+'] = <b>'+finalAnswer+'</b>。回溯每次选择来源较小的方向，得到绿色最优路径。'});
+  return steps;
+}
+function brutePathMin(grid){
+  var m=grid.length,n=grid[0].length,best=Infinity;
+  function walk(r,c,sum){
+    var next=sum+grid[r][c];
+    if(r===m-1&&c===n-1){if(next<best)best=next;return;}
+    if(r+1<m)walk(r+1,c,next);
+    if(c+1<n)walk(r,c+1,next);
+  }
+  walk(0,0,0);return best;
+}
+function verify(){
+  if(!sourceGrid.length||!sourceGrid[0].length)return{ok:true,answer:0,expected:0};
+  var expected=brutePathMin(sourceGrid);
+  var last=steps[steps.length-1];
+  if(!last||last.answer!==finalAnswer)return{ok:false,reason:'缺少最终答案快照'};
+  if(finalAnswer!==expected)return{ok:false,reason:'DP 答案与全路径枚举不一致',expected:expected,actual:finalAnswer};
+  var path=last.path||[],sum=0;
+  for(var i=0;i<path.length;i++){
+    sum+=sourceGrid[path[i][0]][path[i][1]];
+    if(i>0&&(path[i][0]-path[i-1][0]+path[i][1]-path[i-1][1])!==1)return{ok:false,reason:'回溯路径包含无效移动'};
+  }
+  if(sum!==expected)return{ok:false,reason:'回溯路径和不等于最优值'};
+  return{ok:true,answer:finalAnswer,expected:expected,path:path};
+}
+function onPath(st,r,c){for(var i=0;i<st.path.length;i++)if(st.path[i][0]===r&&st.path[i][1]===c)return true;return false;}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderMatrix(st){
+  if(!st.grid.length){$('matrix').innerHTML='<div class="cell"><div class="dp">∅</div></div>';$('matrix').style.gridTemplateColumns='1fr';return;}
+  var n=st.grid[0].length,html='';
+  $('matrix').style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+  for(var r=0;r<st.grid.length;r++){
+    for(var c=0;c<st.grid[0].length;c++){
+      var cls='cell',fromText='';
+      if(st.dp[r][c]!==null&&st.dp[r][c]!==undefined)cls+=' computed';
+      if(st.r===r&&st.c===c)cls+=' cur';
+      if(st.fromIndex&&st.fromIndex[0]===r&&st.fromIndex[1]===c)cls+=' source';
+      if(onPath(st,r,c))cls+=' path';
+      if(st.r===r&&st.c===c&&st.from==='up')fromText='↑';
+      else if(st.r===r&&st.c===c&&st.from==='left')fromText='←';
+      else if(st.r===r&&st.c===c&&st.from==='start')fromText='起';
+      html+='<div class="'+cls+'"><div class="pos">('+r+', '+c+')</div><div class="cost">grid = '+st.grid[r][c]+'</div><div class="dp">'+(st.dp[r][c]===null?'?':st.dp[r][c])+'</div><div class="from">'+fromText+'</div></div>';
+    }
+  }
+  $('matrix').innerHTML=html;
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderMatrix(st);
+  $('cellText').textContent=st.r<0?'—':'('+st.r+', '+st.c+')';
+  $('sourceText').textContent=st.from==='up'?'↑ 上方':st.from==='left'?'← 左方':st.from==='start'?'起点':'—';
+  $('valueText').textContent=st.newValue===null||st.newValue===undefined?'—':st.newValue;
+  $('compText').textContent=st.comparisons;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var chips=[],filled=0;
+  for(var fr=0;fr<st.dp.length;fr++)for(var fc=0;fc<st.dp[fr].length;fc++)if(st.dp[fr][fc]!==null)filled++;
+  chips.push('<span class="chip">网格 <b>'+(st.grid.length?st.grid.length+'×'+st.grid[0].length:'0×0')+'</b></span>');
+  chips.push('<span class="chip">已填 <b>'+filled+'</b></span>');
+  chips.push('<span class="chip">比较 <b>'+st.comparisons+'</b></span>');
+  if(st.from)chips.push('<span class="chip">来源 <b>'+st.from+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：DP 答案 '+result.answer+' 与枚举全部右/下路径的最小值 '+result.expected+' 一致。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('formulaBox').innerHTML='状态转移<br>dp[i][j] = grid[i][j] + min(上, 左)<br>边界格沿唯一方向累加<br>终局 dp[m−1][n−1] = <strong>'+finalAnswer+'</strong>';
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},560/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(grid){buildSteps(grid);cur=0;pause();render();}
+function regenSample(){
+  var grid=samples[Number($('sampleSel').value)||0];
+  $('gridInput').value=grid.map(function(row){return row.join(',');}).join(';');$('inputMsg').textContent='';load(grid);
+}
+function parseGrid(text){
+  var rows=String(text||'').trim().split(/[;；]+/).filter(Boolean);
+  if(!rows.length)return{error:'请输入至少一行'};
+  if(rows.length>6)return{error:'行数上限为 6'};
+  var grid=[],width=0;
+  for(var r=0;r<rows.length;r++){
+    var cells=rows[r].trim().split(/[\s,，]+/).filter(Boolean);
+    if(!cells.length)return{error:'第 '+(r+1)+' 行为空'};
+    if(!width)width=cells.length;else if(cells.length!==width)return{error:'每一行的列数必须相同'};
+    if(width>6)return{error:'列数上限为 6'};
+    var row=[];
+    for(var c=0;c<cells.length;c++){
+      if(!/^\d+$/.test(cells[c]))return{error:'格子代价必须是非负整数'};
+      var v=Number(cells[c]);if(v>99)return{error:'格子代价上限为 99'};row.push(v);
+    }
+    grid.push(row);
+  }
+  return{grid:grid};
+}
+function applyCustom(){
+  var parsed=parseGrid($('gridInput').value);
+  if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.grid);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var m=3+(seed%3),n=3+((seed>>>7)%3),grid=[];
+  for(var r=0;r<m;r++){grid.push([]);for(var c=0;c<n;c++){seed=(seed*1664525+1013904223)>>>0;grid[r].push(seed%10);}}
+  $('gridInput').value=grid.map(function(row){return row.join(',');}).join(';');$('inputMsg').textContent='';load(grid);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var MINPATH_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(grid){load(grid);}};
+if(typeof globalThis!=='undefined')globalThis.MINPATH_API=MINPATH_API;
+regenSample();
+</script>
+</body>
+</html>
