@@ -306,6 +306,12 @@ const expectations = [
     ['无冷却', ['AAABBB', 0]],
     ['单任务重复', ['AAAA', 2]],
   ] },
+  { file: '08_算法可视化/gas-station-visualizer.html', api: 'GAS_API', cases: [
+    ['默认可行', [[1, 2, 3, 4, 5], [3, 4, 5, 1, 2]]],
+    ['无解', [[2, 3, 4], [3, 4, 3]]],
+    ['多次重置', [[4, 1, 2, 5], [3, 5, 3, 0]]],
+    ['单站可行', [[5], [5]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
