@@ -122,6 +122,7 @@ article img{max-width:100%}
     ldots:'…',dots:'…',cdots:'⋯',vdots:'⋮',ddots:'⋱',deg:'°',angle:'∠',triangle:'△',square:'□',
     partial:'∂',nabla:'∇',infty:'∞',hbar:'ℏ',ell:'ℓ',wp:'℘',aleph:'ℵ',bmod:'mod',bmod:'mod',
     gg:'≫',ll:'≪',triangleleft:'◁',triangleright:'▷',bullet:'•',dagger:'†',top:'⊤',bot:'⊥',models:'⊨',vdash:'⊢',
+    S:'§',P:'¶',copyright:'©',
     BB_R:'ℝ',BB_N:'ℕ',BB_Z:'ℤ',BB_Q:'ℚ',BB_C:'ℂ',
   };
   const UPRIGHT = new Set(['lg','log','ln','exp','min','max','arg','deg','det','dim','gcd','lcm','mod','Pr','sin','cos','tan','lim','sup','inf','operatorname','text','mathrm','texttt','mathbf','mathbb','mathit']);
@@ -184,6 +185,7 @@ article img{max-width:100%}
       }
       if(name === 'boxed') return '<span style="border:1px solid currentColor;padding:0 .25em;border-radius:3px">' + group() + '</span>';
       if(name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'Bigl' || name === 'Bigr' || name === 'big' || name === 'Big'){
+        if(tex[i] === '\\'){ const next = peekCmd(); i += next.length; return atom(next); }
         return tex[i] ? tex[i++] : '';
       }
       if(name === 'begin'){
@@ -249,6 +251,8 @@ article img{max-width:100%}
     const hold = html => { held.push(html); return '\u0000' + (held.length - 1) + '\u0000'; };
     let s = text;
     s = s.replace(/`([^`]+)`/g, (_, c) => hold('<code>' + esc(c) + '</code>'));
+    s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => hold(mathHtml(m, true)));
+    s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => hold(mathHtml(m, false)));
     s = s.replace(/\$\$([^$]+)\$\$/g, (_, m) => hold(mathHtml(m, true)));
     s = s.replace(/\$([^$\n]+)\$/g, (_, m) => hold(mathHtml(m, false)));
     s = esc(s);
@@ -266,6 +270,7 @@ article img{max-width:100%}
          .replace(/~~([^~]+)~~/g, '<del>$1</del>')
          .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
          .replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+    s = s.replace(/\n/g, '<br>');
     for(let k = 0; k < 10 && /\u0000\d+\u0000/.test(s); k++){
       s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => held[+i]);
     }
@@ -273,6 +278,20 @@ article img{max-width:100%}
   }
 
   const tocItems = [];
+  // 表格按列分隔，但数学公式内的 |（如 |V|、\{x | ...\}）不是列分隔符
+  function splitRow(row){
+    const out = []; let cur = '', inMath = false;
+    for(let i = 0; i < row.length; i++){
+      const c = row[i];
+      if(c === '$' && row[i-1] !== '\\') inMath = !inMath;
+      if(c === '|' && !inMath){ out.push(cur); cur = ''; }
+      else cur += c;
+    }
+    out.push(cur);
+    if(out.length && !out[0].trim()) out.shift();
+    if(out.length && !out[out.length-1].trim()) out.pop();
+    return out.map(x => x.trim());
+  }
   function parseBlocks(lines, baseDir){
     let out = '', i = 0;
     while(i < lines.length){
@@ -299,6 +318,13 @@ article img{max-width:100%}
         out += mathHtml(math.join('\n'), true);
         continue;
       }
+      if(/^\\\[\s*$/.test(line.trim())){
+        const math = []; i++;
+        while(i < lines.length && !/^\\\]\s*$/.test(lines[i].trim())) math.push(lines[i++]);
+        i++;
+        out += mathHtml(math.join('\n'), true);
+        continue;
+      }
       if((m = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/))){
         const lv = m[1].length, id = 'sec-' + (tocItems.length + 1);
         const title = inline(m[2], baseDir);
@@ -308,7 +334,7 @@ article img{max-width:100%}
       }
       if(/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){ out += '<hr>'; i++; continue; }
       if(line.trim().startsWith('|') && i + 1 < lines.length && /^\s*\|[\s:|\-]+\|\s*$/.test(lines[i+1])){
-        const cells = row => row.trim().replace(/^\||\|$/g,'').split('|').map(c => c.trim());
+        const cells = splitRow;
         const head = cells(line); i += 2;
         let body = '';
         while(i < lines.length && lines[i].trim().startsWith('|')){
@@ -319,7 +345,7 @@ article img{max-width:100%}
         continue;
       }
       if(line.trim().startsWith('|')){
-        const c = line.trim().replace(/^\||\|$/g,'').split('|').map(x => inline(x.trim(), baseDir));
+        const c = splitRow(line).map(x => inline(x, baseDir));
         out += '<table><tbody><tr>' + c.map(x => '<td>' + x + '</td>').join('') + '</tr></tbody></table>';
         i++; continue;
       }
@@ -343,7 +369,7 @@ article img{max-width:100%}
             && !/^(#{1,6}\s|```|\$\$\s*$|>{1}|\s*([-*+]|\d+\.)\s+|(-{3,}|\*{3,}|_{3,})\s*$|\|)/.test(lines[i])){
         para.push(lines[i++]);
       }
-      if(para.length) out += '<p>' + inline(para.join('\n'), baseDir).replace(/\n/g, '<br>') + '</p>';
+      if(para.length) out += '<p>' + inline(para.join('\n'), baseDir) + '</p>';
       else i++;
     }
     return out;

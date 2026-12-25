@@ -17,14 +17,16 @@
 | `07_算法专题笔记/` | `00_索引.md` + 66 篇中文算法专题笔记（`01_`～`66_`） | 按本文第 2、3 节规范增改 |
 | `08_算法可视化/` | 126 个单文件 HTML 分步可视化器 | 按本文第 1 节规范增改 |
 | `09_6.006_Spring2020/` | MIT 6.006 Spring 2020：162 份教学文件 + 4 份课程信息 + `00_课程索引.md` | 原始教学文件与外部课程元数据只读；索引由 `scripts/import_6006.py` 可复现生成 |
-| `scripts/` | 6.006 资料导入与可视化器验证脚本 | 修改导入规则后须验证幂等性与相对链接 |
+| `md-viewer.html` | 离线 Markdown 阅读视图（公式 / Mermaid / 目录） | 公式与 Mermaid 渲染规则见第 5 节 |
+| `md-content.js` | 由 `scripts/build_md_bundle.py` 生成的全库 Markdown 内容包 | 禁止手工编辑；每篇 `.md` 改动后必须重新生成 |
+| `scripts/` | 6.006 资料导入、可视化器与 Markdown 渲染验证脚本 | 修改导入规则后须验证幂等性与相对链接 |
 
 当前基线：**66 篇专题笔记 + 126 个可视化器**。任何数量变化都必须同步 `index.html`、`README.md`、`AGENTS.md`、`07_算法专题笔记/00_索引.md` 四处；`09_6.006_Spring2020/00_课程索引.md` 的课程资源计数还须与 `scripts/import_6006.py` 的导入结果一致。
 
 ### 通用写作约定
 
 1. 全文中文；专业术语首次出现给中英对照，之后统一用词（如「摊还 / amortized」「跨度 / span」「独占前缀和 / exclusive scan」）。
-2. 数学公式用 LaTeX 行内 `$...$` 与块级 `$$...$$`；伪代码用不带语言标记的三反引号代码块，采用 CLRS 风格（大写过程名、行号、缩进、`//` 注释）。
+2. 数学公式用 LaTeX 行内 `$...$` 与块级 `$$...$$`（亦兼容 `\(...\)` / `\[...\]`），具体宏与渲染规范见第 5 节；伪代码用不带语言标记的三反引号代码块，采用 CLRS 风格（大写过程名、行号、缩进、`//` 注释）。
 3. 不使用 emoji；章节编号从 `1.` 起连续；引用其他笔记/可视化器一律用相对路径 Markdown 链接或反引号文件名，禁止出现死链。
 4. 面向「自学者第一次接触该算法」写作：先讲**为什么需要它**，再讲**它怎么做**，最后讲**为什么对、代价多大、还能怎样改进**。
 
@@ -230,3 +232,36 @@
 3. **新增/整改笔记**：按第 2 节模板补全六项核心内容，重点检查「标志性问题 + 形象化流程 + 复杂度五环 + 扩展优化」四项。
 4. **全量笔记检查**：按第 3 节先出 66 行审计报告，等用户确认批次后再逐篇整改。
 5. 任何改动结束前，执行目录计数与链接一致性校验，并汇报实际改动文件与验证结果。
+
+---
+
+## 5. Markdown 公式与 Mermaid 渲染规范（强制校验）
+
+`index.html` 中的 `.md` 链接统一指向 `md-viewer.html#<相对路径>`，阅读视图用 `md-content.js` 静态内容包 + 浏览器端渲染，**不依赖本地 HTTP 服务**（`file://` 下 `fetch()` 本地 `.md` 会被 CORS 拦截）。
+
+### 5.1 数学公式书写规范
+
+1. **定界符**：行内 `$...$` 或 `\(...\)`，块级独占一行 `$$` … `$$` 或 `\[` … `\]`；行内公式不得跨行，块级定界符必须成对且前后留空行。引用块内的块级公式沿用 `> ` 前缀。
+2. **离线宏白名单**：`md-viewer.html` 的内置 `tex2html` 覆盖本资料库实际使用的宏——希腊字母与运算符（`\Theta \Omega \Sigma \Phi \Delta \alpha … \omega \le \ge \ne \approx \infty \sum \prod \int \cdot \times \pm \in \subseteq \cup \cap \lfloor \rfloor \lceil \rceil \langle \rangle \to \Rightarrow \iff \forall \exists \varnothing \neg \land \lor \ldots \cdots \bmod \Pr \mathbb` 等）、排版结构（`\frac \dfrac \tfrac \binom \sqrt \text \mathrm \operatorname \mathbf \mathbb \bar \hat \vec \overline \underbrace \boxed \left \right \bigl \bigr \quad \qquad \, \; \begin{aligned} \begin{cases}`）与上下标 `^` / `_`。
+3. **新宏规则**：引入白名单外的新宏时，必须同步扩展 `tex2html`，或改用白名单等价写法；禁止在可见文本中留下未解析的 `\command`。行内公式内避免裸 `*`/`_` 与 Markdown 强调符冲突；`\|` 与表格中的 `|V|` 等竖线在公式内由 `splitRow` 保护，不得被当作表格列分隔符。
+4. **精确排版增强**：`data-tex` 保存原始 LaTeX；联网点击顶栏「公式增强（KaTeX）」后用 KaTeX 覆盖渲染，离线时始终回退到内置渲染。
+
+### 5.2 Mermaid 书写规范
+
+1. 使用带语言标记的围栏代码块 ` ```mermaid ` … ` ``` `；图类型限定为 Mermaid 11 支持的 `flowchart` / `graph` / `sequenceDiagram` / `stateDiagram-v2` / `classDiagram` 等。
+2. 节点标签含中文、空格、括号、尖括号或算术符号时用双引号包裹，如 `A["Θ(n log n) 归并"]`，避免语法歧义。
+3. Mermaid 代码块内不嵌套 `$...$` LaTeX 公式（渲染器不会解析 Mermaid 内部的数学定界符）；用 Unicode 符号或 `<br>` 换行替代。
+4. 离线时渲染器保留源码并显示提示；检测到 `mermaid` 围栏时才按需加载 Mermaid 11 渲染 SVG，不影响无图页面的离线速度。
+
+### 5.3 渲染与自动化校验流程
+
+1. **生成内容包**：新增或修改任意 `.md` 后，运行 `python3 scripts/build_md_bundle.py`，更新 `md-content.js`（须保留文件原始换行符与 UTF-8 内容）并把 `index.html` 中的 `.md` 链接改写为 `md-viewer.html#<path>`。
+2. **自动化校验**：运行 `node scripts/verify_md_render.mjs`，使用 Node `vm` + 最小 DOM stub 逐篇调用 `md-viewer.html` 的真实渲染逻辑，断言：
+   - 内容包与磁盘 `.md` 逐篇一致（含 CRLF/LF）；
+   - 数学定界符闭合、行内公式不跨行；
+   - 渲染公式 `data-tex` 集合与源码公式集合一一对应、无空输出或 `\u0000` 占位符残留；
+   - 可见文本（排除 `data-tex`、代码块、`mup` 正文本）无未解析的 `\command`；
+   - `mermaid` 围栏个数与 `.mermaid-block` 的 `data-code` 一致（联网时追加 `mermaid.parse` 语法检查）；
+   - 渲染后的全部链接可解析。
+   交付要求：**错误 0 项、警告 0 项**。
+3. **浏览器人工核验（改动渲染逻辑时必做）**：双击 `index.html` → 打开任意笔记 → 检查标题目录跳转、分数/上下标/希腊字母/求和公式排版、表格内 `|V|` 不串列、原始 MD 切换链接；联网时点「公式增强（KaTeX）」核对复杂公式，含 Mermaid 的笔记核对 SVG 渲染。

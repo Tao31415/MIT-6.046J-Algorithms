@@ -25,7 +25,7 @@ def md_files() -> list[Path]:
 
 
 def main() -> None:
-    data = {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8") for p in md_files()}
+    data = {p.relative_to(ROOT).as_posix(): p.read_bytes().decode("utf-8") for p in md_files()}
     BUNDLE.write_text(
         "// 由 scripts/build_md_bundle.py 生成，请勿手工编辑\n"
         "window.MD_BUNDLE = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
@@ -39,7 +39,7 @@ def main() -> None:
     def rewrite(m: re.Match[str]) -> str:
         nonlocal count
         href = m.group(2)
-        if href.endswith(".md"):
+        if href.endswith(".md") and not href.startswith(VIEWER + "#"):
             assert href in data, f"index.html 中的 md 链接不存在: {href}"
             count += 1
             return f'{m.group(1)}{VIEWER}#{quote(href, safe="/")}{m.group(3)}'
