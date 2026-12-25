@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无重叠区间 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:310px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}
+  .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:11px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}.metric.hot{border-color:#5d4930}.metric.hot b{color:#ffd47e}.metric.good{border-color:#245b50}.metric.good b{color:#7defd6}.metric.bad{border-color:#64333d}.metric.bad b{color:#ff9dab}
+  .chart{padding:9px 10px;background:#0b1524;border:1px solid #1b2942;border-radius:11px}.axisline{display:flex;justify-content:space-between;margin-left:120px;font-family:ui-monospace,monospace;font-size:9.5px;color:#5f7796;padding-bottom:4px}.grow{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;min-height:35px}.glabel{font-family:ui-monospace,monospace;font-size:11px;color:#8ea6c5;white-space:nowrap}.rail{position:relative;height:24px;border-radius:6px;background:linear-gradient(90deg,#0e1a2d,#101e34);border:1px solid #172740;overflow:hidden}.rail:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),rgba(80,110,150,.09) 10%)}.bar{position:absolute;top:5px;height:12px;border-radius:5px;background:#24415f;border:1px solid #35658d;min-width:6px;opacity:.72}.bar.future{background:#1a334f;border-color:#2a5076}.bar.current{top:3px;height:16px;background:#6d5214;border-color:var(--amber);opacity:1;box-shadow:0 0 0 2px rgba(251,191,36,.12)}.bar.kept{background:#10614f;border-color:#34d399;opacity:1}.bar.removed{background:#5c2632;border-color:#fb7185;opacity:1}.bar.removed:after{content:"";position:absolute;left:3px;right:3px;top:50%;height:1px;background:#ffc0c9;transform:rotate(-4deg)}.marker{position:absolute;top:0;bottom:0;width:2px;background:var(--amber);box-shadow:0 0 0 1px rgba(251,191,36,.2);pointer-events:none}.marker span{position:absolute;right:3px;top:1px;font-family:ui-monospace,monospace;font-size:8px;color:#ffe5a5;background:#30250d;border:1px solid #6f5720;border-radius:4px;padding:0 3px}
+  .sequence{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seqitem{position:relative;padding:6px 8px;border-radius:8px;border:1px solid #293d5b;background:#112038;font-family:ui-monospace,monospace;font-size:10.5px;color:#abc0dc}.seqitem small{display:block;font-size:8px;color:#627b99}.seqitem.kept{border-color:#2c8068;background:#0c2922;color:#8df0d8}.seqitem.removed{border-color:#6b3440;background:#25131a;color:#ffadb9}.seqitem.current{border-color:var(--amber);background:#30250d;color:#ffe6a1}
+  .decision{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:9px 11px;border:1px solid #1c2d49;border-radius:10px;background:#0b1524;font-size:12px;color:#8fa6c4}.decision b{font-family:ui-monospace,monospace;color:#e8f2ff}.decision .yes{color:#83efd5}.decision .no{color:#ff9dab}
+  .desc{min-height:64px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-check{border-left-color:var(--purple)}.desc.t-keep{border-left-color:var(--green)}.desc.t-drop{border-left-color:var(--red)}.desc.t-done{border-left-color:var(--accent)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:580px){.txtinput{width:190px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.grow{grid-template-columns:88px minmax(0,1fr)}.axisline{margin-left:98px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>无重叠区间 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 435 · <b>最早结束时间贪心</b> · 删除最少区间，等价于保留最多两两不重叠的区间；端点相接不算重叠<br>
+      配套笔记：<a href="../07_算法专题笔记/14_贪心算法.md"><code>07_算法专题笔记/14_贪心算法.md</code></a>（贪心选择与交换论证）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel">
+      <option value="0">需要删除一个</option><option value="1">三者互相阻挡</option><option value="2">端点相接</option>
+      <option value="3">完全分离</option><option value="4">重复区间</option><option value="5">空数组</option>
+    </select>
+    <span class="lbl">区间</span>
+    <input class="txtinput" id="intervalInput" value="1,2;2,3;3,4;1,3" aria-label="自定义区间">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="erase">
+        <div class="fn">ERASE-OVERLAP-INTERVALS(intervals)</div>
+        <div class="ln" data-line="n1"><span class="no">1</span><span>按右端点升序排序；右端点相同时按左端点排序</span></div>
+        <div class="ln" data-line="n2"><span class="no">2</span><span>lastEnd ← −∞；kept ← 0；removed ← 0</span></div>
+        <div class="ln" data-line="n3"><span class="no">3</span><span>for each [start, end] in sorted：</span></div>
+        <div class="ln" data-line="n4"><span class="no">4</span><span>    if start ≥ lastEnd：</span></div>
+        <div class="ln" data-line="n5"><span class="no">5</span><span>        kept ← kept + 1；lastEnd ← end</span></div>
+        <div class="ln" data-line="n6"><span class="no">6</span><span>    else：</span></div>
+        <div class="ln" data-line="n7"><span class="no">7</span><span>        removed ← removed + 1</span></div>
+        <div class="ln" data-line="n8"><span class="no">8</span><span>return removed</span></div>
+      </div>
+      <div class="note"><b>为什么选最早结束？</b> 在所有候选区间中，结束点最早的那个区间结束得最靠前，只会给后续区间留下更多空间。把任意最优方案里的第一个区间换成它，不会减少之后还能选的区间数——这就是交换论证。</div>
+      <div class="note"><b>与相邻专题的区别</b>：LC56「合并区间」会扩展右端点并合并；本题不合并，只做删除/保留。加权区间调度的权值不同，需要 DP；本题每个区间权值都为 1，因此最早结束贪心就足够。</div>
+      <div class="note"><b>复杂度</b>：排序 <span style="color:#ffd76a">O(n log n)</span>，随后线性扫描 <span style="color:#63dcc2">O(n)</span>；总时间 <span style="color:#ffd76a">O(n log n)</span>，排序外额外工作空间 <span style="color:#63dcc2">O(1)</span>。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">按右端点排序后的区间轴（琥珀竖线 = lastEnd）</div>
+        <div class="summary">
+          <div class="metric hot">最后保留结束点 lastEnd<b id="lastEndText">−∞</b></div>
+          <div class="metric good">已选 kept<b id="keptText">0</b></div>
+          <div class="metric bad">已删除 removed<b id="removedText">0</b></div>
+          <div class="metric">已处理<b id="processedText">0 / 0</b></div>
+        </div>
+        <div class="chart">
+          <div class="axisline"><span id="axisMin">0</span><span id="axisMax">1</span></div>
+          <div id="chartRows"></div>
+        </div>
+        <div class="decision" id="decision"></div>
+        <div class="sequence" id="sequence"></div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1,originalItems=[],finalRemoved=0,finalKept=[],bruteMax=0,seed=435435;
+var samples=[
+  [[1,2],[2,3],[3,4],[1,3]],
+  [[1,4],[2,3],[3,4]],
+  [[1,2],[2,3],[3,4],[4,5]],
+  [[1,2],[3,4],[5,6]],
+  [[1,2],[1,2],[1,2]],
+  []
+];
+function copyIntervals(list){return list.map(function(pair){return[pair[0],pair[1]];});}
+function sortedItems(list){
+  return list.map(function(pair,id){return{start:pair[0],end:pair[1],id:id};}).sort(function(a,b){return a.end-b.end||a.start-b.start||a.id-b.id;});
+}
+function rangeOf(items){
+  if(!items.length)return{min:0,max:1};
+  var min=items[0].start,max=items[0].end;
+  for(var i=1;i<items.length;i++){min=Math.min(min,items[i].start);max=Math.max(max,items[i].end);}
+  if(min===max)max=min+1;
+  return{min:min,max:max};
+}
+function buildSteps(list){
+  originalItems=sortedItems(list);steps=[];finalKept=[];finalRemoved=0;
+  var kept=[],removed=[],lastEnd=null,processed=0;
+  function snap(extra){
+    var st={items:originalItems.map(function(x){return{x:x.start,y:x.end,id:x.id};}),kept:kept.slice(),removed:removed.slice(),lastEnd:lastEnd,processed:processed,range:rangeOf(originalItems),currentId:-1,decisionType:'init',ops:0};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'n2',tag:'done',desc:originalItems.length?'按右端点升序排序完成（结束相同再按起点排序）。lastEnd = −∞，任何第一个区间都能被选中。':'输入为空数组：不选也不删，结果直接为 0。'});
+  for(var i=0;i<originalItems.length;i++){
+    var item=originalItems[i],start=item.start,end=item.end,canKeep=lastEnd===null||start>=lastEnd;
+    snap({line:'n4',tag:'check',currentId:item.id,decisionType:'check',processed:i,desc:'处理排序后的第 '+(i+1)+' 个区间 <b>['+start+', '+end+']</b>：比较 start = <b>'+start+'</b> 与 lastEnd = <b>'+(lastEnd===null?'−∞':lastEnd)+'</b>；'+(canKeep?'start ≥ lastEnd，因此可以选择。':'start &lt; lastEnd，发生重叠，必须删除。')});
+    if(canKeep){
+      var oldEnd=lastEnd;kept.push(item.id);lastEnd=end;processed=i+1;
+      snap({line:'n5',tag:'keep',currentId:item.id,decisionType:'keep',processed:processed,oldEnd:oldEnd,desc:'保留区间 <b>['+start+', '+end+']</b>，因为 '+start+' ≥ '+(oldEnd===null?'−∞':oldEnd)+'；更新 lastEnd：'+(oldEnd===null?'−∞':oldEnd)+' → <b>'+end+'</b>，kept = '+kept.length+'。'});
+    }else{
+      removed.push(item.id);processed=i+1;
+      snap({line:'n7',tag:'drop',currentId:item.id,decisionType:'drop',processed:processed,desc:'删除区间 <b>['+start+', '+end+']</b>，因为 '+start+' &lt; lastEnd = '+lastEnd+'；它与已保留区间重叠，lastEnd 不变，removed = '+removed.length+'。'});
+    }
+  }
+  finalRemoved=removed.length;finalKept=kept.slice();
+  snap({line:'n8',tag:'done',currentId:-1,decisionType:'done',processed:originalItems.length,desc:originalItems.length?'扫描结束：共保留 <b>'+finalKept.length+'</b> 个区间，删除 <b>'+finalRemoved+'</b> 个；删除数 = 总数 − 最大不重叠区间数。':'空输入处理完成，删除数为 0。'});
+  return steps;
+}
+function intervalsDisjoint(indices,items){
+  for(var i=0;i<indices.length;i++)for(var j=i+1;j<indices.length;j++){
+    var a=items[indices[i]],b=items[indices[j]];
+    if(!(a.end<=b.start||b.end<=a.start))return false;
+  }
+  return true;
+}
+function bruteMaximum(items){
+  var n=items.length,best=0;
+  for(var mask=0;mask<(1<<n);mask++){
+    var picked=[],count=0;
+    for(var i=0;i<n;i++)if(mask&(1<<i)){picked.push(i);count++;}
+    if(count>best&&intervalsDisjoint(picked,items))best=count;
+  }
+  return best;
+}
+function verify(){
+  bruteMax=bruteMaximum(originalItems);
+  if(finalKept.length+finalRemoved!==originalItems.length)return{ok:false,reason:'保留数与删除数之和不等于区间总数'};
+  var keepIndices=[];
+  for(var i=0;i<finalKept.length;i++){
+    for(var j=0;j<originalItems.length;j++)if(originalItems[j].id===finalKept[i]){keepIndices.push(j);break;}
+  }
+  if(keepIndices.length!==finalKept.length||!intervalsDisjoint(keepIndices,originalItems))return{ok:false,reason:'贪心保留的区间仍然重叠'};
+  var expected=originalItems.length-bruteMax;
+  if(finalRemoved!==expected)return{ok:false,reason:'删除数不是全子集枚举得到的最小值',expected:expected,actual:finalRemoved};
+  return{ok:true,removed:finalRemoved,kept:finalKept.length,maxKept:bruteMax};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function barStyle(item,range){
+  var span=range.max-range.min;
+  var left=(item.x-range.min)/span*100;
+  var width=Math.max(2,(item.y-item.x)/span*100);
+  if(left+width>100)width=Math.max(2,100-left);
+  return'left:'+left.toFixed(2)+'%;width:'+width.toFixed(2)+'%';
+}
+function statusClass(st,id){
+  if(st.kept.indexOf(id)>=0)return' kept';
+  if(st.removed.indexOf(id)>=0)return' removed';
+  if(st.currentId===id)return' current';
+  return' future';
+}
+function renderChart(st){
+  var rows='';
+  for(var i=0;i<st.items.length;i++){
+    var item=st.items[i],cls=statusClass(st,item.id),marker='';
+    if(st.lastEnd!==null){
+      var span=st.range.max-st.range.min;
+      var pos=Math.max(0,Math.min(100,(st.lastEnd-st.range.min)/span*100));
+      marker='<span class="marker" style="left:'+pos.toFixed(2)+'%"><span>'+st.lastEnd+'</span></span>';
+    }
+    rows+='<div class="grow"><div class="glabel">#'+item.id+' ['+item.x+', '+item.y+']</div><div class="rail"><span class="bar'+cls+'" style="'+barStyle(item,st.range)+'"></span>'+marker+'</div></div>';
+  }
+  if(!rows)rows='<div class="empty" style="padding:16px;text-align:center;color:#607796">空数组：没有区间需要处理</div>';
+  $('chartRows').innerHTML=rows;
+  $('axisMin').textContent=st.items.length?st.range.min:'—';
+  $('axisMax').textContent=st.items.length?st.range.max:'—';
+}
+function renderSequence(st){
+  var html='';
+  for(var i=0;i<st.items.length;i++){
+    var item=st.items[i],cls='seqitem'+statusClass(st,item.id);
+    html+='<span class="'+cls+'"><small>#'+item.id+'</small>['+item.x+', '+item.y+']</span>';
+  }
+  $('sequence').innerHTML=html||'<span class="empty" style="font-size:11.5px;color:#607796">空</span>';
+}
+function renderDecision(st){
+  if(st.items.length===0){$('decision').innerHTML='空输入：最大不重叠集合大小 = <b>0</b>，最少删除 = <b>0</b>。';return;}
+  if(st.decisionType==='check'){
+    var item=st.items.filter(function(x){return x.id===st.currentId;})[0];
+    $('decision').innerHTML='当前 <b>['+item.x+', '+item.y+']</b>　start <b>'+item.x+'</b>　VS　lastEnd <b>'+(st.lastEnd===null?'−∞':st.lastEnd)+'</b>　→　'+(item.x>=st.lastEnd||st.lastEnd===null?'<b class="yes">可以保留</b>':'<b class="no">区间重叠，删除</b>');
+  }else if(st.currentId>=0){
+    var cur=st.items.filter(function(x){return x.id===st.currentId;})[0];
+    $('decision').innerHTML='处理结果：<b>['+cur.x+', '+cur.y+']</b>　→　'+(st.decisionType==='keep'?'<b class="yes">保留，lastEnd → '+cur.y+'</b>':'<b class="no">删除，lastEnd 保持 '+(st.lastEnd===null?'−∞':st.lastEnd)+'</b>');
+  }else $('decision').innerHTML='算法结束：保留 <b>'+st.kept.length+'</b> 个，删除 <b>'+st.removed.length+'</b> 个。';
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderChart(st);renderSequence(st);renderDecision(st);
+  $('lastEndText').textContent=st.lastEnd===null?'−∞':st.lastEnd;
+  $('keptText').textContent=st.kept.length;$('removedText').textContent=st.removed.length;
+  $('processedText').textContent=st.processed+' / '+st.items.length;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  $('chips').innerHTML='<span class="chip">lastEnd <b>'+(st.lastEnd===null?'−∞':st.lastEnd)+'</b></span><span class="chip">kept <b>'+st.kept.length+'</b></span><span class="chip">removed <b>'+st.removed.length+'</b></span><span class="chip">n <b>'+st.items.length+'</b></span>';
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：2<sup>'+originalItems.length+'</sup> 个子集枚举得到最多保留 '+result.maxKept+' 个，贪心删除 '+result.removed+' 个（= n − '+result.maxKept+'）。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('formulaBox').innerHTML='最少删除数<br>n − 最大不重叠集合大小<br>= '+originalItems.length+' − <strong>'+bruteMax+'</strong><br>= <strong>'+finalRemoved+'</strong>';
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},620/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(list){buildSteps(copyIntervals(list));cur=0;pause();render();}
+function regenSample(){
+  var sample=copyIntervals(samples[Number($('sampleSel').value)||0]);
+  $('intervalInput').value=sample.length?sample.map(function(p){return p[0]+','+p[1];}).join(';'):'';$('inputMsg').textContent='';load(sample);
+}
+function parseIntervals(text){
+  var raw=String(text||'').trim();if(raw===''||raw==='[]')return{intervals:[]};
+  var chunks=raw.split(/[;\n]+/).map(function(x){return x.trim();}).filter(Boolean);
+  if(!chunks.length)return{intervals:[]};
+  var list=[];
+  for(var i=0;i<chunks.length;i++){
+    var chunk=chunks[i].replace(/^\[|\]$/g,'');var match=chunk.match(/^\s*(\d+)\s*[,，\-]\s*(\d+)\s*$/);
+    if(!match)return{error:'区间格式应为 1,2;2,3（分号分隔区间）'};
+    var a=Number(match[1]),b=Number(match[2]);
+    if(a>99||b>99)return{error:'端点上限为 99'};
+    if(a>b)return{error:'每个区间必须满足 start ≤ end'};
+    list.push([a,b]);
+  }
+  if(list.length>10)return{error:'区间数上限为 10，便于 2^n 独立校验'};
+  return{intervals:list};
+}
+function applyCustom(){
+  var parsed=parseIntervals($('intervalInput').value);if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.intervals);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=4+(seed%5),list=[];
+  for(var i=0;i<n;i++){
+    seed=(seed*1664525+1013904223)>>>0;var start=seed%12;
+    seed=(seed*1664525+1013904223)>>>0;var len=1+(seed%5);list.push([start,start+len]);
+  }
+  $('intervalInput').value=list.map(function(p){return p[0]+','+p[1];}).join(';');$('inputMsg').textContent='';load(list);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var NONOVERLAP_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(intervals){load(intervals);}};
+if(typeof globalThis!=='undefined')globalThis.NONOVERLAP_API=NONOVERLAP_API;
+regenSample();
+</script>
+</body>
+</html>
