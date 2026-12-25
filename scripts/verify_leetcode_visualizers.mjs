@@ -412,6 +412,14 @@ const expectations = [
     ['重复值', [[1, 1, 2, 2, 3], 2]],
     ['空链表', [[], 2]],
   ] },
+  { file: '08_算法可视化/word-ladder-visualizer.html', api: 'WORDLADDER_API', cases: [
+    ['默认接龙', ['hit', 'cog', ['hot', 'dot', 'dog', 'lot', 'log', 'cog']]],
+    ['终点不可达', ['abc', 'xyz', ['abd', 'xyz', 'xya']]],
+    ['起点即终点', ['hot', 'hot', ['hot']]],
+    ['单字母路径', ['a', 'c', ['c']]],
+    ['多条最短路', ['lost', 'cast', ['last', 'cost', 'cast', 'post']]],
+    ['重复词库', ['hit', 'cog', ['hot', 'hot', 'dot', 'dot', 'dog', 'cog']]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);

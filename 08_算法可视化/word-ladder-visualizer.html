@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单词接龙 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1300px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:125px}.txtinput.wide{width:235px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.layers{display:grid;gap:7px;min-height:58px}.layer{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:start}.layerlabel{font-family:ui-monospace,monospace;font-size:10px;color:#7288a6;padding-top:10px}.layerwords{display:flex;flex-wrap:wrap;gap:6px}.word{position:relative;min-width:64px;padding:8px 10px;border:1px solid #2b405f;border-radius:10px;background:#112038;font-family:ui-monospace,monospace;font-size:14px;font-weight:700;text-align:center;color:#d9e8fb}.word small{display:block;margin-top:2px;font-size:8.5px;font-weight:500;color:#6f86a4}.word.cur{border-color:var(--amber);background:#34280d;color:#ffe4a0;box-shadow:0 0 0 2px rgba(251,191,36,.13)}.word.new{border-color:var(--green);background:#0d2922;color:#91f2da}.word.target{border-color:var(--purple);color:#d5c8ff}.word.done{opacity:.48}
+  .probe{margin-top:10px;padding:10px 11px;border:1px solid #1d2f4b;border-radius:11px;background:#0b1524}.probe-title{font-size:10.5px;color:#7187a6;margin-bottom:7px}.chars{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:48px}.char{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #2b405e;border-radius:9px;background:#12213a;font-family:ui-monospace,monospace;font-size:17px;font-weight:800}.char.active{border-color:var(--amber);background:#332709;color:#ffe6a1}.char.candidate{border-color:var(--green);background:#0c2922;color:#8ff0d8}.arrow{font-size:18px;color:#506581;padding:0 3px}.probe-note{font-size:11.5px;color:#8da4c3;line-height:1.7;margin-top:6px}
+  .panels{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:10px;margin-top:10px}.mini{background:#0b1524;border:1px solid var(--line);border-radius:11px;padding:10px 11px}.mini h4{margin:0 0 8px;font-size:12px;color:#b9ccea}.queue{display:flex;flex-wrap:wrap;gap:6px;min-height:32px}.qitem{padding:5px 8px;border:1px solid #2b4164;border-radius:8px;background:#101c31;font-family:ui-monospace,monospace;font-size:11px;color:#b8cde8}.qitem b{color:#e9f3ff}.qitem.next{border-color:#2b755e;background:#0e2a23}.bank{display:flex;flex-wrap:wrap;gap:6px}.bankword{padding:5px 8px;border:1px solid #293c59;border-radius:8px;background:#101b2f;font-family:ui-monospace,monospace;font-size:11.5px;color:#a9bfdb}.bankword.visited{border-color:#2d755f;background:#0d2922;color:#8eeed5}.bankword.current{border-color:var(--amber);background:#332709;color:#ffe6a1}.bankword.candidate{border-color:var(--purple);background:#241c3e;color:#d8caff}.bankword.end{border-color:#6b60a4}.bankword.absent{border-style:dashed;border-color:var(--red);color:#ff9eac}
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:68px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-pop{border-left-color:var(--amber)}.desc.t-new{border-left-color:var(--green)}.desc.t-skip{border-left-color:#6f83a0}.desc.t-done{border-left-color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.panels{grid-template-columns:minmax(0,1fr)}}@media(max-width:580px){.txtinput{width:105px}.txtinput.wide{width:170px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.layer{grid-template-columns:74px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>单词接龙 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 127 · <b>按层 BFS + 单词替换</b> · 每次只改一个字母，从 beginWord 走到 endWord，求最少经过的单词数<br>
+      配套笔记：<a href="../07_算法专题笔记/15_图的遍历.md"><code>07_算法专题笔记/15_图的遍历.md</code></a>（广度优先搜索与无权最短路径）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认接龙</option><option value="1">终点不可达</option><option value="2">起点即终点</option><option value="3">单字母路径</option><option value="4">多条最短路</option><option value="5">重复词库</option></select>
+    <span class="lbl">起点</span>
+    <input class="txtinput" id="beginInput" value="hit" aria-label="起始单词">
+    <span class="lbl">终点</span>
+    <input class="txtinput" id="endInput" value="cog" aria-label="目标单词">
+    <span class="lbl">词库</span>
+    <input class="txtinput wide" id="listInput" value="hot,dot,dog,lot,log,cog" aria-label="单词列表">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="ladder">
+        <div class="fn">LADDER-LENGTH(beginWord, endWord, wordList)</div>
+        <div class="ln" data-line="w1"><span class="no">1</span><span>visited ← {begin}；queue ← [(begin, 1)]</span></div>
+        <div class="ln" data-line="w2"><span class="no">2</span><span>while queue 非空：</span></div>
+        <div class="ln" data-line="w3"><span class="no">3</span><span>    (word, dist) ← dequeue(queue)</span></div>
+        <div class="ln" data-line="w4"><span class="no">4</span><span>    for pos ← 0 to len(word) − 1：</span></div>
+        <div class="ln" data-line="w5"><span class="no">5</span><span>        for ch ← 'a' to 'z'：</span></div>
+        <div class="ln" data-line="w6"><span class="no">6</span><span>            next ← 把 word[pos] 换成 ch</span></div>
+        <div class="ln" data-line="w7"><span class="no">7</span><span>            if next 不在词库或已访问：continue</span></div>
+        <div class="ln" data-line="w8"><span class="no">8</span><span>            visited.add(next)；queue.enqueue(next, dist+1)</span></div>
+        <div class="ln" data-line="w9"><span class="no">9</span><span>            if next = endWord：return dist + 1</span></div>
+        <div class="ln" data-line="w10"><span class="no">10</span><span>return 0</span></div>
+      </div>
+      <div class="note"><b>最短性</b>：所有边权都是 1。BFS 按距离 d=0、1、2… 逐层出队，因此首次发现 endWord 时，前面的层数已经穷尽，不可能存在更短的接龙。</div>
+      <div class="note"><b>复杂度</b>：设词数 N、词长 L。每个可达词枚举 L×26 个候选，检查哈希集合；总时间 <span style="color:#ffd76a">O(N · L · 26)</span>，已访问集与队列空间 <span style="color:#63dcc2">O(N)</span>。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">BFS 已发现分层（横向为同一层，长度 = 层数 + 1）</div>
+        <div class="layers" id="layersView"></div>
+        <div class="probe">
+          <div class="probe-title">当前出队词与替换探测</div>
+          <div class="chars" id="probeView"></div>
+          <div class="probe-note" id="probeNote"></div>
+        </div>
+        <div class="panels">
+          <div class="mini">
+            <h4>BFS 队列（队首在左）</h4>
+            <div class="queue" id="queueView"></div>
+          </div>
+          <div class="mini">
+            <h4>wordList 词库状态</h4>
+            <div class="bank" id="bankView"></div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric">当前单词 / 长度<b id="currentText">—</b></div>
+          <div class="metric">已访问集合<b id="visitedCount">0</b></div>
+          <div class="metric">队列长度<b id="queueCount">0</b></div>
+          <div class="metric">当前答案<b id="answerText">—</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var beginValue='',endValue='',uniqueWords=[],finalAnswer=0,finalPath=[],seed=127127;
+var samples=[
+  {begin:'hit',end:'cog',words:['hot','dot','dog','lot','log','cog']},
+  {begin:'abc',end:'xyz',words:['abd','xyz','xya']},
+  {begin:'hot',end:'hot',words:['hot']},
+  {begin:'a',end:'c',words:['c']},
+  {begin:'lost',end:'cast',words:['last','cost','cast','post']},
+  {begin:'hit',end:'cog',words:['hot','hot','dot','dog','cog']}
+];
+function lowerWords(list){return (Array.isArray(list)?list:[]).map(function(word){return String(word).toLowerCase();});}
+function uniqueInOrder(items){
+  var seen={},out=[];
+  for(var i=0;i<items.length;i++)if(!seen[items[i]]){seen[items[i]]=true;out.push(items[i]);}
+  return out;
+}
+function copyQueue(queue){return queue.map(function(item){return{word:item.word,len:item.len};});}
+function copyLayers(layers){return layers.map(function(layer){return layer.slice();});}
+function copyDistances(map){var out={};for(var key in map)out[key]=map[key];return out;}
+function buildSteps(beginWord,endWord,wordList){
+  beginValue=String(beginWord||'').toLowerCase();
+  endValue=String(endWord||'').toLowerCase();
+  uniqueWords=uniqueInOrder(lowerWords(wordList));
+  steps=[];finalAnswer=0;finalPath=[];
+  var queue=[],visited={},distances={},parents={},layers=[],visitedOrder=[];
+  var wordSet={};for(var w=0;w<uniqueWords.length;w++)wordSet[uniqueWords[w]]=true;
+  function validShape(){
+    if(!beginValue||!endValue||beginValue.length!==endValue.length)return false;
+    for(var i=0;i<uniqueWords.length;i++)if(uniqueWords[i].length!==beginValue.length)return false;
+    return true;
+  }
+  function snap(extra){
+    var st={begin:beginValue,end:endValue,words:uniqueWords.slice(),queue:copyQueue(queue),visited:visitedOrder.slice(),distances:copyDistances(distances),layers:copyLayers(layers),current:null,currentLen:0,probe:null,discovered:null,skipped:null,phase:'init',line:'w1',tag:'scan',answer:null,path:[],desc:''};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  if(!validShape()){
+    snap({line:'w10',phase:'done',tag:'done',answer:0,path:[],desc:'输入形状无效：起点、终点与词库中的单词必须等长且非空，答案为 <b>0</b>。'});
+    snap({line:'w10',phase:'done',tag:'done',answer:0,path:[],desc:'处理完成。'});
+    return steps;
+  }
+  queue.push({word:beginValue,len:1});
+  visited[beginValue]=true;distances[beginValue]=1;parents[beginValue]=null;layers.push([beginValue]);visitedOrder.push(beginValue);
+  snap({line:'w1',phase:'init',tag:'scan',desc:'初始化 visited = {<b>'+beginValue+'</b>}，队列中只放入起点，长度为 1（起点自身算第 1 个单词）。'});
+  if(!wordSet[endValue]){
+    snap({line:'w10',phase:'done',tag:'done',answer:0,path:[],desc:'终点 <b>'+endValue+'</b> 不在 wordList 中，任何一次合法替换都无法到达它；队列耗尽后返回 <b>0</b>。'});
+    return steps;
+  }
+  if(beginValue===endValue){
+    finalAnswer=1;finalPath=[beginValue];
+    snap({line:'w9',phase:'found',tag:'new',answer:1,path:finalPath.slice(),desc:'起点等于终点，当前长度 1 已经命中 endWord，直接返回 <b>1</b>。'});
+    snap({line:'w9',phase:'done',tag:'done',answer:1,path:finalPath.slice(),desc:'处理完成：最短接龙只包含起点自身，长度 <b>1</b>。'});
+    return steps;
+  }
+  var found=false,currentWord='',currentLen=0;
+  while(queue.length&&!found){
+    var entry=queue.shift();
+    currentWord=entry.word;currentLen=entry.len;
+    snap({line:'w3',current:currentWord,currentLen:currentLen,phase:'pop',tag:'pop',desc:'从队首取出 <b>'+currentWord+'</b>（当前长度 '+currentLen+'），准备枚举它可以一步变到的邻居。队列还剩 '+queue.length+' 个词。'});
+    for(var pos=0;pos<currentWord.length&&!found;pos++){
+      var oldChar=currentWord.charAt(pos),probe={pos:pos,oldChar:oldChar,newChar:null,candidate:null};
+      snap({line:'w5',current:currentWord,currentLen:currentLen,probe:probe,phase:'probe-pos',tag:'scan',desc:'固定其余字母，只改第 <b>'+pos+'</b> 位（原字符 '+oldChar+'），依次尝试 a 到 z 并检查是否在 wordList 中。'});
+      for(var code=97;code<=122&&!found;code++){
+        var newChar=String.fromCharCode(code);
+        if(newChar===oldChar)continue;
+        var candidate=currentWord.slice(0,pos)+newChar+currentWord.slice(pos+1);
+        if(!wordSet[candidate])continue;
+        probe={pos:pos,oldChar:oldChar,newChar:newChar,candidate:candidate};
+        if(visited[candidate]){
+          snap({line:'w7',current:currentWord,currentLen:currentLen,probe:{pos:pos,oldChar:oldChar,newChar:newChar,candidate:candidate},skipped:candidate,phase:'skip',tag:'skip',desc:'候选 <b>'+candidate+'</b> 在词库中，但已经访问过；跳过它，避免重复入队和绕圈。'});
+          continue;
+        }
+        visited[candidate]=true;distances[candidate]=currentLen+1;parents[candidate]=currentWord;visitedOrder.push(candidate);
+        var depth=currentLen;
+        if(!layers[depth])layers[depth]=[];
+        layers[depth].push(candidate);
+        queue.push({word:candidate,len:currentLen+1});
+        snap({line:'w8',current:currentWord,currentLen:currentLen,probe:{pos:pos,oldChar:oldChar,newChar:newChar,candidate:candidate},discovered:candidate,phase:'discover',tag:'new',desc:'第 '+pos+' 位换成 <b>'+newChar+'</b>：<b>'+currentWord+' → '+candidate+'</b>。'+candidate+' 未被访问，加入 visited，并以长度 <b>'+(currentLen+1)+'</b> 入队。'});
+        if(candidate===endValue){
+          found=true;finalAnswer=currentLen+1;
+          var chain=[],walk=endValue;
+          while(walk!==null&&walk!==undefined){chain.unshift(walk);walk=parents[walk];}
+          finalPath=chain;
+          snap({line:'w9',current:currentWord,currentLen:currentLen,probe:{pos:pos,oldChar:oldChar,newChar:newChar,candidate:candidate},discovered:candidate,phase:'found',tag:'new',answer:finalAnswer,path:finalPath.slice(),desc:'发现 <b>endWord = '+endValue+'</b>！它位于长度 <b>'+finalAnswer+'</b> 的这一层，首次发现即最短，立即返回 '+finalAnswer+'。'});
+          break;
+        }
+      }
+    }
+  }
+  if(found){
+    snap({line:'w9',current:currentWord,currentLen:currentLen,probe:null,phase:'done',tag:'done',answer:finalAnswer,path:finalPath.slice(),desc:'BFS 完成：最短转换长度为 <b>'+finalAnswer+'</b>，路径是 '+finalPath.map(function(word){return '<b>'+word+'</b>';}).join(' → ')+'。'});
+  }else{
+    finalAnswer=0;finalPath=[];
+    snap({line:'w10',current:currentWord,currentLen:currentLen,probe:null,phase:'done',tag:'done',answer:0,path:[],desc:'队列为空，所有可达单词都已扩展完，仍未发现 endWord；返回 <b>0</b>。'});
+  }
+  return steps;
+}
+function differByOne(a,b){
+  if(a.length!==b.length)return false;
+  var diff=0;for(var i=0;i<a.length;i++)if(a.charAt(i)!==b.charAt(i))diff++;
+  return diff===1;
+}
+function independentShortest(){
+  var inList={};for(var z=0;z<uniqueWords.length;z++)inList[uniqueWords[z]]=true;
+  if(!inList[endValue]||!beginValue||beginValue.length!==endValue.length)return 0;
+  var nodes=uniqueInOrder([beginValue,endValue].concat(uniqueWords));
+  var n=nodes.length,dist=[],INF=1000000;
+  for(var i=0;i<n;i++){dist.push([]);for(var j=0;j<n;j++)dist[i][j]=i===j?0:INF;}
+  for(var a=0;a<n;a++)for(var b=0;b<n;b++)if(a!==b&&differByOne(nodes[a],nodes[b]))dist[a][b]=1;
+  for(var k=0;k<n;k++)for(var u=0;u<n;u++)for(var v=0;v<n;v++)if(dist[u][k]+dist[k][v]<dist[u][v])dist[u][v]=dist[u][k]+dist[k][v];
+  var si=nodes.indexOf(beginValue),ei=nodes.indexOf(endValue);
+  return dist[si][ei]>=INF?0:dist[si][ei]+1;
+}
+function pathIsValid(path){
+  if(!path.length||path[0]!==beginValue||path[path.length-1]!==endValue)return false;
+  var inList={};for(var i=0;i<uniqueWords.length;i++)inList[uniqueWords[i]]=true;
+  var seen={};for(var p=0;p<path.length;p++){
+    if(seen[path[p]])return false;seen[path[p]]=true;
+    if(p>0&&(!inList[path[p]]||!differByOne(path[p-1],path[p])))return false;
+  }
+  return true;
+}
+function verify(){
+  var expected=independentShortest();
+  var last=steps.length?steps[steps.length-1]:null;
+  if(!last||last.phase!=='done')return{ok:false,reason:'缺少终局快照'};
+  if(finalAnswer!==expected||last.answer!==expected)return{ok:false,reason:'BFS 结果与独立最短路不一致',expected:expected,actual:finalAnswer};
+  if(finalAnswer>0){
+    if(finalPath.length!==finalAnswer)return{ok:false,reason:'回溯路径长度不等于答案'};
+    if(!pathIsValid(finalPath))return{ok:false,reason:'回溯路径不是合法的一字母接龙'};
+  }
+  return{ok:true,answer:finalAnswer,expected:expected,path:finalPath.slice(),visited:last.visited.length};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderLayers(st){
+  if(!st.layers.length){$('layersView').innerHTML='<div class="layer"><div class="layerlabel">空</div><div class="layerwords"><span class="bankword">无可展示单词</span></div></div>';return;}
+  var html='';
+  for(var d=0;d<st.layers.length;d++){
+    html+='<div class="layer"><div class="layerlabel">第 '+d+' 层<br>长度 '+(d+1)+'</div><div class="layerwords">';
+    for(var i=0;i<st.layers[d].length;i++){
+      var word=st.layers[d][i],cls='word';
+      if(word===st.current)cls+=' cur';
+      if(st.discovered===word)cls+=' new';
+      if(word===st.end)cls+=' target';
+      if(st.queue.length&&st.queue.every(function(item){return item.word!==word;})&&word!==st.current&&st.discovered!==word&&st.phase!=='init')cls+=' done';
+      html+='<span class="'+cls+'">'+word+'<small>'+(word===st.begin?'起点':word===st.end?'终点':'已入队')+'</small></span>';
+    }
+    html+='</div></div>';
+  }
+  $('layersView').innerHTML=html;
+}
+function renderCharRow(word,activePos,candidatePos,isCandidate){
+  var html='';
+  for(var i=0;i<word.length;i++){
+    var cls='char';
+    if(i===activePos&&!isCandidate)cls+=' active';
+    if(i===candidatePos&&isCandidate)cls+=' candidate';
+    html+='<span class="'+cls+'">'+word.charAt(i)+'</span>';
+  }
+  return html;
+}
+function renderProbe(st){
+  var html='',note='';
+  if(st.phase==='done'){
+    if(st.answer>0){
+      html='<span class="word target">'+st.path.join(' → ')+'</span>';
+      note='最终发现的最短接龙：共 '+st.answer+' 个单词。';
+    }else{
+      html='<span class="word">无可行路径</span>';
+      note='终点未被任何可达层发现。';
+    }
+  }else if(!st.current){
+    html=renderCharRow(st.begin,-1,-1,false);
+    note='起点 '+st.begin+' 已放入队列，词长为 '+st.begin.length+'。';
+  }else if(st.probe&&st.probe.candidate){
+    html=renderCharRow(st.current,st.probe.pos,-1,false)+'<span class="arrow">→</span>'+renderCharRow(st.probe.candidate,-1,st.probe.pos,true);
+    note='把第 '+st.probe.pos+' 位从 '+st.probe.oldChar+' 换成 '+st.probe.newChar+'，得到候选 '+st.probe.candidate+'。'+(st.phase==='skip'?'该词已访问，跳过。':st.phase==='discover'?'该词未访问，加入队列。':'命中终点。');
+  }else if(st.probe){
+    html=renderCharRow(st.current,st.probe.pos,-1,false);
+    note='当前固定第 '+st.probe.pos+' 位，依次替换为 a…z 检查词库。';
+  }else{
+    html=renderCharRow(st.current,-1,-1,false);
+    note='当前从队首取出的词是 '+st.current+'，长度为 '+st.currentLen+'。';
+  }
+  $('probeView').innerHTML=html;$('probeNote').textContent=note;
+}
+function renderQueue(st){
+  var html='';
+  for(var i=0;i<st.queue.length;i++)html+='<span class="qitem'+(i===0?' next':'')+'"><b>'+st.queue[i].word+'</b> · 长度 '+st.queue[i].len+'</span>';
+  $('queueView').innerHTML=html||'<span class="qitem">队列为空（已全部扩展）</span>';
+}
+function renderBank(st){
+  var html='';
+  for(var i=0;i<st.words.length;i++){
+    var word=st.words[i],cls='bankword';
+    if(st.visited.indexOf(word)>=0)cls+=' visited';
+    if(word===st.current)cls+=' current';
+    if(word===st.end)cls+=' end';
+    if(st.probe&&st.probe.candidate===word)cls+=' candidate';
+    html+='<span class="'+cls+'">'+word+'</span>';
+  }
+  if(st.words.indexOf(st.end)<0)html+='<span class="bankword absent">'+st.end+' · 不在词库</span>';
+  $('bankView').innerHTML=html||'<span class="bankword absent">词库为空</span>';
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderLayers(st);renderProbe(st);renderQueue(st);renderBank(st);
+  $('currentText').textContent=st.current?st.current+' / '+st.currentLen:'—';
+  $('visitedCount').textContent=st.visited.length;
+  $('queueCount').textContent=st.queue.length;
+  $('answerText').textContent=st.answer===null||st.answer===undefined?'—':st.answer;
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  var chips=['<span class="chip">层数 <b>'+Math.max(1,st.layers.length)+'</b></span>','<span class="chip">已访问 <b>'+st.visited.length+'</b></span>','<span class="chip">队列 <b>'+st.queue.length+'</b></span>'];
+  if(st.probe)chips.push('<span class="chip">探测位 <b>'+st.probe.pos+'</b></span>');
+  if(st.probe&&st.probe.newChar)chips.push('<span class="chip">字符 <b>'+st.probe.oldChar+' → '+st.probe.newChar+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：Floyd–Warshall 最短路计算得到 '+result.expected+'，与 BFS 终局答案 '+result.answer+' 一致；终局路径合法（访问 '+result.visited+' 词）。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('formulaBox').innerHTML='BFS 层不变量<br>第 d 层所有词到起点距离 = d<br>首次发现终点 → 最短长度<br>独立 Floyd–Warshall：<strong>'+result.expected+'</strong>　BFS：<strong>'+finalAnswer+'</strong><br>'+ (finalAnswer>0?'路径：<strong>'+finalPath.join(' → ')+'</strong>':'无可行路径');
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},560/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(begin,end,words){buildSteps(begin,end,words);cur=0;pause();render();}
+function regenSample(){
+  var sample=samples[Number($('sampleSel').value)||0];
+  $('beginInput').value=sample.begin;$('endInput').value=sample.end;$('listInput').value=sample.words.join(',');$('inputMsg').textContent='';load(sample.begin,sample.end,sample.words);
+}
+function parseInputs(){
+  var begin=String($('beginInput').value||'').trim().toLowerCase();
+  var end=String($('endInput').value||'').trim().toLowerCase();
+  var raw=String($('listInput').value||'').trim().toLowerCase();
+  if(!/^[a-z]+$/.test(begin)||!begin){return{error:'起点必须是非空小写字母单词'};}
+  if(!/^[a-z]+$/.test(end)||!end){return{error:'终点必须是非空小写字母单词'};}
+  if(begin.length!==end.length){return{error:'起点和终点长度必须相同'};}
+  if(begin.length>4){return{error:'为便于逐步展示，单词长度上限为 4'};}
+  var parts=raw?raw.split(/[\s,，]+/).filter(Boolean):[];
+  if(parts.length>8){return{error:'词库最多 8 个单词'};}
+  for(var i=0;i<parts.length;i++){
+    if(!/^[a-z]+$/.test(parts[i]))return{error:'词库中的单词只能包含小写字母'};
+    if(parts[i].length!==begin.length)return{error:'所有单词必须与起点等长，当前错误：'+parts[i]};
+  }
+  return{begin:begin,end:end,words:parts};
+}
+function applyCustom(){
+  var parsed=parseInputs();if(parsed.error){$('inputMsg').textContent=parsed.error;return;}
+  $('inputMsg').textContent='';load(parsed.begin,parsed.end,parsed.words);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var sample=samples[seed%samples.length];
+  $('sampleSel').value=String(samples.indexOf(sample));
+  $('beginInput').value=sample.begin;$('endInput').value=sample.end;$('listInput').value=sample.words.join(',');$('inputMsg').textContent='';load(sample.begin,sample.end,sample.words);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var WORDLADDER_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(begin,end,words){load(begin,end,words);}};
+if(typeof globalThis!=='undefined')globalThis.WORDLADDER_API=WORDLADDER_API;
+regenSample();
+</script>
+</body>
+</html>
