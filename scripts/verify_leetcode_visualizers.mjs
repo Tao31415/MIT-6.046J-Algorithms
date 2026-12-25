@@ -341,6 +341,14 @@ const expectations = [
     ['全相同', ['AAAA', 2]],
     ['单字符', ['A', 0]],
   ] },
+  { file: '08_算法可视化/jump-game-visualizer.html', api: 'JUMPGAME_API', cases: [
+    ['默认可达', [[2, 3, 1, 1, 4]]],
+    ['中途断点', [[3, 2, 1, 0, 4]]],
+    ['单点终点', [[0]]],
+    ['恰好铺桥', [[2, 0, 0]]],
+    ['全零阻断', [[2, 0, 0, 1]]],
+    ['空数组', [[]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
