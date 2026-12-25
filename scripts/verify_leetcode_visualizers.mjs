@@ -379,6 +379,14 @@ const expectations = [
     ['重复区间', [[[1, 2], [1, 2], [1, 2]]]],
     ['空数组', [[]]],
   ] },
+  { file: '08_算法可视化/flatten-binary-tree-to-linked-list-visualizer.html', api: 'FLATTEN_API', cases: [
+    ['默认混合树', [[1, 2, 5, 3, 4, null, 6]]],
+    ['单节点', [[7]]],
+    ['左子树右链', [[1, 2, null, null, 3]]],
+    ['纯右链', [[1, null, 2, null, 3, null, 4]]],
+    ['重复值', [[1, 2, 2, 3, null, null, 4]]],
+    ['空树', [[]]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
