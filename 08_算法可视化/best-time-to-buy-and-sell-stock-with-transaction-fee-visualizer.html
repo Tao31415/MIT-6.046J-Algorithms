@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>买卖股票的最佳时机含手续费 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:210px}#feeInput{width:74px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.warning{margin-top:10px;padding:9px 10px;border:1px solid #68521d;border-radius:9px;background:#201a0b;color:#f6d88a;font-size:11.5px;line-height:1.65}.warning b{color:#ffe6a1}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.prices{display:flex;flex-wrap:wrap;gap:6px;min-height:50px;align-items:center}.day{position:relative;display:flex;align-items:center;justify-content:center;min-width:52px;height:44px;border:1px solid #2a3f5e;border-radius:10px;background:#13223a;font-family:ui-monospace,monospace;font-size:14px;font-weight:800;color:#d4e4f8}.day small{position:absolute;left:5px;top:3px;font-size:8px;font-weight:500;color:#6b83a1}.day.cur{border-color:var(--amber);background:#342709;color:#ffe6a1;box-shadow:0 0 0 2px rgba(251,191,36,.13)}.day.done{border-color:#285b57;background:#0c2525;color:#91d9d0}
+  .state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:11px}.state{padding:10px;border:1px solid #1f304d;border-radius:11px;background:#0b1524}.state h4{margin:0 0 7px;font-size:11px;color:#8299b8;font-weight:600}.state .val{margin-top:5px;font-family:ui-monospace,monospace;font-size:20px;font-weight:800;color:#dff1ff}.state.cash .val{color:#7defd6}.state.hold .val{color:#c5b5ff}.state.answer{border-color:#2c735f;background:#0b211b}.state.answer .val{color:#87f2d3}.oldnew{display:flex;gap:6px;align-items:center;margin-top:7px;font-family:ui-monospace,monospace;font-size:11px;color:#8ba1bf}.oldnew b{color:#ffe3a0}.eq{margin-top:11px;padding:10px 11px;border:1px solid #263b5c;border-radius:11px;background:#0b1524;font-family:ui-monospace,monospace;font-size:12px;line-height:1.95;color:#a9bfda}.eq .line{padding:3px 5px;border-radius:6px}.eq .line.active{background:#132d3d;color:#e6f8ff}.eq strong{color:#ffd76a}.eq .yes{color:#7defd6}.eq .no{color:#9cb0c9}
+  .history{margin-top:11px;border:1px solid #1b2d49;border-radius:11px;overflow:hidden;background:#0b1524}.history table{width:100%;border-collapse:collapse;font-family:ui-monospace,monospace;font-size:11px}.history th,.history td{padding:6px 8px;text-align:right;border-bottom:1px solid #172741;color:#9eb4d1}.history th{color:#7188a7;background:#0d192b;font-weight:600}.history tr:last-child td{border-bottom:0}.history tr.now td{background:#142a3b;color:#e8f5ff}.history td:first-child,.history th:first-child{text-align:left}
+  .desc{min-height:66px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-buy{border-left-color:var(--purple)}.desc.t-sell{border-left-color:var(--green)}.desc.t-commit{border-left-color:var(--amber)}.desc.t-done{border-left-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:600px){.txtinput{width:150px}.state-grid{grid-template-columns:minmax(0,1fr)}.day{min-width:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>买卖股票的最佳时机含手续费 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 714 · <b>空仓 / 持股 两状态 DP</b> · 每次卖出支付固定手续费，同一天的新状态必须由旧状态并行计算<br>
+      配套笔记：<a href="../07_算法专题笔记/13_动态规划.md"><code>07_算法专题笔记/13_动态规划.md</code></a>（状态机与滚动数组）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认波动</option><option value="1">持续上涨</option><option value="2">持续下跌</option><option value="3">零手续费</option><option value="4">单日</option></select>
+    <span class="lbl">价格</span>
+    <input class="txtinput" id="priceInput" value="1,3,2,8,4,9" aria-label="每日价格">
+    <span class="lbl">手续费 fee</span>
+    <input class="txtinput" id="feeInput" value="2" aria-label="手续费">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="stockfee">
+        <div class="fn">MAX-PROFIT-WITH-FEE(prices, fee)</div>
+        <div class="ln" data-line="d1"><span class="no">1</span><span>cash ← 0；hold ← −prices[0]</span></div>
+        <div class="ln" data-line="d2"><span class="no">2</span><span>for i ← 1 to n − 1：</span></div>
+        <div class="ln" data-line="d3"><span class="no">3</span><span>    buy ← cash − prices[i]</span></div>
+        <div class="ln" data-line="d4"><span class="no">4</span><span>    newHold ← max(hold, buy)　// 继续持有或买入</span></div>
+        <div class="ln" data-line="d5"><span class="no">5</span><span>    sell ← hold + prices[i] − fee</span></div>
+        <div class="ln" data-line="d6"><span class="no">6</span><span>    newCash ← max(cash, sell)　// 继续空仓或卖出</span></div>
+        <div class="ln" data-line="d7"><span class="no">7</span><span>    cash ← newCash；hold ← newHold</span></div>
+        <div class="ln" data-line="d8"><span class="no">8</span><span>return cash</span></div>
+      </div>
+      <div class="note"><b>状态含义</b>：cash 是结束在当前一天且手里没有股票时的最大现金；hold 是结束在当前一天且手里持有股票时的最大现金余额（已经扣掉买入价）。持股最终必须卖出，因此答案是 cash。</div>
+      <div class="note"><b>复杂度</b>：每天做常数次加减与取最大值，时间 <span style="color:#ffd76a">Θ(n)</span>；只保存 cash、hold 两个状态，额外空间 <span style="color:#63dcc2">O(1)</span>（可视化保存历史快照不计入算法空间）。</div>
+      <div class="warning"><b>同步更新：</b> newHold 和 newCash 都必须读取上一天的 cash、hold。若先写回 hold 再算 newCash，就会错误地允许同一天先买后卖并绕过限制。</div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">每日价格（高亮当前正在处理的一天）</div>
+        <div class="prices" id="pricesView"></div>
+        <div class="state-grid">
+          <div class="state cash">
+            <h4>空仓最大现金 · cash</h4>
+            <div class="val" id="cashValue">0</div>
+            <div class="oldnew" id="cashDelta"></div>
+          </div>
+          <div class="state hold">
+            <h4>持股最大现金 · hold</h4>
+            <div class="val" id="holdValue">0</div>
+            <div class="oldnew" id="holdDelta"></div>
+          </div>
+          <div class="state answer">
+            <h4>当前最优收益 · max(cash, hold + price)</h4>
+            <div class="val" id="bestValue">0</div>
+            <div class="oldnew" id="bestDelta">最终答案必须卖出股票</div>
+          </div>
+        </div>
+        <div class="eq">
+          <div class="line" id="holdFormula">newHold = max(hold, cash − price)</div>
+          <div class="line" id="cashFormula">newCash = max(cash, hold + price − fee)</div>
+        </div>
+        <div class="history">
+          <table>
+            <thead><tr><th>day / price</th><th>cash</th><th>hold</th><th>已实现收益</th></tr></thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1;
+var pricesArr=[],feeValue=0,finalProfit=0,seed=714714;
+var samples=[
+  {prices:[1,3,2,8,4,9],fee:2},
+  {prices:[1,2,3,4,5],fee:1},
+  {prices:[5,4,3,2,1],fee:1},
+  {prices:[0,5,0,5],fee:0},
+  {prices:[7],fee:3}
+];
+function buildSteps(prices,fee){
+  pricesArr=prices.slice().map(Number);feeValue=Math.max(0,Number(fee)||0);steps=[];finalProfit=0;
+  var n=pricesArr.length,cash=0,hold=-pricesArr[0],history=[{day:0,price:pricesArr[0],cash:cash,hold:hold}],best=0;
+  function snap(extra){
+    var st={prices:pricesArr.slice(),fee:feeValue,i:0,cash:cash,hold:hold,best:best,history:history.map(function(x){return{day:x.day,price:x.price,cash:x.cash,hold:x.hold};})};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'d1',phase:'init',i:0,oldCash:cash,oldHold:hold,desc:'初始化：第 1 天价格为 <b>'+pricesArr[0]+'</b>。不持股时 cash = 0；若买入则现金余额 hold = 0 − '+pricesArr[0]+' = <b>'+hold+'</b>。'});
+  for(var i=1;i<n;i++){
+    var oldCash=cash,oldHold=hold,price=pricesArr[i],buy=oldCash-price,newHold=Math.max(oldHold,buy);
+    snap({line:'d4',phase:'buy',i:i,oldCash:oldCash,oldHold:oldHold,buyCandidate:buy,newHold:newHold,desc:'第 '+(i+1)+' 天，价格 <b>'+price+'</b>：用旧状态计算买入候选 oldCash − price = '+oldCash+' − '+price+' = <b>'+buy+'</b>；newHold = max('+oldHold+', '+buy+') = <b>'+newHold+'</b>。'});
+    var sell=oldHold+price-feeValue,newCash=Math.max(oldCash,sell),newBest=Math.max(newCash,newHold+price-feeValue);
+    snap({line:'d6',phase:'sell',i:i,oldCash:oldCash,oldHold:oldHold,buyCandidate:buy,newHold:newHold,sellCandidate:sell,newCash:newCash,desc:'仍在第 '+(i+1)+' 天，必须读取<b>旧的 hold = '+oldHold+'</b>：卖出候选 = '+oldHold+' + '+price+' − '+feeValue+' = <b>'+sell+'</b>；newCash = max('+oldCash+', '+sell+') = <b>'+newCash+'</b>。'});
+    cash=newCash;hold=newHold;best=Math.max(cash,hold+price-feeValue);history.push({day:i,price:price,cash:cash,hold:hold});
+    snap({line:'d7',phase:'commit',i:i,oldCash:oldCash,oldHold:oldHold,buyCandidate:buy,newHold:newHold,sellCandidate:sell,newCash:newCash,desc:'两个新状态一起写回：cash '+oldCash+' → <b>'+cash+'</b>，hold '+oldHold+' → <b>'+hold+'</b>。若持有至今并卖出，净收益为 '+hold+'+'+price+'−'+feeValue+' = '+best+'；当前最优收益为 <b>'+best+'</b>。'});
+  }
+  finalProfit=cash;
+  snap({line:'d8',phase:'done',i:n-1,oldCash:cash,oldHold:hold,desc:'扫描完成。最终必须处于空仓状态，因此最大收益为 <b>cash = '+finalProfit+'</b>。'});
+  return steps;
+}
+function bruteProfit(prices,fee){
+  var best=0,n=prices.length;
+  function dfs(day,holding,cash){
+    if(day===n){
+      if(!holding&&cash>best)best=cash;
+      return;
+    }
+    dfs(day+1,holding,cash);
+    if(!holding)dfs(day+1,true,cash-prices[day]);
+    else dfs(day+1,false,cash+prices[day]-fee);
+  }
+  dfs(0,false,0);
+  return best;
+}
+function verify(){
+  var expected=bruteProfit(pricesArr,feeValue);
+  var last=steps.length?steps[steps.length-1]:null;
+  if(!last||last.phase!=='done')return{ok:false,reason:'缺少最终状态快照'};
+  if(finalProfit!==expected)return{ok:false,reason:'两状态 DP 与独立交易枚举不一致',expected:expected,actual:finalProfit};
+  return{ok:true,answer:finalProfit,expected:expected};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function renderPrices(st){
+  var html='';
+  for(var i=0;i<st.prices.length;i++){
+    var cls='day'+(i===st.i?' cur':i<st.i?' done':'');
+    html+='<span class="'+cls+'"><small>day '+i+'</small>'+st.prices[i]+'</span>';
+  }
+  $('pricesView').innerHTML=html;
+}
+function renderStates(st){
+  $('cashValue').textContent=st.cash;
+  $('holdValue').textContent=st.hold;
+  var liquidation=st.hold+st.prices[st.i]-st.fee;
+  $('bestValue').textContent=Math.max(st.cash,liquidation);
+  if(st.phase==='sell'||st.phase==='commit'){
+    $('cashDelta').innerHTML='旧 '+st.oldCash+' → <b>'+st.newCash+'</b>';
+    $('holdDelta').innerHTML='旧 '+st.oldHold+' → <b>'+st.newHold+'</b>';
+  }else{
+    $('cashDelta').innerHTML='';
+    $('holdDelta').innerHTML='';
+  }
+  $('bestDelta').textContent=st.phase==='done'?'最终答案 = cash':'先卖出才能兑现收益';
+  var holdLine=$('holdFormula'),cashLine=$('cashFormula');
+  holdLine.className='line';
+  cashLine.className='line';
+  if(st.phase==='buy'){
+    holdLine.className='line active';
+    holdLine.innerHTML='newHold = max('+st.oldHold+', '+st.oldCash+' − '+st.prices[st.i]+') = <strong>'+st.newHold+'</strong>';
+    cashLine.innerHTML='newCash = max(cash, hold + price − fee)　<strong>等待旧值</strong>';
+  }else if(st.phase==='sell'){
+    cashLine.className='line active';
+    cashLine.innerHTML='newCash = max('+st.oldCash+', '+st.oldHold+' + '+st.prices[st.i]+' − '+st.fee+') = <strong>'+st.newCash+'</strong>';
+    holdLine.innerHTML='newHold = max('+st.oldHold+', '+st.oldCash+' − '+st.prices[st.i]+') = <strong>'+st.newHold+'</strong>';
+  }else if(st.phase==='commit'||st.phase==='done'){
+    holdLine.innerHTML='newHold = max('+st.oldHold+', '+st.oldCash+' − '+st.prices[st.i]+') = <strong>'+st.newHold+'</strong>';
+    cashLine.innerHTML='newCash = max('+st.oldCash+', '+st.oldHold+' + '+st.prices[st.i]+' − '+st.fee+') = <strong>'+st.newCash+'</strong>';
+  }else{
+    holdLine.innerHTML='hold = −prices[0] = <strong>'+st.hold+'</strong>';
+    cashLine.innerHTML='cash = <strong>'+st.cash+'</strong>';
+  }
+}
+function renderHistory(st){
+  var html='';
+  for(var i=0;i<st.history.length;i++){
+    var row=st.history[i],profit=row.cash>0?row.cash:0;
+    html+='<tr class="'+(i===st.history.length-1?'now':'')+'"><td>day '+row.day+' / '+row.price+'</td><td>'+row.cash+'</td><td>'+row.hold+'</td><td>'+profit+'</td></tr>';
+  }
+  $('historyBody').innerHTML=html;
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderPrices(st);renderStates(st);renderHistory(st);
+  $('desc').className='desc t-'+st.phase;$('desc').innerHTML=st.desc;
+  var chips=[];
+  chips.push('<span class="chip">day <b>'+st.i+'</b></span>');
+  chips.push('<span class="chip">price <b>'+st.prices[st.i]+'</b></span>');
+  chips.push('<span class="chip">fee <b>'+st.fee+'</b></span>');
+  chips.push('<span class="chip">cash <b>'+st.cash+'</b></span>');
+  chips.push('<span class="chip">hold <b>'+st.hold+'</b></span>');
+  $('chips').innerHTML=chips.join('');
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：两状态 DP 与“每天跳过/买入/卖出”的独立穷举搜索都得到 '+result.answer+'。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},600/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(prices,fee){buildSteps(prices,fee);cur=0;pause();render();}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  $('priceInput').value=s.prices.join(',');$('feeInput').value=String(s.fee);$('inputMsg').textContent='';load(s.prices,s.fee);
+}
+function parsePrices(text){
+  var parts=String(text||'').trim().split(/[\s,，]+/).filter(Boolean);
+  if(!parts.length)return{error:'请输入至少一天的价格'};
+  var values=[];
+  for(var i=0;i<parts.length;i++){
+    if(!/^\d+$/.test(parts[i]))return{error:'价格必须是非负整数，用逗号或空格分隔'};
+    var v=Number(parts[i]);if(v>99)return{error:'单日价格上限为 99'};values.push(v);
+  }
+  if(values.length>10)return{error:'天数上限为 10，避免穷举校验过慢'};
+  return{values:values};
+}
+function applyCustom(){
+  var p=parsePrices($('priceInput').value),raw=String($('feeInput').value||'').trim();
+  if(p.error){$('inputMsg').textContent=p.error;return;}
+  if(!/^\d+$/.test(raw)){$('inputMsg').textContent='fee 必须是非负整数';return;}
+  var fee=Number(raw);if(fee>99){$('inputMsg').textContent='fee 上限为 99';return;}
+  $('inputMsg').textContent='';load(p.values,fee);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=5+(seed%4),prices=[];
+  for(var i=0;i<n;i++){seed=(seed*1664525+1013904223)>>>0;prices.push(seed%12);}
+  var fee=(seed>>>9)%4;
+  $('priceInput').value=prices.join(',');$('feeInput').value=String(fee);$('inputMsg').textContent='';load(prices,fee);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var STOCK_FEE_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(prices,fee){load(prices,fee);}};
+if(typeof globalThis!=='undefined')globalThis.STOCK_FEE_API=STOCK_FEE_API;
+regenSample();
+</script>
+</body>
+</html>

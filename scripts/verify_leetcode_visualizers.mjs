@@ -356,6 +356,13 @@ const expectations = [
     ['代价对比', [[[1, 8, 1], [2, 9, 1], [3, 7, 1]]]],
     ['4×4 网格', [[[1, 2, 3, 4], [9, 8, 7, 5], [2, 3, 6, 6], [4, 1, 2, 1]]]],
   ] },
+  { file: '08_算法可视化/best-time-to-buy-and-sell-stock-with-transaction-fee-visualizer.html', api: 'STOCK_FEE_API', cases: [
+    ['默认样例', [[1, 3, 2, 8, 4, 9], 2]],
+    ['持续上涨', [[1, 2, 3, 4, 5], 1]],
+    ['持续下跌', [[5, 4, 3, 2, 1], 1]],
+    ['零手续费', [[0, 5, 0, 5], 0]],
+    ['单日', [[7], 3]],
+  ] },
 ];
 
 const selected = process.argv.slice(2);
