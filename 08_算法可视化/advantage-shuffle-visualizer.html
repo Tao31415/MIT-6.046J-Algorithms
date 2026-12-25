@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>优势洗牌 · 分步可视化</title>
+<style>
+  :root{--bg:#080d17;--panel:#0e1727;--line:#1f2d47;--txt:#e3ecfa;--dim:#8298b8;--accent:#38bdf8;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--purple:#a78bfa}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{min-height:100vh;background:radial-gradient(1200px 620px at 50% -12%,#14233d 0%,#090f1b 55%,#070b14 100%);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 18px 44px}.head h1{margin:0 0 6px;font-size:24px}.head h1 em{font-style:normal;color:var(--accent)}.sub{margin:0;color:var(--dim);font-size:13px;line-height:1.7}.sub b{color:#b9ccea;font-weight:600}.sub a{color:var(--accent);text-decoration:none}.sub code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:#7fd0f0;background:#0f1c30;border:1px solid #1d2f4a;border-radius:5px;padding:1px 5px}.backlink{display:inline-block;margin-top:4px;font-size:12px;color:#5f7799;text-decoration:none;padding:2px 8px;border:1px solid #1f2d47;border-radius:999px}
+  .toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 14px;padding:10px 12px;background:rgba(11,19,33,.86);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}.toolbar .lbl{font-size:12px;color:var(--dim)}.btn{appearance:none;font-family:inherit;font-size:13px;line-height:1;padding:8px 12px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:#16233a;color:var(--txt)}.btn:hover{background:#1e2e4b;border-color:#2c4267}.btn:disabled{opacity:.35;cursor:not-allowed}.btn.primary{background:#13485c;border-color:#1e6a86;color:#c8f0ff}
+  select,.txtinput{font-family:inherit;font-size:13px;color:var(--txt);background:#16233a;border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none}.txtinput{width:185px}.inputmsg{font-size:11.5px;color:var(--red);min-height:16px}
+  .grid{display:grid;grid-template-columns:390px minmax(0,1fr);gap:14px}.grid>*{min-width:0}.card{background:linear-gradient(180deg,#101a2b,#0c1424);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 18px 40px -30px rgba(0,0,0,.9)}
+  .code-card{padding:14px 10px 12px 12px;align-self:start;overflow-x:auto}.blk .fn{margin:0 0 8px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--accent)}.ln{display:flex;gap:10px;align-items:baseline;padding:3px 8px;border-left:3px solid transparent;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55;white-space:pre}.ln .no{flex:none;width:12px;text-align:right;font-size:10.5px;color:#4a6284}.ln.active{background:rgba(56,189,248,.13);border-left-color:var(--accent);color:#f0f9ff}.ln.active .no{color:var(--accent)}.note{margin:10px 0 0 8px;padding-top:10px;border-top:1px dashed #1c2a41;font-size:11.5px;color:#6b82a3;line-height:1.7}.note b{color:#9fc0e4;font-weight:600}.formula{margin-top:10px;padding:10px;border:1px solid #263b5c;border-radius:10px;background:#0b1524;font-family:ui-monospace,monospace;font-size:11.5px;line-height:1.8;color:#9fb8d7}.formula strong{color:#ffd76a}
+  .transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px}.counter{font-family:ui-monospace,monospace;font-size:12px;color:var(--dim);min-width:76px;text-align:right}.scrub{flex:1 1 140px;min-width:120px;height:22px;accent-color:#38bdf8;cursor:pointer}
+  .banner{display:none;margin:8px 0 10px;padding:11px 14px;border-radius:11px;border:1px solid #1f5f51;border-left:4px solid var(--green);background:linear-gradient(90deg,#0d251f,#091813);color:#d9ffef;font-size:13px;line-height:1.75}.banner.show{display:block}.banner.fail{border-color:#6a2f38;border-left-color:var(--red);background:#241016}.banner b{color:#fff}
+  .stage{margin-top:10px;padding:12px;border:1px solid #17243c;border-radius:12px;background:radial-gradient(620px 280px at 50% 0%,#0f1c31 0%,#0a1220 72%,#080e19 100%)}.stage-title{font-size:11px;color:#6b82a3;margin:0 0 8px}.rowlabel{font-size:11px;color:#768dab;margin:9px 0 6px}.strip{display:flex;flex-wrap:wrap;gap:6px;min-height:48px}.box{position:relative;display:flex;align-items:center;justify-content:center;min-width:52px;height:44px;padding:0 8px;border:1px solid #2a3f5e;border-radius:10px;background:#13223a;font-family:ui-monospace,monospace;font-size:14px;font-weight:700;color:#d7e7fb}.box small{position:absolute;left:5px;top:3px;font-size:8px;font-weight:500;color:#6c83a2}.box.cur{border-color:var(--amber);background:#332709;color:#ffe6a1;box-shadow:0 0 0 2px rgba(251,191,36,.13)}.box.low{border-color:var(--accent);background:#102f42;color:#bdefff}.box.win{border-color:#2c8068;background:#0c2922;color:#8df0d8}.box.lose{border-color:#5f3440;background:#24131a;color:#c7a0a8}.box.dim{opacity:.34}.box.target{border-color:var(--purple);background:#211b3a;color:#d5c9ff}.box.won{border-color:#2c8068;background:#0c2922;color:#8df0d8}.box.tie{border-color:#5f3440;background:#24131a;color:#d0aeb5}
+  .arrow{display:flex;align-items:center;color:#42556f;font-size:13px}.pair{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px 11px;border:1px solid #1c2d49;border-radius:10px;background:#0b1524;margin-top:10px;font-size:12px;color:#8fa6c4}.pair b{font-family:ui-monospace,monospace;color:#e8f2ff}.pair .vs{color:#5e7595;padding:0 3px}
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}.metric{padding:8px 9px;border-radius:9px;background:#0c1729;border:1px solid #1c2d49;font-size:10.5px;color:#7890ae}.metric b{display:block;margin-top:3px;font-family:ui-monospace,monospace;font-size:14px;color:#dbeeff}
+  .desc{min-height:64px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#0b1524;border:1px solid #1b2942;border-left:3px solid var(--accent);font-size:14px;line-height:1.72;color:#dbe8fb}.desc.t-win{border-left-color:var(--green)}.desc.t-lose{border-left-color:var(--red)}.desc.t-done{border-left-color:var(--purple)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;min-height:24px}.chip{font-family:ui-monospace,monospace;font-size:11.5px;padding:4px 8px;border-radius:7px;background:#13203a;border:1px solid #1e2e49;color:#a9c0dd}.chip b{font-weight:700;color:#eaf3ff}.hintrow{margin-top:10px;font-size:11px;color:#5c7291}kbd{font-family:ui-monospace,monospace;font-size:10.5px;background:#13203a;border:1px solid #22334f;border-bottom-width:2px;border-radius:5px;padding:0 5px}
+  @media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:580px){.txtinput{width:138px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.box{min-width:44px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>优势洗牌 · <em>分步可视化</em></h1>
+    <p class="sub">LeetCode 870 · <b>田忌赛马 + 双指针贪心</b> · 用 nums1 的一组排列，尽可能多地战胜 nums2 对应位置<br>
+      配套笔记：<a href="../07_算法专题笔记/14_贪心算法.md"><code>07_算法专题笔记/14_贪心算法.md</code></a>（贪心策略与交换论证）<br>
+      <a class="backlink" href="../index.html">← 返回课程目录 · MIT 6.046J 算法导论</a></p>
+  </div>
+  <div class="toolbar">
+    <span class="lbl">样例</span>
+    <select id="sampleSel"><option value="0">默认样例</option><option value="1">全部取胜</option><option value="2">无法取胜</option><option value="3">大量相等</option></select>
+    <span class="lbl">nums1</span>
+    <input class="txtinput" id="aInput" value="2,7,11,15" aria-label="nums1">
+    <span class="lbl">nums2</span>
+    <input class="txtinput" id="bInput" value="1,10,4,11" aria-label="nums2">
+    <button class="btn" id="btnApply">应用</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="lbl">速度</span>
+    <select id="speedSel"><option value="0.5">慢</option><option value="1" selected>标准</option><option value="2">快</option><option value="4">极快</option></select>
+    <span class="inputmsg" id="inputMsg"></span>
+  </div>
+  <div class="grid">
+    <section class="card code-card">
+      <div class="blk" data-blk="shuffle">
+        <div class="fn">ADVANTAGE-COUNT(nums1, nums2)</div>
+        <div class="ln" data-line="a1"><span class="no">1</span><span>A ← 将 nums1 升序排序</span></div>
+        <div class="ln" data-line="a2"><span class="no">2</span><span>order ← 按 nums2 值升序排列的下标</span></div>
+        <div class="ln" data-line="a3"><span class="no">3</span><span>lo ← 0；hi ← n − 1；ans ← []</span></div>
+        <div class="ln" data-line="a4"><span class="no">4</span><span>for p ← n − 1 down to 0：</span></div>
+        <div class="ln" data-line="a5"><span class="no">5</span><span>    idx ← order[p]（当前最大的 nums2）</span></div>
+        <div class="ln" data-line="a6"><span class="no">6</span><span>    if A[hi] &gt; nums2[idx]：</span></div>
+        <div class="ln" data-line="a7"><span class="no">7</span><span>        ans[idx] ← A[hi]；hi ← hi − 1</span></div>
+        <div class="ln" data-line="a8"><span class="no">8</span><span>    else：ans[idx] ← A[lo]；lo ← lo + 1</span></div>
+        <div class="ln" data-line="a9"><span class="no">9</span><span>return ans</span></div>
+      </div>
+      <div class="note"><b>为什么对？</b> 对 nums2 中当前最大的对手：若剩余最大牌 A[hi] 能赢，就用它拿下一分；若连最大牌都赢不了，这个位置注定无法取胜，于是牺牲剩余最小牌 A[lo]，把更大的牌留给后面更容易战胜的对手。</div>
+      <div class="note"><b>复杂度</b>：两次排序（nums1 与 nums2 下标）耗时 <span style="color:#ffd76a">O(n log n)</span>；双指针扫描与结果数组使用 <span style="color:#63dcc2">O(n)</span> 空间。</div>
+      <div class="formula" id="formulaBox"></div>
+    </section>
+    <section class="card">
+      <div class="transport">
+        <button class="btn" id="btnFirst">⏮</button>
+        <button class="btn" id="btnPrev">◀ 上一步</button>
+        <button class="btn primary" id="btnPlay">▶ 播放</button>
+        <button class="btn" id="btnNext">下一步 ▶</button>
+        <button class="btn" id="btnLast">⏭</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="0" value="0" step="1">
+        <span class="counter" id="counter">1 / 1</span>
+      </div>
+      <div class="banner" id="verifyBanner"></div>
+      <div class="stage">
+        <div class="stage-title">剩余牌与当前对手</div>
+        <div class="rowlabel">A = nums1 已升序排序（蓝 = 最小剩余牌 lo，琥珀 = 最大剩余牌 hi）</div>
+        <div class="strip" id="aStrip"></div>
+        <div class="rowlabel">order = nums2 下标按值升序排列（从右向左处理最大的对手）</div>
+        <div class="strip" id="orderStrip"></div>
+        <div class="pair" id="pair"></div>
+        <div class="rowlabel">ans = 按 nums2 原始下标回填的答案</div>
+        <div class="strip" id="ansStrip"></div>
+        <div class="metrics">
+          <div class="metric">剩余 A 区间<b id="rangeText">—</b></div>
+          <div class="metric">当前胜利数<b id="winText">0</b></div>
+          <div class="metric">待填位置<b id="leftText">0</b></div>
+          <div class="metric">决策<b id="decisionText">—</b></div>
+        </div>
+      </div>
+      <div class="desc" id="desc">准备开始…</div>
+      <div class="chips" id="chips"></div>
+      <div class="hintrow">快捷键：<kbd>←</kbd> 上一步　<kbd>→</kbd> 下一步　<kbd>空格</kbd> 播放/暂停　<kbd>Home</kbd>/<kbd>End</kbd> 首末步</div>
+    </section>
+  </div>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+var steps=[],cur=0,playing=false,tick=null,speed=1,numsA=[],numsB=[],sortedA=[],order=[],finalAns=[],bestWins=0,seed=870870;
+var samples=[
+  {a:[2,7,11,15],b:[1,10,4,11]},
+  {a:[3,4,5],b:[1,2,0]},
+  {a:[1,2,3],b:[4,5,6]},
+  {a:[2,2,2,3],b:[2,2,2,2]}
+];
+function buildSteps(a,b){
+  numsA=a.slice().map(Number);numsB=b.slice().map(Number);steps=[];finalAns=[];bestWins=0;
+  sortedA=numsA.slice().sort(function(x,y){return x-y;});
+  order=numsB.map(function(v,i){return i;}).sort(function(i,j){return numsB[i]-numsB[j]||i-j;});
+  var lo=0,hi=sortedA.length-1,wins=0,ans=new Array(numsA.length),assignments=[];
+  function snap(extra){
+    var st={sortedA:sortedA.slice(),order:order.slice(),numsB:numsB.slice(),lo:lo,hi:hi,wins:wins,ans:ans.map(function(v){return v===undefined?'':v;}),assignments:assignments.map(function(x){return{ai:x.ai,bi:x.bi,win:x.win};}),p:-1};
+    for(var key in extra)st[key]=extra[key];steps.push(st);
+  }
+  snap({line:'a3',tag:'scan',phase:'init',p:-1,desc:'先准备两把“排序钥匙”：A = nums1 升序，order = nums2 的下标升序；lo 指向最小剩余牌，hi 指向最大剩余牌。'});
+  for(var p=order.length-1;p>=0;p--){
+    var idx=order[p],aHi=sortedA[hi],aLo=sortedA[lo],canWin=aHi>numsB[idx];
+    snap({line:'a6',tag:'scan',phase:'compare',p:p,current:idx,targetB:numsB[idx],candidateA:aHi,sacrificeA:aLo,canWin:canWin,desc:'处理 nums2 中当前最大的对手：下标 <b>'+idx+'</b>，值 <b>'+numsB[idx]+'</b>。比较最大剩余牌 A[hi]=<b>'+aHi+'</b>：'+(canWin?'严格更大，可以取胜。':'不大于对手，这个位置无法取胜。')});
+    if(canWin){
+      ans[idx]=aHi;assignments.push({ai:hi,bi:idx,win:true});hi--;wins++;
+      snap({line:'a7',tag:'win',phase:'assign-win',p:p,current:idx,targetB:numsB[idx],candidateA:aHi,canWin:true,desc:'配对成功：ans[<b>'+idx+'</b>] ← A[<b>'+hi+1+'</b>] = <b>'+aHi+'</b>，因为 '+aHi+' &gt; '+numsB[idx]+'；hi 左移，胜利数变为 <b>'+wins+'</b>。'});
+    }else{
+      ans[idx]=aLo;assignments.push({ai:lo,bi:idx,win:false});lo++;
+      snap({line:'a8',tag:'lose',phase:'assign-lose',p:p,current:idx,targetB:numsB[idx],candidateA:aLo,canWin:false,desc:'策略性放弃：ans[<b>'+idx+'</b>] ← A[<b>'+(lo-1)+'</b>] = <b>'+aLo+'</b>，用最小牌承担这一分，保留更大牌应对较弱对手；lo 右移。'});
+    }
+  }
+  finalAns=ans.slice();
+  snap({line:'a9',tag:'done',phase:'done',p:-1,desc:'所有位置回填完成。最终排列为 <b>['+finalAns.join(', ')+']</b>，共取得 <b>'+wins+'</b> 场优势。'});
+  return steps;
+}
+function permutationWins(arr,b){
+  var used=arr.map(function(){return false;}),best=0;
+  function dfs(pos,w){
+    if(pos===arr.length){if(w>best)best=w;return;}
+    var seen={};
+    for(var i=0;i<arr.length;i++){
+      if(used[i]||seen[arr[i]])continue;seen[arr[i]]=true;used[i]=true;
+      dfs(pos+1,w+(arr[i]>b[pos]?1:0));used[i]=false;
+    }
+  }
+  dfs(0,0);return best;
+}
+function verify(){
+  bestWins=permutationWins(numsA,numsB);
+  if(finalAns.length!==numsB.length)return{ok:false,reason:'答案长度不匹配'};
+  var actualSorted=finalAns.slice().sort(function(x,y){return x-y;}),sourceSorted=numsA.slice().sort(function(x,y){return x-y;});
+  if(JSON.stringify(actualSorted)!==JSON.stringify(sourceSorted))return{ok:false,reason:'答案不是 nums1 的排列'};
+  var wins=0;for(var i=0;i<finalAns.length;i++)if(finalAns[i]>numsB[i])wins++;
+  if(wins!==bestWins)return{ok:false,reason:'未达到全排列最优优势',expected:bestWins,actual:wins};
+  return{ok:true,wins:wins,answer:finalAns};
+}
+function renderCode(line){var lines=document.querySelectorAll('.ln');for(var i=0;i<lines.length;i++)lines[i].classList.toggle('active',lines[i].getAttribute('data-line')===line);}
+function assignmentForA(st,ai){for(var i=0;i<st.assignments.length;i++)if(st.assignments[i].ai===ai)return st.assignments[i];return null;}
+function renderA(st){
+  var html='';
+  for(var i=0;i<st.sortedA.length;i++){
+    var used=assignmentForA(st,i),cls='box';
+    if(used)cls+=used.win?' win':' lose';
+    else if(st.phase==='compare'&&i===st.hi)cls+=' cur';
+    else if(st.phase==='compare'&&i===st.lo)cls+=' low';
+    else if(used)cls+=' dim';
+    var status=used?(used.win?'胜':'弃'):(i===st.hi?'hi':i===st.lo?'lo':''); 
+    html+='<span class="'+cls+'"><small>'+i+'</small>'+st.sortedA[i]+(status?' · '+status:'')+'</span>';
+  }
+  $('aStrip').innerHTML=html;
+}
+function renderOrder(st){
+  var html='';
+  var done={};for(var d=0;d<st.assignments.length;d++)done[st.assignments[d].bi]=true;
+  for(var rank=0;rank<st.order.length;rank++){
+    var idx=st.order[rank],cls='box';
+    if(rank>st.p)cls+=' dim';
+    if(rank===st.p&&(st.phase==='compare'||st.phase==='init'))cls+=' target';
+    if(done[idx])cls+= st.numsB[idx]<st.ans[idx]?' won':' tie';
+    html+='<span class="'+cls+'"><small>B['+idx+']</small>'+st.numsB[idx]+'</span>';
+  }
+  $('orderStrip').innerHTML=html;
+}
+function renderPair(st){
+  if(st.phase==='compare'){
+    $('pair').innerHTML='当前最大对手 <b>nums2['+st.current+'] = '+st.targetB+'</b>　<span class="vs">VS</span>　最大剩余牌 <b>A[hi] = '+st.candidateA+'</b>　<span class="vs">→</span>　'+(st.canWin?'<b style="color:#7defd6">可胜，使用最大牌</b>':'<b style="color:#ff9dab">不胜，牺牲最小牌 '+st.sacrificeA+'</b>');
+  }else if(st.phase==='init'){
+    $('pair').innerHTML='A = <b>['+st.sortedA.join(', ')+']</b>　·　对手顺序（弱→强）<b>[ '+st.order.map(function(i){return 'B['+i+']='+st.numsB[i];}).join(' , ')+' ]</b>';
+  }else if(st.phase==='done'){
+    $('pair').innerHTML='贪心排列完成：<b>['+st.ans.join(', ')+']</b>　·　独立全排列最优胜利数 <b>'+bestWins+'</b>';
+  }else{
+    $('pair').innerHTML='刚完成配对：<b>nums2['+st.current+'] = '+st.targetB+'</b> 与 <b>'+st.ans[st.current]+'</b>　→　'+(st.ans[st.current]>st.targetB?'<b style="color:#7defd6">本位置取胜</b>':'<b style="color:#ff9dab">本位置放弃</b>');
+  }
+}
+function renderAns(st){
+  var html='';
+  for(var i=0;i<st.ans.length;i++){
+    var cls='box';
+    if(st.current===i&&(st.phase==='compare'||st.phase==='assign-win'||st.phase==='assign-lose'))cls+=' target';
+    if(st.ans[i]!=='')cls+=st.ans[i]>st.numsB[i]?' won':' tie';
+    html+='<span class="'+cls+'"><small>nums2='+st.numsB[i]+'</small>'+(st.ans[i]===''?'?':st.ans[i])+'</span>';
+  }
+  $('ansStrip').innerHTML=html;
+}
+function render(){
+  var st=steps[cur];if(!st)return;
+  renderCode(st.line);renderA(st);renderOrder(st);renderPair(st);renderAns(st);
+  $('rangeText').textContent=st.hi>=st.lo?'['+st.lo+' , '+st.hi+']':'空';
+  $('winText').textContent=st.wins;$('leftText').textContent=st.assignments.length+' / '+st.sortedA.length;
+  $('decisionText').textContent=st.phase==='compare'?(st.canWin?'用最大牌':'弃最小牌'):'—';
+  $('desc').className='desc t-'+st.tag;$('desc').innerHTML=st.desc;
+  $('chips').innerHTML='<span class="chip">lo <b>'+st.lo+'</b></span><span class="chip">hi <b>'+st.hi+'</b></span><span class="chip">wins <b>'+st.wins+'</b></span><span class="chip">已填 <b>'+st.assignments.length+'</b></span>';
+  var result=verify();
+  $('verifyBanner').className='banner show'+(result.ok?'':' fail');
+  $('verifyBanner').innerHTML=result.ok?'<b>✓ 独立校验通过</b>：结果是 nums1 的排列，并达到全排列枚举的最大优势 '+result.wins+'。':'<b>✗ 独立校验失败</b>：'+result.reason;
+  $('formulaBox').innerHTML='当前答案优势<br>count(ans[i] &gt; nums2[i]) = <strong>'+st.wins+'</strong><br>全排列理论最优：<strong>'+bestWins+'</strong>';
+  $('scrub').value=String(cur);$('counter').textContent=(cur+1)+' / '+steps.length;
+  $('btnFirst').disabled=cur===0;$('btnPrev').disabled=cur===0;$('btnNext').disabled=cur===steps.length-1;$('btnLast').disabled=cur===steps.length-1;
+}
+function go(i){cur=Math.max(0,Math.min(steps.length-1,i));render();}
+function pause(){playing=false;if(tick)clearTimeout(tick);tick=null;$('btnPlay').textContent='▶ 播放';}
+function schedule(){if(tick)clearTimeout(tick);tick=setTimeout(function(){if(!playing)return;if(cur>=steps.length-1){pause();return;}go(cur+1);schedule();},580/speed);}
+function play(){if(cur>=steps.length-1)cur=0;playing=true;$('btnPlay').textContent='⏸ 暂停';render();schedule();}
+function load(a,b){buildSteps(a,b);cur=0;pause();render();}
+function regenSample(){
+  var s=samples[Number($('sampleSel').value)||0];
+  $('aInput').value=s.a.join(',');$('bInput').value=s.b.join(',');$('inputMsg').textContent='';load(s.a,s.b);
+}
+function parseList(text){
+  var parts=String(text||'').trim().split(/[\s,，]+/).filter(Boolean);if(!parts.length)return{error:'请输入至少 1 个数字'};
+  var nums=[];
+  for(var i=0;i<parts.length;i++){
+    if(!/^\d+$/.test(parts[i]))return{error:'只能输入非负整数，用逗号或空格分隔'};
+    var v=Number(parts[i]);if(v>999)return{error:'单个数上限为 999'};nums.push(v);
+  }
+  if(nums.length>7)return{error:'独立全排列校验限制长度上限为 7'};return{nums:nums};
+}
+function applyCustom(){
+  var a=parseList($('aInput').value),b=parseList($('bInput').value);
+  if(a.error||b.error||a.nums.length!==b.nums.length){$('inputMsg').textContent=a.error||b.error||'两个数组长度必须相同';return;}
+  $('inputMsg').textContent='';load(a.nums,b.nums);
+}
+function randomCase(){
+  seed=(seed*1664525+1013904223)>>>0;
+  var n=4+(seed%4),a=[],b=[];
+  for(var i=0;i<n;i++){seed=(seed*1664525+1013904223)>>>0;a.push(seed%10);seed=(seed*1664525+1013904223)>>>0;b.push(seed%10);}
+  $('aInput').value=a.join(',');$('bInput').value=b.join(',');$('inputMsg').textContent='';load(a,b);
+}
+$('btnFirst').onclick=function(){go(0);};$('btnPrev').onclick=function(){go(cur-1);};$('btnPlay').onclick=function(){playing?pause():play();};$('btnNext').onclick=function(){go(cur+1);};$('btnLast').onclick=function(){go(steps.length-1);};
+$('btnApply').onclick=applyCustom;$('btnRandom').onclick=randomCase;$('sampleSel').onchange=regenSample;$('scrub').oninput=function(){go(Number(this.value));};$('speedSel').onchange=function(){speed=parseFloat(this.value);};
+document.addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1);}else if(e.key==='ArrowRight'){e.preventDefault();go(cur+1);}else if(e.key===' '){e.preventDefault();playing?pause():play();}else if(e.key==='Home'){e.preventDefault();go(0);}else if(e.key==='End'){e.preventDefault();go(steps.length-1);}});
+var ADVANTAGE_API={buildSteps:buildSteps,getSteps:function(){return steps;},goTo:function(i){pause();go(i);return cur;},verify:verify,setInputs:function(a,b){load(a,b);}};
+if(typeof globalThis!=='undefined')globalThis.ADVANTAGE_API=ADVANTAGE_API;
+regenSample();
+</script>
+</body>
+</html>
