@@ -11,17 +11,17 @@
 
 | 目录 / 文件 | 内容 | 修改约定 |
 |---|---|---|
-| `index.html` | 双课程主入口：6.046J 25 讲卡片、6.006 资料入口 + 可视化工具卡片（可搜索/筛选） | 新增可视化器时必须加 `m7` 卡片并更新计数 |
+| `index.html` | 双课程主入口：课程标签页 + 模块/类别筛选 + 搜索 + hash 状态持久化，含 6.046J 25 讲、6.006 21 讲与全类型资料、178 个可视化器 | 新增可视化器时必须加 `m7` 卡片（含 `data-category`）并更新计数 |
 | `README.md` | 双课程定位、分析、使用指南、核心结论速记 | 新增成果时同步计数与速记表 |
-| `archives/` ～ `6.046/course-info/` | MIT 6.046J Fall 2005 原始课程资料；`archives/` 另保留 6.006 原始 ZIP | **只读，不得改动** |
+| `archives/`、`6.046/lectures/`、`6.046/transcripts/`、`6.046/problem-sets/`、`6.046/quizzes/`、`6.046/readings/`、`6.046/course-info/` | MIT 6.046J Fall 2005 原始课程资料；`archives/` 另保留 6.006 原始 ZIP | **只读，不得改动** |
 | `notes/` | `00_索引.md` + 66 篇中文算法专题笔记（`01_`～`66_`） | 按本文第 2、3 节规范增改 |
-| `visualizers/` | 126 个单文件 HTML 分步可视化器 | 按本文第 1 节规范增改 |
-| `6.006/` | MIT 6.006 Spring 2020：162 份教学文件 + 4 份课程信息 + `00_课程索引.md` | 原始教学文件与外部课程元数据只读；索引由 `scripts/import_6006.py` 可复现生成 |
+| `visualizers/` | 178 个单文件 HTML 分步可视化器 | 按本文第 1 节规范增改 |
+| `6.006/`（`lecture-notes/`、`transcripts/`、`captions/`、`problem-sets/`、`quizzes/`、`recitations/`、`problem-sessions/`、`course-info/`） | MIT 6.006 Spring 2020：162 份教学文件 + 4 份课程信息 + `00_课程索引.md` | 原始教学文件与外部课程元数据只读；索引由 `scripts/import_6006.py` 可复现生成 |
 | `md-viewer.html` | 离线 Markdown 阅读视图（公式 / Mermaid / 目录） | 公式与 Mermaid 渲染规则见第 5 节 |
 | `md-content.js` | 由 `scripts/build_md_bundle.py` 生成的全库 Markdown 内容包 | 禁止手工编辑；每篇 `.md` 改动后必须重新生成 |
 | `scripts/` | 6.006 资料导入、可视化器与 Markdown 渲染验证脚本 | 修改导入规则后须验证幂等性与相对链接 |
 
-当前基线：**66 篇专题笔记 + 126 个可视化器**。任何数量变化都必须同步 `index.html`、`README.md`、`AGENTS.md`、`notes/00_索引.md` 四处；`6.006/00_课程索引.md` 的课程资源计数还须与 `scripts/import_6006.py` 的导入结果一致。
+当前基线：**66 篇专题笔记 + 178 个可视化器**。任何数量变化都必须同步 `index.html`、`README.md`、`AGENTS.md`、`notes/00_索引.md` 四处；`6.006/00_课程索引.md` 的课程资源计数还须与 `scripts/import_6006.py` 的导入结果一致。
 
 ### 通用写作约定
 
@@ -104,8 +104,8 @@
 
 ### Step 8 · 登记与同步
 
-- 在 `index.html` 增加 `data-module="m7" data-kind="viz"` 卡片，`data-search` 含中英文关键词与算法别名；`links` 给出可视化器与配套笔记链接。
-- 更新 `index.html` 顶部统计与「算法可视化工具」段标题计数、`README.md` 目录树与概述计数（必要时补「核心结论速记」行）、`AGENTS.md` 当前基线、`notes/00_索引.md` 可视化工具表行数与覆盖范围说明；表格中的「行数」以 `wc -l` 实际值为准。
+- 在 `index.html` 增加 `data-module="m7" data-kind="viz" data-category="<类别>"` 卡片（`data-category` 取值为 `parallel` / `strings` / `shortest` / `graphs` / `dp` / `trees` / `hashing` / `search` / `sort` / `advanced`），`data-search` 含中英文关键词与算法别名；`links` 给出可视化器与配套笔记链接；按类别放入对应 `viz-group` 分组并更新分组计数。
+- 更新 `index.html` 顶部统计与「算法可视化工具」段标题计数、`README.md` 目录树与概述计数（必要时补「核心结论速记」行）、`AGENTS.md` 当前基线、`notes/00_索引.md` 可视化工具表行数与覆盖范围说明；表格中的「行数」以 `wc -l` 实际值为准。改动笔记后运行 `python3 scripts/build_md_bundle.py`，交付前运行 `node scripts/verify_index_layout.mjs` 与 `node scripts/verify_md_render.mjs`。改动笔记后运行 `python3 scripts/build_md_bundle.py`，交付前运行 `node scripts/verify_index_layout.mjs` 与 `node scripts/verify_md_render.mjs`。
 
 ---
 
@@ -221,7 +221,7 @@
 ### 3.4 验收口径（Done 的定义）
 
 - 66 篇中任意一篇，读者都能独立回答：**「它在解决什么标志性问题？」「它在脑子里是怎么一步步跑的？」「它的时间/空间是怎么算出来的？」「还有什么更好或相关的做法？」**
-- 126 个可视化器与笔记互相可跳转、可离线打开、每步可回退、有独立校验；测试脚本全绿。
+- 178 个可视化器与笔记互相可跳转、可离线打开、每步可回退、有独立校验；测试脚本全绿。
 
 ---
 

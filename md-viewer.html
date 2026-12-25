@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Markdown 阅读视图 · MIT 算法资料库</title>
 <style>
-:root{--bg:#f4f3ef;--card:#fff;--ink:#16181d;--muted:#626874;--line:#e4e1da;--red:#a31f34;--code:#f3f1eb;--link:#145c58}
+:root{--bg:#0b1119;--card:#16222e;--ink:#e8eef6;--muted:#94a3b8;--line:#26384c;--red:#38bdf8;--code:#0f1b27;--link:#7dd3fc;--math-bg:#12202c;--row:#13212e}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;-webkit-font-smoothing:antialiased}
-.topbar{position:sticky;top:0;z-index:10;background:rgba(244,243,239,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar{position:sticky;top:0;z-index:10;background:rgba(11,17,25,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .topbar .wrap{max-width:1280px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.topbar a{color:var(--ink);text-decoration:none;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px}
-.topbar a:hover{border-color:#b9b3a6}
+.topbar a{color:var(--ink);text-decoration:none;font-size:13px;border:1px solid var(--line);background:#16222e;border-radius:999px;padding:5px 12px}
+.topbar a:hover{border-color:#3b5a76;color:#7dd3fc}
 .topbar .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52vw}
 .layout{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
 .toc{position:sticky;top:64px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;max-height:calc(100vh - 88px);overflow:auto}
@@ -27,16 +27,16 @@ article h2{font-size:21px;margin:32px 0 12px;border-bottom:1px dashed var(--line
 article h3{font-size:17px;margin:24px 0 10px}
 article h4{font-size:15px;margin:18px 0 8px}
 article p{margin:10px 0}
-article a{color:var(--link);text-decoration:none;border-bottom:1px dotted #9ac7c3}
+article a{color:var(--link);text-decoration:none;border-bottom:1px dotted #2a6f6b}
 article a:hover{border-bottom-style:solid}
-article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--red);background:#fbf2f4;border-radius:0 8px 8px 0;color:#3f444d}
+article blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--red);background:#12283a;border-radius:0 8px 8px 0;color:#cbd5e1}
 article blockquote p{margin:6px 0}
-article pre{background:#16181d;color:#e3ecfa;border-radius:10px;padding:16px 18px;overflow:auto;font-size:13px;line-height:1.6}
+article pre{background:#0a1018;color:#e3ecfa;border-radius:10px;padding:16px 18px;overflow:auto;font-size:13px;line-height:1.6}
 article pre code{background:none;color:inherit;padding:0}
 article code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
-article .math,article .math-block{font-family:"STIX Two Math",Cambria Math,"Times New Roman",Georgia,serif;color:#1a2233}
-article .math{white-space:nowrap;background:#f7f6f2;padding:0 2px;border-radius:3px}
-article .math-block{background:#f7f6f2;border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:14px 0;overflow:auto;text-align:center;font-size:1.08em}
+article .math,article .math-block{font-family:"STIX Two Math",Cambria Math,"Times New Roman",Georgia,serif;color:#e8eef6}
+article .math{white-space:nowrap;background:var(--math-bg);padding:0 2px;border-radius:3px}
+article .math-block{background:var(--math-bg);border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin:14px 0;overflow:auto;text-align:center;font-size:1.08em}
 article .mfrac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em;font-size:.85em;line-height:1.25}
 article .mfrac>.num{border-bottom:1px solid currentColor;padding:0 .2em}
 article .mfrac>.den{padding:0 .2em}
@@ -54,13 +54,13 @@ article .mspace{display:inline-block}
 article .mbrace{font-size:1.6em;vertical-align:middle}
 article .mcases{display:inline-flex;align-items:center;gap:.25em;text-align:left}
 article .mcases .rows{display:inline-block;border-left:1px solid currentColor;padding-left:.45em;line-height:1.6}
-article .mermaid-block{background:#f7f6f2;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;overflow:auto;text-align:center}
+article .mermaid-block{background:var(--math-bg);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0;overflow:auto;text-align:center}
 article .mermaid-block pre{margin:0;background:none;color:var(--ink);padding:0}
 article .mermaid-note{font-size:11.5px;color:var(--muted);margin-top:6px}
 article table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px;display:block;overflow:auto}
 article th,article td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
-article th{background:#f7f5ef;font-weight:600}
-article tr:nth-child(even) td{background:#fcfbf9}
+article th{background:#1c2c3d;font-weight:600}
+article tr:nth-child(even) td{background:var(--row)}
 article ul,article ol{padding-left:26px;margin:10px 0}
 article li{margin:4px 0}
 article hr{border:0;border-top:1px solid var(--line);margin:24px 0}
@@ -73,6 +73,7 @@ article img{max-width:100%}
 .picker .group h3{margin:0 0 8px;font-size:13px;color:var(--red)}
 .picker .group a{display:block;font-size:12.5px;padding:3px 0;color:var(--link);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker .group a:hover{text-decoration:underline}
+a:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 @media(max-width:860px){.layout{grid-template-columns:1fr;padding:14px}.toc{position:static;max-height:none}article{padding:20px 18px}.topbar .path{display:none}}
 </style>
 </head>

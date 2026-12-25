@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE = ROOT / "md-content.js"
@@ -46,6 +46,9 @@ def main() -> None:
         return m.group(0)
 
     s = re.sub(r'(href=")([^"]*)(")', rewrite, s)
+    for href in re.findall(r'href="' + VIEWER + r'#([^"]*)"', s):
+        target = unquote(href)
+        assert target in data, f"index.html 中的渲染视图链接不存在: {target}"
     INDEX.write_text(s, encoding="utf-8")
     print(f"index.html: 已转换 {count} 个 md 链接为 {VIEWER}#<path>")
 
